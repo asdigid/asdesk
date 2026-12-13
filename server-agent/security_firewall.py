@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
 import tempfile
 import time
 
@@ -77,10 +78,24 @@ def mutate(execute, item, operation, permanent=False, timeout=False):
     run(execute, '--zone=' + item['zone'], f'--{operation}-rich-rule=' + item['rule'], *options, permanent=permanent)
 
 
+def csf_rules_loaded(execute):
+    """Recognize CSF's rules even after its loader service has exited."""
+    try:
+        rules = execute('/usr/sbin/iptables', '-S').splitlines()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    chains = {'-N ALLOWIN', '-N DENYIN', '-N LOCALINPUT', '-N LOCALOUTPUT'}
+    return (chains.issubset(rules)
+            and any(rule.startswith('-A INPUT ') and rule.endswith(' -j LOCALINPUT') for rule in rules)
+            and any(rule.startswith('-A OUTPUT ') and rule.endswith(' -j LOCALOUTPUT') for rule in rules))
+
+
 def backend(execute):
     import security_csf
 
-    csf_active = security_csf.CSF.is_file() and security_csf.firewall_state(execute, 'csf.service') == 'active'
+    csf_active = security_csf.CSF.is_file() and (
+        security_csf.firewall_state(execute, 'csf.service') == 'active' or csf_rules_loaded(execute)
+    )
     firewalld_active = security_csf.firewall_state(execute, 'firewalld.service') == 'active'
     if csf_active and firewalld_active:
         raise ValueError('CSF and firewalld are both active. Resolve the firewall conflict from the server console.')
