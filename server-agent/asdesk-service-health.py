@@ -72,7 +72,7 @@ def web(settings, secure):
     port = settings[scheme + '_port']
     host = settings['web_host' if secure else 'http_host']
     result = command(['/usr/bin/curl', '-q', '--noproxy', '*', '--max-time', '4',
-                      '--resolve', f'{host}:{port}:127.0.0.1',
+                      '--connect-to', f'{host}:{port}:127.0.0.1:{port}',
                       '-sS', '-o', '/dev/null', '-w', '%{http_code}', f'{scheme}://{host}:{port}/'])
     if result.returncode == 60:
         return False, 'Certificate verification failed.'

@@ -48,9 +48,33 @@ install -d -o root -g asdesk -m 2700 /var/lib/asdesk-health/{private,maintenance
 health_settings=/etc/asdesk/service-health.json
 if [[ ! -e $health_settings && ! -L $health_settings ]]; then
     install -d -o root -g root -m 0755 /etc/asdesk
-    install -o root -g root -m 0600 /dev/stdin "$health_settings" <<'JSON'
-{"web_host":"manage.asdesk.web.id","http_host":"asdesk.web.id","dns_zone":"asdesk.web.id","https_port":443,"imap_port":993,"imap_tls_host":"jkt.asdesk.web.id","alerts_enabled":false,"sender":null,"recipient":null}
-JSON
+    health_defaults=$(/usr/bin/python3 -I - "$panel/.env" <<'PYCONFIG'
+import ipaddress
+import json
+from pathlib import Path
+import re
+import sys
+
+settings = {
+    'web_host': 'manage.asdesk.web.id',
+    'http_host': 'asdesk.web.id',
+    'dns_zone': 'asdesk.web.id',
+    'https_port': 443,
+    'imap_port': 993,
+    'imap_tls_host': 'jkt.asdesk.web.id',
+    'alerts_enabled': False,
+    'sender': None,
+    'recipient': None,
+}
+panel_env = Path(sys.argv[1])
+if panel_env.is_file():
+    panel_ip = re.search(r'^APP_URL=https://([0-9.]+):2087[ \t]*$', panel_env.read_text(), re.MULTILINE)
+    if panel_ip:
+        settings.update(web_host=str(ipaddress.IPv4Address(panel_ip[1])), https_port=2087)
+print(json.dumps(settings))
+PYCONFIG
+    )
+    install -o root -g root -m 0600 /dev/stdin "$health_settings" <<< "$health_defaults"
 fi
 /usr/bin/python3 -Es "$worker/asdesk-service-health.py" --validate
 dnf -y install clamav clamav-freshclam
