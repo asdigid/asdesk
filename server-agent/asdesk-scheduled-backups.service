@@ -1,0 +1,10 @@
+[Unit]
+Description=Queue due ASDesk account backups
+After=mariadb.service
+
+[Service]
+Type=oneshot
+User=asdesk
+WorkingDirectory=/opt/asdesk/panel
+ExecStart=/opt/remi/php84/root/usr/bin/php artisan asdig:scheduled-backups --no-interaction
+UMask=0077

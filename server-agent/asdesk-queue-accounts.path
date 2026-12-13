@@ -1,0 +1,9 @@
+[Unit]
+Description=Wake ASDesk accounts queue after commit
+
+[Path]
+PathModified=/run/asdesk-queue/accounts
+Unit=asdesk-queue@accounts.service
+
+[Install]
+WantedBy=multi-user.target

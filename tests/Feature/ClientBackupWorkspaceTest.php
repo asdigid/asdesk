@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\IsolateWorkspaceSession;
+use App\Models\AccountOperation;
+use App\Models\HostingAccount;
+use App\Models\HostingFeatureSet;
+use App\Models\Reseller;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class ClientBackupWorkspaceTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->withoutMiddleware(IsolateWorkspaceSession::class);
+    }
+
+    private function client(): array
+    {
+        $account = HostingAccount::factory()->create(['status' => 'active']);
+        $user = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $user->forceFill(['linux_hosting_account_id' => $account->id])->save();
+
+        return [$user, $account];
+    }
+
+    public function test_backup_allowance_is_intersection_of_account_package_and_reseller(): void
+    {
+        $reseller = new Reseller(['is_active' => true]);
+        $reseller->forceFill(['privileges' => ['backup']]);
+        $reseller->setRelation('featureSet', null);
+        $account = new HostingAccount;
+        $account->forceFill(['reseller_id' => 1, 'package_snapshot' => ['backup_enabled' => true]]);
+        $account->setRelation('reseller', $reseller);
+        $this->assertTrue($account->clientBackupEnabled());
+        $reseller->forceFill(['privileges' => []]);
+        $this->assertFalse($account->clientBackupEnabled());
+        $reseller->forceFill(['privileges' => ['backup']]);
+        $account->package_snapshot = ['backup_enabled' => false];
+        $this->assertFalse($account->clientBackupEnabled());
+        $account->package_snapshot = ['backup_enabled' => true, 'reseller_backup_enabled' => false];
+        $this->assertFalse($account->clientBackupEnabled());
+        $feature = new HostingFeatureSet(['capabilities' => ['create']]);
+        $reseller->setRelation('featureSet', $feature);
+        $account->package_snapshot = ['backup_enabled' => true];
+        $this->assertFalse($account->clientBackupEnabled());
+    }
+
+    public function test_workspace_and_data_are_scoped_to_own_account(): void
+    {
+        [$user,$account] = $this->client();
+        $other = HostingAccount::factory()->create(['status' => 'active']);
+        $this->actingAs($user);
+        $this->get('/client/management/backup')->assertOk()->assertSee('Backup Manager')->assertSee('Automatic Backup')->assertSee('Restore Backups')->assertSee('Type RESTORE');
+        $this->getJson('/client/management/backup/data?account='.$other->id)->assertNotFound();
+        $this->getJson('/client/management/backup/data?account='.$account->id)->assertOk()->assertJsonPath('backup_enabled', true)->assertJsonStructure(['operations', 'automatic' => ['enrolled', 'tiers']]);
+    }
+
+    public function test_disabled_backup_is_denied_before_any_operation_is_created(): void
+    {
+        [$user,$account] = $this->client();
+        $account->forceFill(['package_snapshot' => ['backup_enabled' => false]])->save();
+        $this->actingAs($user)->postJson('/client/management/backup', ['account' => $account->id, 'operation' => 'create'])->assertUnprocessable();
+        $this->assertDatabaseCount('account_operations', 0);
+    }
+
+    public function test_another_accounts_review_or_download_is_denied(): void
+    {
+        [$user,$account] = $this->client();
+        $other = HostingAccount::factory()->create(['status' => 'active']);
+        $operation = new AccountOperation;
+        $operation->forceFill(['hosting_account_id' => $other->id, 'account_username' => $other->username, 'requested_by' => $user->id, 'action' => 'backup', 'status' => 'succeeded', 'stage' => 'complete', 'message' => 'Private', 'payload' => []])->save();
+        $this->actingAs($user)->get('/client/management/backups/'.$operation->id.'/download')->assertNotFound();
+        $this->postJson('/client/management/restore', ['account' => $account->id, 'operation' => 'review', 'backup_id' => $operation->id])->assertNotFound();
+    }
+
+    public function test_reseller_cannot_force_backup_without_capability(): void
+    {
+        $user = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create();
+        $reseller->forceFill(['login_user_id' => $user->id, 'login_enabled' => true, 'privileges' => ['create'], 'hosting_feature_set_id' => null])->save();
+        $this->actingAs($user)->postJson('/reseller/accounts', [
+            'contact_name' => 'Client', 'contact_email' => 'client@example.test', 'username' => 'testbackup',
+            'primary_domain' => 'backup.example.test', 'php_version' => 'default',
+            'password' => 'ExampleStrongPass123!', 'password_confirmation' => 'ExampleStrongPass123!',
+            'backup_enabled' => true,
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('hosting_accounts', ['username' => 'testbackup']);
+    }
+
+    public function test_backup_types_follow_schedule_membership_and_removed_backups_are_not_downloadable(): void
+    {
+        [$user,$account] = $this->client();
+        $operation = new AccountOperation;
+        $operation->forceFill(['hosting_account_id' => $account->id, 'account_username' => $account->username, 'requested_by' => $user->id, 'action' => 'backup', 'status' => 'succeeded', 'stage' => 'complete', 'payload' => ['backup_deletion' => ['local_deleted' => true]]])->save();
+        DB::table('asdig_scheduled_backup_copies')->insert(['account_operation_id' => $operation->id, 'frequency' => 'daily']);
+        $this->actingAs($user)->getJson('/client/management/backup/data?account='.$account->id)->assertOk()->assertJsonPath('operations.0.backup_types.0', 'daily')->assertJsonPath('operations.0.downloadable', false);
+    }
+}

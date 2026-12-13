@@ -1,0 +1,13 @@
+[Unit]
+Description=ASDesk Postfix submission limit socket
+Before=postfix.service
+
+[Socket]
+ListenStream=/var/spool/postfix/private/asdesk-sending-limits
+SocketUser=postfix
+SocketGroup=postfix
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

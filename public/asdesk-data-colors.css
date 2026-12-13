@@ -1,0 +1,48 @@
+body input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--asdesk-button) !important;
+}
+
+body progress {
+    accent-color: var(--asdesk-progress-running) !important;
+}
+
+body progress:is([max="1"][value="1"], [data-progress-state="complete"]) {
+    accent-color: var(--asdesk-progress-complete) !important;
+}
+
+body progress[data-progress-state="warning"] {
+    accent-color: var(--asdesk-progress-warning) !important;
+}
+
+body progress[data-progress-state="critical"] {
+    accent-color: var(--asdesk-progress-critical) !important;
+}
+
+.asdig-creation-track[data-progress-state="complete"] .asdig-creation-fill {
+    background: var(--asdesk-progress-complete);
+}
+
+.asdig-creation-track[data-progress-state="warning"] .asdig-creation-fill {
+    background: var(--asdesk-progress-warning);
+}
+
+.asdig-creation-track[data-progress-state="critical"] .asdig-creation-fill {
+    background: var(--asdesk-progress-critical);
+}
+
+#main-content .dashboard-usage-bar {
+    background: var(--asdesk-data-track) !important;
+    color: var(--asdesk-usage-fill);
+}
+
+#main-content .dashboard-usage-bar::-webkit-progress-bar {
+    background: var(--asdesk-data-track) !important;
+}
+
+#main-content .dashboard-usage-bar::-webkit-progress-value {
+    background: var(--asdesk-usage-fill) !important;
+}
+
+#main-content .dashboard-usage-bar::-moz-progress-bar {
+    background: var(--asdesk-usage-fill) !important;
+}

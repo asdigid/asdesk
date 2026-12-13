@@ -1,0 +1,10 @@
+[Unit]
+Description=Recover pending ASDesk queue notifications
+After=mariadb.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/queue_wakeup.py --recover
+TimeoutStartSec=30
+UMask=0077

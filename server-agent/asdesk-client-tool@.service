@@ -1,0 +1,21 @@
+[Unit]
+Description=ASDesk isolated client database workspace %i
+After=network-online.target mariadb.service postgresql.service mongod.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/libexec/asdesk-agent/client_tool_workspaces.py %i
+ExecStop=/usr/bin/podman stop -t 10 asdig-tool-%i
+ExecStopPost=/usr/bin/rm -f /run/asdesk-client-tools/%i.json
+KillMode=control-group
+TimeoutStopSec=35
+Restart=no
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

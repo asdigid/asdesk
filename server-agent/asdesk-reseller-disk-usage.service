@@ -1,0 +1,7 @@
+[Unit]
+Description=Measure ASDesk hosting account disk usage
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/asdesk-agent/reseller_disk_usage.py
+Nice=10

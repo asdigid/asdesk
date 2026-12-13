@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew SnappyMail HTTPS certificate
+After=network-online.target nginx.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/certbot renew --cert-name asdig-snappymail --quiet
+ExecStartPost=/usr/bin/systemctl reload nginx

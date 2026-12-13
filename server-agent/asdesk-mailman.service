@@ -1,0 +1,17 @@
+[Unit]
+Description=ASDesk Mailman Core
+After=network.target
+
+[Service]
+Type=forking
+User=asdeskmailman
+Group=asdeskmailman
+WorkingDirectory=/var/lib/asdesk-mailman
+Environment=LANG=C.UTF-8
+PIDFile=/var/lib/asdesk-mailman/master.pid
+ExecStart=/opt/asdesk-mailman/venv/bin/mailman -C /etc/asdesk-mailman/mailman.cfg start
+ExecStop=/opt/asdesk-mailman/venv/bin/mailman -C /etc/asdesk-mailman/mailman.cfg stop
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

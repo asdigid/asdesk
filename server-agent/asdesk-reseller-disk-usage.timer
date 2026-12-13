@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh ASDesk reseller disk usage
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=2m
+
+[Install]
+WantedBy=timers.target

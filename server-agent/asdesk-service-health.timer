@@ -1,0 +1,11 @@
+[Unit]
+Description=Check ASDesk service health every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+Unit=asdesk-service-health.service
+
+[Install]
+WantedBy=timers.target

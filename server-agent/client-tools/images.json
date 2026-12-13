@@ -1,0 +1,5 @@
+{
+  "postgresql": "docker.io/dpage/pgadmin4:9.20",
+  "mongodb": "localhost/asdesk-mongonaut:1.3.1",
+  "mongo_environment": {"MONGONAUT_AUTH_MODE": "NONE", "MONGONAUT_BLOCK_BOTS": "false"}
+}

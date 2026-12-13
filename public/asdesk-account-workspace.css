@@ -1,0 +1,179 @@
+dialog.asdig-modal {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    padding: 0;
+    border: 0;
+    background: var(--color-surface);
+    color: var(--color-text);
+    overscroll-behavior: contain;
+}
+dialog.asdig-modal:not([open]) { display: none; }
+dialog.asdig-modal::backdrop { background: color-mix(in srgb, var(--color-overlay) 45%, transparent); }
+@media (min-width: 640px) {
+    dialog.asdig-modal {
+        inset: auto;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(960px, 94vw);
+        max-width: 94vw;
+        height: auto;
+        max-height: 90dvh;
+        border-radius: 1rem;
+        box-shadow: 0 24px 80px color-mix(in srgb, var(--color-shadow) 25%, transparent);
+    }
+    dialog.asdig-modal--bulk { width: min(800px, 94vw); }
+}
+[data-account-column][hidden] { display: none !important; }
+
+/* Shared spacing for account action dialogs. */
+dialog[data-account-action-compact] { --account-action-inset: 1rem; }
+dialog[data-account-action-delete][open]:not(#mobile-navigation) { width: min(44rem, 94vw); }
+dialog[data-account-action-compact] > header {
+    padding: .625rem var(--account-action-inset);
+}
+dialog[data-account-action-compact] [data-action-body] section.p-6 { padding: .875rem; }
+dialog[data-account-action-compact] [data-action-body] .grid.gap-6 { gap: .875rem; }
+dialog[data-account-action-compact] [data-action-body] .space-y-6 > :not(:last-child) { margin-block-end: .875rem; }
+
+[data-action-scroll] { display: contents; }
+
+dialog[data-account-action-compact][open]:not(#mobile-navigation) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+}
+dialog[data-account-action-compact] > header { flex: 0 0 auto; }
+dialog[data-account-action-compact] [data-action-close] {
+    font-size: .875rem;
+    line-height: 1.25rem;
+}
+dialog[data-account-action-compact] > [data-action-scroll] {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+dialog[data-account-action-compact] [data-action-message] {
+    padding: .5rem var(--account-action-inset) 0;
+}
+dialog[data-account-action-compact] [data-action-message]:empty { display: none; }
+dialog[data-account-action-compact] [data-action-body] {
+    padding: .75rem var(--account-action-inset) 1rem;
+}
+dialog[data-account-action-compact] > [data-action-footer]:not([hidden]) {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem var(--account-action-inset);
+    border-top: 1px solid var(--color-border);
+}
+[data-action-footer] [data-account-full-details] { margin-inline-start: auto; }
+[data-action-footer]:has(button[form]) { justify-content: flex-end; }
+[data-action-footer] button,
+[data-action-footer] > a {
+    padding: .5rem .75rem;
+    line-height: 1.25rem;
+}
+[data-action-body] [data-account-recent-operations] { margin-top: 0; }
+[data-action-body] [data-account-recent-operations] > ul {
+    position: relative;
+    min-height: min(17rem, 40dvh);
+}
+[data-account-history-notice] {
+    color: var(--asdig-muted, var(--color-text-secondary));
+    font-size: .875rem;
+}
+[data-account-history-loading] > li:not([data-account-history-notice]) {
+    visibility: hidden;
+}
+[data-account-history-loading] > [data-account-history-notice] {
+    position: absolute;
+    inset: 0;
+}
+[data-action-body] [data-account-recent-operations] :is(h2, li) { padding: .625rem .875rem; }
+[data-action-body] [data-account-recent-operations] li + li { border-top: 1px solid var(--color-border); }
+@media (max-width: 640px) {
+    [data-action-footer] [data-account-full-details] { margin-inline-start: 0; }
+}
+
+#asdig-account-dialog[open]:not(#mobile-navigation) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+}
+#asdig-account-dialog > header,
+#asdig-account-dialog > [data-dialog-message],
+#asdig-account-dialog > [data-account-details-footer] {
+    flex: 0 0 auto;
+}
+#asdig-account-dialog > [data-dialog-body] {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#asdig-account-dialog > [data-dialog-message]:empty { display: none; }
+[data-account-details-footer] {
+    padding: .625rem 1rem;
+    border-top: 1px solid var(--color-border);
+}
+[data-account-details-footer] > div:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+[data-account-details-footer][hidden],
+[data-account-details-footer] > div[hidden] { display: none; }
+[data-account-details-footer] :is(button, a) {
+    padding: .5rem .625rem;
+    line-height: 1.25rem;
+}
+[data-account-details-footer] > [data-account-overview-actions]:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 32rem;
+    margin-inline: auto;
+}
+[data-account-overview-actions] > :is(button, a) {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    text-align: center;
+}
+[data-account-overview-actions] > [data-account-delete-action] {
+    border: 1px solid var(--color-danger);
+    color: var(--color-danger);
+}
+[data-account-overview-actions] > [data-account-delete-action]:hover {
+    background: var(--color-danger-bg);
+}
+[data-account-overview-actions] > [data-account-details-link] {
+    display: block;
+    grid-column: 1 / -1;
+    min-height: 0;
+}
+
+.asdesk-account-password-confirm { position: relative; }
+.asdesk-account-password-confirm input { padding-inline-end: 2.5rem; }
+.asdesk-account-password-confirm [data-account-password-mark] {
+    position: absolute;
+    inset-inline-end: .875rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-weight: 700;
+    pointer-events: none;
+}
+.asdesk-account-password-confirm [data-match="true"] { color: var(--color-text-green); }
+.asdesk-account-password-confirm [data-match="false"] { color: var(--color-danger); }
+.asdesk-account-password-confirm input[aria-invalid="true"] { border-color: var(--color-danger); }

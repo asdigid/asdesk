@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AccountOperation;
+use App\Models\HostingAccount;
+use App\Models\HostingPackage;
+use App\Models\Reseller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+
+class AccountDialogController extends Controller
+{
+    public function show(HostingAccount $hostingAccount): Response
+    {
+        return response()->view('account-dialog', [
+            'account' => $hostingAccount->load('reseller'),
+            'packages' => HostingPackage::query()->where('is_active', true)->orWhere('id', $hostingAccount->hosting_package_id)->orderBy('name')->get(),
+            'resellers' => Reseller::query()->where('is_active', true)->orWhere('id', $hostingAccount->reseller_id)->orderBy('name')->get(),
+            'busy' => AccountOperation::query()->where('hosting_account_id', $hostingAccount->id)->whereIn('status', ['queued', 'running'])->exists(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function operation(AccountOperation $accountOperation): JsonResponse
+    {
+        return response()->json([
+            'id' => $accountOperation->id,
+            'account_id' => $accountOperation->hosting_account_id,
+            'status' => $accountOperation->status,
+            'stage' => $accountOperation->stage,
+            'message' => $accountOperation->message,
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function setupProgress(AccountOperation $accountOperation): JsonResponse
+    {
+        $steps = ['queued' => 'Queued', 'validating' => 'Validate account', 'backup' => 'Save recovery backup', 'php' => 'Apply PHP settings', 'website' => 'Update website', 'verification' => 'Verify changes', 'ssl' => 'Check SSL', 'retiring' => 'Retire account', 'cleanup' => 'Clean up resources', 'complete' => 'Complete'];
+        if ($accountOperation->action !== 'delete') {
+            unset($steps['retiring'], $steps['cleanup']);
+        }
+        if (in_array($accountOperation->action, ['backup', 'restore_review'], true)) {
+            $steps = ['queued' => 'Queued', 'validating' => 'Validate account', 'backup' => 'Capture account data', 'verification' => 'Verify archive checksums', 'complete' => 'Complete'];
+        }
+        if ($accountOperation->action === 'restore_review') {
+            $steps = ['queued' => 'Queued', 'validating' => 'Validate target account', 'verification' => 'Review backup integrity and paths', 'complete' => 'Review complete'];
+        }
+        if ($accountOperation->action === 'restore_files') {
+            $steps = ['queued' => 'Queued', 'validating' => 'Validate account and restore request', 'verification' => 'Recheck source backup', 'suspending' => 'Suspend website writes', 'website' => 'Prepare restored website', 'backup' => 'Save current website and switch', 'reactivating' => 'Reactivate previously active account', 'complete' => 'Complete'];
+        }
+        if ($accountOperation->action === 'restore_database') {
+            $steps = ['queued' => 'Queued', 'validating' => 'Validate account and request',
+                'verification' => 'Verify backup', 'database' => 'Create new database',
+                'importing' => 'Import tables and data', 'database_check' => 'Verify database', 'complete' => 'Complete'];
+        }
+        if ($accountOperation->action === 'restore_components') {
+            $steps = ['queued' => 'Queued', 'validating' => 'Validate selected components',
+                'verification' => 'Verify backup and destinations', 'resource_preflight' => 'Review ownership and credential conflicts', 'database' => 'Create destination database',
+                'importing' => 'Import database', 'database_check' => 'Verify database',
+                'sql_access' => 'Restore SQL users and grants', 'mail_resources' => 'Recover mail accounts and aliases',
+                'mail_import' => 'Recover mailbox messages', 'suspending' => 'Pause website writes',
+                'website' => 'Prepare restored website', 'backup' => 'Preserve previous website',
+                'reactivating' => 'Verify website and previous account state', 'final_verification' => 'Verify restored resources', 'complete' => 'Complete'];
+        }
+        if ($accountOperation->action === 'restore_mailbox') {
+            $steps = ['queued' => 'Queued', 'validating' => 'Validate destination mailbox',
+                'verification' => 'Verify backup', 'mail_import' => 'Recover messages into a separate folder', 'complete' => 'Complete'];
+        }
+        $completed = $accountOperation->status === 'succeeded';
+        $busy = in_array($accountOperation->status, ['queued', 'running'], true);
+        $index = $completed ? count($steps) - 1 : (array_key_exists($accountOperation->stage, $steps) ? array_search($accountOperation->stage, array_keys($steps), true) : null);
+        $rows = [];
+        foreach ($steps as $key => $label) {
+            $position = count($rows);
+            $rows[] = ['key' => $key, 'label' => $label, 'state' => $completed || ($index !== null && $position < $index) ? 'done' : ($position === $index ? ($busy ? 'running' : 'failed') : 'waiting'), 'seconds' => null, 'started' => null];
+        }
+
+        $restoreReviewId = $accountOperation->action === 'restore_review' ? $accountOperation->id
+            : ($accountOperation->action === 'restore_components' ? data_get($accountOperation->payload, 'changes.review_id') : null);
+        $cancelled = $accountOperation->action === 'restore_files' && $accountOperation->status === 'failed' && str_starts_with((string) $accountOperation->message, 'Restore cancelled before file replacement.');
+
+        return response()->json([
+            'kind' => 'account-operation', 'action' => $accountOperation->action, 'id' => $accountOperation->id, 'name' => $accountOperation->account_username,
+            'status' => $completed ? 'completed' : ($busy ? $accountOperation->status : 'failed'),
+            'stage' => $accountOperation->stage, 'index' => $index, 'steps' => $rows,
+            'busy' => $busy, 'completed' => $completed, 'attention' => false, 'failed' => ! $busy && ! $completed,
+            'restore_cancelled' => $cancelled,
+            'restore_review_id' => $restoreReviewId === null ? null : (int) $restoreReviewId,
+            'heading' => $cancelled ? 'Restore cancelled — account reactivated' : ($completed && $accountOperation->action === 'restore_review' ? 'Backup check complete — files not restored' : ($completed && $accountOperation->action === 'restore_files' ? 'Restoration complete' : $accountOperation->actionLabel().($completed ? ' — completed' : ($busy ? ' — in progress' : ' — stopped')))),
+            'message' => $accountOperation->message ?? 'Waiting for the root worker.',
+            'created' => $accountOperation->created_at?->getTimestamp(), 'finished' => $accountOperation->finished_at?->getTimestamp(),
+            'server_now' => now()->getTimestamp(),
+            'detail_url' => $restoreReviewId ? route('admin.backup-restore.index', ['review' => $restoreReviewId], absolute: false) : ($accountOperation->account !== null ? route('admin.hosting-accounts.show', $accountOperation->account, absolute: false) : route('admin.hosting-accounts.index', absolute: false)),
+            'detail_label' => $restoreReviewId ? 'View Restore Review' : ($accountOperation->account !== null ? 'Back to Account Details' : 'Back to User Accounts'),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+}

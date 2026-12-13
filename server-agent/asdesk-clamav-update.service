@@ -1,0 +1,10 @@
+[Unit]
+Description=ASDesk ClamAV signature update
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/freshclam --config-file=/etc/asdesk-clamav-freshclam.conf
+TimeoutStartSec=15min
+Nice=10
+MemoryMax=1G

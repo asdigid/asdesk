@@ -1,0 +1,11 @@
+[Unit]
+Description=Expire ASDesk phpMyAdmin temporary credentials each minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

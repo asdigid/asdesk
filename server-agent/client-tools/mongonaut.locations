@@ -1,0 +1,55 @@
+location = /client/mongonaut { return 302 /client/mongonaut/; }
+
+location = /_asdig_workspace_mongodb_auth {
+    internal;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /opt/asdesk/panel/public/index.php;
+    fastcgi_param SCRIPT_NAME /index.php;
+    fastcgi_param REQUEST_URI /client/databases/tools/workspace/mongodb/authorize;
+    fastcgi_param QUERY_STRING "";
+    fastcgi_param REQUEST_METHOD GET;
+    fastcgi_param CONTENT_LENGTH "";
+    fastcgi_param HTTPS on;
+    fastcgi_param HTTP_COOKIE $http_cookie;
+    fastcgi_param HTTP_X_ASDIG_WORKSPACE_ACCOUNT $asdig_workspace_mongodb_account;
+    fastcgi_pass_request_body off;
+    fastcgi_pass unix:/var/opt/remi/php84/run/php-fpm/asdesk-panel.sock;
+}
+
+location ^~ /client/mongonaut/ {
+    if ($asdesk_database_tool_bad_origin) { return 403; }
+    set $asdig_workspace_mongodb_account "";
+    if ($uri ~ "^/client/mongonaut/([1-9][0-9]{0,17})(?:/|$)") { set $asdig_workspace_mongodb_account $1; }
+    if ($asdig_workspace_mongodb_account = "") { return 302 /client/databases/tools/workspace/mongodb/launch; }
+    if ($uri ~ "^/client/mongonaut/([1-9][0-9]{0,17})$") { return 308 /client/mongonaut/$1/; }
+    rewrite ^/client/mongonaut/[1-9][0-9]*/$ /mongoadmin break;
+    rewrite ^/client/mongonaut/[1-9][0-9]*/(.*)$ /mongoadmin/$1 break;
+    auth_request /_asdig_workspace_mongodb_auth;
+    auth_request_set $asdig_workspace_mongodb_upstream $upstream_http_x_asdig_tool_upstream;
+    auth_request_set $asdig_workspace_mongodb_key $upstream_http_x_asdig_tool_key;
+    proxy_pass $asdig_workspace_mongodb_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Host $http_host;
+    proxy_set_header X-Forwarded-Port $server_port;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header Forwarded "";
+    proxy_set_header Authorization "";
+    proxy_read_timeout 180s;
+    proxy_cache off;
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-store, private" always;
+    add_header X-Content-Type-Options nosniff always;
+    client_max_body_size 64m;
+
+    proxy_set_header X-Asdig-Mongoadmin-Key $asdig_workspace_mongodb_key;
+    proxy_set_header Cookie "";
+    proxy_set_header Accept-Encoding "";
+    sub_filter_once off;
+    sub_filter_types *;
+    sub_filter '/mongoadmin' '/client/mongonaut/$asdig_workspace_mongodb_account';
+    proxy_redirect ~^(https?://[^/]+)?/mongoadmin(/.*)?$ /client/mongonaut/$asdig_workspace_mongodb_account$2;
+    proxy_cookie_path /mongoadmin/ /client/mongonaut/$asdig_workspace_mongodb_account/;
+}

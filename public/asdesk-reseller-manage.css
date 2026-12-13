@@ -1,0 +1,141 @@
+/* Match the standard account details dialog, including its 960px width. */
+dialog.asdig-reseller-dialog {
+    --asdig-dialog-max-width: 960px;
+    --reseller-panel: var(--asdig-dark-panel, var(--color-on-primary));
+    --reseller-accent: var(--asdig-dark-accent, var(--asdig-accent, var(--color-link)));
+    padding: 0;
+    border: 1px solid var(--asdig-border, var(--color-border));
+    border-radius: .625rem;
+    color: var(--asdig-ink, var(--color-text));
+    background: var(--reseller-panel);
+    overflow: hidden !important;
+    box-shadow: 0 12px 40px color-mix(in srgb, var(--color-shadow) 18%, transparent);
+}
+dialog.asdig-reseller-dialog[open] { display: flex; flex-direction: column; }
+.asdig-reseller-dialog::backdrop { background: color-mix(in srgb, var(--color-overlay) 38%, transparent); }
+.asdig-reseller-dialog > header {
+    flex-shrink: 0;
+    padding: .5rem 1rem;
+    border-bottom: 1px solid var(--asdig-border);
+    background: var(--reseller-panel);
+}
+.asdig-reseller-dialog > header h2 { font-size: .875rem; font-weight: 600; }
+.asdig-reseller-dialog > header button {
+    padding: .5rem .75rem;
+    border: 1px solid var(--asdig-border);
+    border-radius: .5rem;
+    font-size: .8125rem;
+    color: var(--asdig-ink);
+    background: var(--reseller-panel);
+}
+.asdig-reseller-dialog > div {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .625rem 1rem 1rem;
+}
+.asdig-reseller-dialog [data-reseller-modal-status]:empty,
+.asdig-reseller-dialog [data-reseller-modal-error][hidden] { display: none; }
+.asdig-reseller-dialog [data-reseller-modal-error]:not([hidden]) { margin-bottom: .75rem; }
+.asdig-reseller-identity { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.asdig-reseller-identity h2 { font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.asdig-reseller-identity p { margin-top: .25rem; font-size: .8125rem; color: var(--asdig-muted); overflow-wrap: anywhere; }
+.asdig-reseller-status {
+    flex-shrink: 0;
+    padding: .125rem .5rem;
+    border-radius: .375rem;
+    background: var(--asdig-surface, var(--color-surface-subtle));
+    color: var(--asdig-ink);
+    font-size: .75rem;
+}
+.asdig-reseller-tabs { display: flex; gap: .125rem; margin: .5rem 0 .875rem; border-bottom: 1px solid var(--asdig-border); }
+.asdig-reseller-tabs > * { padding: .375rem .75rem; font-size: .8125rem; font-weight: 600; color: var(--asdig-muted); }
+.asdig-reseller-tabs > [aria-current] { border-bottom: 2px solid var(--reseller-accent); color: var(--reseller-accent); }
+.asdig-reseller-tabs a:hover { color: var(--reseller-accent); }
+.asdig-reseller-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.5rem; row-gap: .875rem; }
+.asdig-reseller-details dt { color: var(--asdig-muted); font-size: .75rem; }
+.asdig-reseller-details dd { margin-top: .25rem; font-size: .8125rem; font-weight: 500; overflow-wrap: anywhere; }
+.asdig-reseller-dialog [data-reseller-footer] {
+    flex-shrink: 0;
+    border-top: 1px solid var(--asdig-border);
+    padding: .625rem 1rem 1rem;
+    text-align: center;
+    background: var(--reseller-panel);
+}
+.asdig-reseller-dialog [data-reseller-footer][hidden] { display: none; }
+.asdig-reseller-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .375rem; margin-bottom: .75rem; }
+.asdig-reseller-actions a {
+    flex: 0 1 10.5rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--asdig-border);
+    border-radius: .5rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--asdig-ink);
+    text-decoration: none;
+}
+.asdig-reseller-actions a.asdig-reseller-primary { color: var(--color-on-primary); background: var(--color-surface-subtle); border-color: var(--color-border); }
+.asdig-reseller-dialog [data-reseller-full-detail] { font-size: .8125rem; font-weight: 500; color: var(--reseller-accent); }
+.asdig-reseller-dialog [data-reseller-full-detail]:hover { text-decoration: underline; }
+.asdig-reseller-dialog :is(a,button,input,select,textarea):focus-visible { outline: 2px solid var(--reseller-accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+    .asdig-reseller-details { grid-template-columns: minmax(0, 1fr); }
+    .asdig-reseller-actions a { flex: 1 1 8rem; }
+}
+
+.asdig-reseller-warning { display: block; margin-top: .25rem; font-size: .75rem; color: var(--asdig-dark-warning-text, var(--color-warning)); }
+
+/* Reseller settings use the same compact form rhythm as account credentials. */
+.asdig-reseller-settings { color: var(--asdig-ink, var(--color-text)); font-size: .8125rem; }
+.asdig-reseller-settings [data-reseller-settings-panel][hidden] { display: none; }
+.asdig-reseller-settings > .space-y-5 > * + * { margin-top: .75rem; }
+.asdig-reseller-settings .asdig-reseller-tabs { margin-top: .5rem; }
+.asdig-reseller-settings .asdig-reseller-tabs button { border-bottom: 2px solid transparent; cursor: pointer; background: transparent; }
+.asdig-reseller-settings .asdig-reseller-tabs button[aria-pressed="true"] { color: var(--asdig-dark-accent, var(--asdig-accent)); border-bottom-color: currentColor; }
+.asdig-reseller-settings-form { border: 0; padding: 0; margin: 0; }
+.asdig-reseller-settings-card {
+    min-width: 0;
+    border: 1px solid var(--asdig-border, var(--color-border));
+    border-radius: .75rem;
+    padding: 1rem 1.25rem;
+    background: var(--asdig-dark-panel, var(--color-surface));
+}
+.asdig-reseller-settings-card > legend { padding-inline: .5rem; font-size: .8125rem; font-weight: 600; }
+.asdig-reseller-settings-card > * + * { margin-top: .75rem; }
+.asdig-reseller-settings-card p { font-size: .8125rem; line-height: 1.6; color: var(--asdig-muted, var(--color-text-secondary)); }
+.asdig-reseller-settings-card a { color: var(--asdig-dark-accent, var(--asdig-accent)); }
+.asdig-reseller-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
+.asdig-reseller-settings-grid > label:has(input[type="email"]) { grid-column: 1 / -1; }
+.asdig-reseller-settings label { font-size: .8125rem; color: var(--asdig-ink, var(--color-text)); }
+.asdig-reseller-settings label:has(input[type="checkbox"]) { display: flex; align-items: flex-start; gap: .5rem; line-height: 1.5; }
+.asdig-reseller-settings label input[type="checkbox"] { flex: none; width: 1rem; height: 1rem; margin-top: .125rem; accent-color: var(--color-primary); }
+.asdig-reseller-settings :is(input:not([type="checkbox"], [type="hidden"]), select) {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.25rem;
+    margin-top: .375rem;
+    padding: .375rem .625rem;
+    border: 1px solid var(--asdig-dark-line, var(--color-border));
+    border-radius: .375rem;
+    background: var(--asdig-dark-panel, var(--color-surface));
+    color: var(--asdig-ink, var(--color-text));
+    font-size: .8125rem;
+}
+.asdig-reseller-settings input[readonly] { background: var(--asdig-surface); }
+.asdig-reseller-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+.asdig-reseller-settings-actions :is(a,button), .asdig-reseller-presets button {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 2.75rem; padding: .625rem 1.25rem;
+    border: 1px solid var(--asdig-border); border-radius: .5rem;
+    font-size: .8125rem; color: var(--asdig-ink); background: var(--asdig-dark-panel, var(--color-surface));
+}
+.asdig-reseller-settings-actions .asdig-reseller-settings-primary { background: var(--color-surface-subtle); border-color: var(--color-border); color: var(--color-on-primary); font-weight: 600; }
+.asdig-reseller-settings-note { margin-top: .75rem; font-size: .75rem; color: var(--asdig-muted); }
+.asdig-reseller-presets { margin-top: 1rem; }
+@media (max-width: 640px) {
+    .asdig-reseller-settings-grid { grid-template-columns: minmax(0, 1fr); }
+    .asdig-reseller-settings-card { padding: .75rem; }
+    .asdig-reseller-tabs { overflow-x: auto; }
+    .asdig-reseller-tabs > * { white-space: nowrap; }
+}

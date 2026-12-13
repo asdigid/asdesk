@@ -1,0 +1,16 @@
+[Unit]
+Description=ASDesk file workspace request
+After=mariadb.service
+
+[Service]
+Type=exec
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -Es /usr/local/libexec/asdesk-agent/file_workspace.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=120
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes

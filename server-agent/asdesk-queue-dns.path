@@ -1,0 +1,9 @@
+[Unit]
+Description=Wake ASDesk dns queue after commit
+
+[Path]
+PathModified=/run/asdesk-queue/dns
+Unit=asdesk-queue@dns.service
+
+[Install]
+WantedBy=multi-user.target

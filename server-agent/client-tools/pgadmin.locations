@@ -1,0 +1,37 @@
+location = /_asdesk_client_pgadmin_auth {
+    internal;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /opt/asdesk/panel/public/index.php;
+    fastcgi_param SCRIPT_NAME /index.php;
+    fastcgi_param REQUEST_URI /client/databases/tools/workspace/postgresql/authorize;
+    fastcgi_param QUERY_STRING "";
+    fastcgi_param REQUEST_METHOD GET;
+    fastcgi_param CONTENT_LENGTH "";
+    fastcgi_param HTTPS on;
+    fastcgi_param HTTP_COOKIE $http_cookie;
+    fastcgi_param HTTP_X_ASDIG_WORKSPACE_ACCOUNT $asdesk_pgadmin_account;
+    fastcgi_pass_request_body off;
+    fastcgi_pass unix:/var/opt/remi/php84/run/php-fpm/asdesk-panel.sock;
+}
+
+location ^~ /client/pgadmin/ {
+    set $asdesk_pgadmin_account "";
+    if ($uri ~ "^/client/pgadmin/([1-9][0-9]{0,17})(?:/|$)") { set $asdesk_pgadmin_account $1; }
+    if ($asdesk_pgadmin_account = "") { return 302 /client/databases/tools/workspace/postgresql/launch; }
+    if ($uri ~ "^/client/pgadmin/([1-9][0-9]{0,17})$") { return 308 /client/pgadmin/$1/; }
+
+    if ($asdesk_database_tool_bad_origin) { return 403; }
+    auth_request /_asdesk_client_pgadmin_auth;
+    auth_request_set $asdesk_pgadmin_upstream $upstream_http_x_asdig_tool_upstream;
+    auth_request_set $asdesk_pgadmin_assertion $upstream_http_x_asdig_tool_key;
+    proxy_pass $asdesk_pgadmin_upstream;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Script-Name /client/pgadmin/$asdesk_pgadmin_account;
+    proxy_set_header X-Asdig-PgAdmin-Assertion $asdesk_pgadmin_assertion;
+    proxy_set_header Remote-User "";
+    proxy_set_header X-Forwarded-User "";
+    proxy_set_header Authorization "";
+    proxy_hide_header Cache-Control;
+    add_header Cache-Control "no-store, private" always;
+}

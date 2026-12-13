@@ -1,0 +1,43 @@
+/* User Accounts palette for the admin panel and standalone File Manager. */
+
+/* Shared operation progress */
+.asdig-creation-dialog .asdig-creation-track { background: var(--asdesk-data-track); }
+.asdig-creation-dialog .asdig-creation-fill { background: var(--asdesk-progress-running); }
+.asdig-creation-dialog .asdig-creation-current { color: var(--asdig-accent); }
+.asdig-creation-dialog .asdig-creation-steps [data-state=done] .asdig-creation-mark {
+    background: var(--color-active-bg);
+    border-color: var(--color-border);
+    color: var(--asdig-accent);
+}
+.asdig-creation-dialog .asdig-creation-steps [data-state=running] { color: var(--asdig-accent); }
+.asdig-creation-dialog .asdig-creation-steps [data-state=running] .asdig-creation-mark { border-color: var(--asdesk-progress-running); }
+.asdig-creation-dialog .asdig-creation-actions .asdig-creation-primary {
+    background: var(--asdig-accent);
+    border-color: var(--asdig-accent);
+    color: var(--color-on-primary);
+}
+.asdig-creation-dialog .asdig-creation-actions .asdig-creation-primary:hover:enabled { background: var(--asdig-accent-hover); }
+
+/* Account list selection and secondary actions */
+#main-content button[form="asdig-account-filters"][formaction] {
+    color: var(--asdig-accent);
+    border-color: var(--color-blue-300);
+}
+#main-content button[form="asdig-account-filters"][formaction]:hover {
+    background-color: var(--asdig-accent-soft);
+}
+#main-content [data-account-column="ssh"] .asdig-status[data-tone="info"] {
+    color: var(--asdig-accent);
+    background-color: var(--asdig-accent-soft);
+}
+/* Native and custom checkboxes share the User Accounts accent. */
+:is(.asdig-admin-panel, .asdig-file-page) input[type="checkbox"] {
+    accent-color: var(--asdesk-button);
+    color: var(--asdesk-button);
+}
+:is(.asdig-admin-panel, .asdig-file-page) input[type="checkbox"]:is(:checked, :indeterminate) {
+    background-color: var(--asdesk-button);
+}
+#main-content tr:has(input[data-select-account]:checked) > td {
+    background-color: var(--color-surface-subtle);
+}

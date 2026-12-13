@@ -1,0 +1,482 @@
+:root {
+    --color-file-folder: #f59e0b;
+    --color-file-folder-explorer: #fbbf24;
+    --color-file-folder-outline: #996000;
+    --color-primary: #1b365d;
+    --color-primary-hover: #142a49;
+    --color-primary-active: #10213a;
+    --color-on-primary: #fff;
+    --color-link: #244989;
+    --color-focus-ring: #315e95;
+    --color-brand-green: #2bb98a;
+    --color-text: #17243b;
+    --color-text-secondary: #475569;
+    --color-text-muted: #52627b;
+    --color-text-green: #166534;
+    --color-bg: #f5f7fa;
+    --color-surface: #fff;
+    --color-surface-subtle: #f1f5f9;
+    --color-border: #cbd5e1;
+    --color-active-bg: #e8eff8;
+    --color-row-hover: #edf1f7;
+    --color-success: #166534;
+    --color-success-bg: #ecfdf5;
+    --color-warning: #92400e;
+    --color-warning-bg: #fff5dd;
+    --color-danger: #991b1b;
+    --color-danger-bg: #fef2f2;
+    --color-on-danger: #fff;
+    --color-neutral: #475569;
+    --color-neutral-bg: #f1f5f9;
+    --color-info: var(--color-link);
+    --color-info-bg: var(--color-active-bg);
+    --color-disabled-text: #253a53;
+    --color-disabled-bg: var(--color-surface-subtle);
+    --color-shadow: #0f172a;
+    --color-overlay: #020617;
+    --color-data-series: #4e7099;
+    --color-data-track: #e5ecf4;
+    --color-code-bg: #17243b;
+    --color-code-text: #e8eef7;
+    --color-console-bg: #202020;
+    --color-console-surface: #262b33;
+    --color-console-control: #343d4a;
+    --color-console-border: #586779;
+    --color-console-secondary: #bac5d4;
+    --color-reseller-link: #4338ca;
+    --color-reseller-active-bg: #eef2ff;
+
+    /* Compatibility aliases for existing templates and browser scripts. */
+    --asdig-accent: var(--color-link);
+    --asdig-accent-hover: var(--color-link);
+    --asdig-accent-soft: var(--color-active-bg);
+    --asdig-accent-selected: var(--color-active-bg);
+    --asdig-ink: var(--color-text);
+    --asdig-muted: var(--color-text-secondary);
+    --asdig-border: var(--color-border);
+    --asdig-row-divider: var(--color-border);
+    --asdig-surface: var(--color-surface-subtle);
+    --asdig-workspace-background: var(--color-bg);
+    --asdig-sidebar-background: var(--color-surface-subtle);
+    --asdig-dark-page: var(--color-bg);
+    --asdig-dark-panel: var(--color-surface);
+    --asdig-dark-muted: var(--color-surface-subtle);
+    --asdig-dark-line: var(--color-border);
+    --asdig-dark-text: var(--color-text);
+    --asdig-dark-secondary: var(--color-text-secondary);
+    --asdig-dark-success: var(--color-success-bg);
+    --asdig-dark-warning: var(--color-warning-bg);
+    --asdig-dark-danger: var(--color-danger-bg);
+    --asdig-dark-success-text: var(--color-success);
+    --asdig-dark-warning-text: var(--color-warning);
+    --asdig-dark-danger-text: var(--color-danger);
+    --asdig-dark-accent: var(--color-link);
+    --asdig-dark-accent-soft: var(--color-active-bg);
+    --customer-accent: var(--color-link);
+    --customer-muted: var(--color-text-secondary);
+    --customer-ink: var(--color-text);
+    --customer-border: var(--color-border);
+    --customer-soft: var(--color-active-bg);
+    --customer-table-surface: var(--color-surface);
+    --asdesk-button: var(--color-primary);
+    --asdesk-button-hover: var(--color-primary-hover);
+    --asdesk-button-active: var(--color-primary-active);
+    --asdesk-button-text: var(--color-link);
+    --asdesk-button-focus: var(--color-focus-ring);
+    --asdesk-selection: var(--color-active-bg);
+    --asdesk-selection-text: var(--color-link);
+    --asdesk-data-primary: var(--color-data-series);
+    --asdesk-data-secondary: var(--color-text-secondary);
+    --asdesk-data-comparison: var(--color-success);
+    --asdesk-usage-fill: var(--color-data-series);
+    --asdesk-data-track: var(--color-data-track);
+    --asdesk-progress-running: var(--color-primary);
+    --asdesk-progress-complete: var(--color-success);
+    --asdesk-progress-warning: var(--color-warning);
+    --asdesk-progress-critical: var(--color-danger);
+}
+
+html:is([data-asdig-theme="dark"], [data-client-theme="dark"]) {
+    color-scheme: dark;
+    --color-primary: #315782;
+    --color-primary-hover: #274a73;
+    --color-primary-active: #213b5d;
+    --color-link: #a5ccff;
+    --color-focus-ring: #a5ccff;
+    --color-text: #e8eef7;
+    --color-text-secondary: #c1cddd;
+    --color-text-muted: #afbed1;
+    --color-text-green: #a6ebd0;
+    --color-bg: #10161f;
+    --color-surface: #171f2b;
+    --color-surface-subtle: #202b3a;
+    --color-border: #40516a;
+    --color-active-bg: #243c58;
+    --color-row-hover: #253449;
+    --color-success: #a6ebd0;
+    --color-success-bg: #17352e;
+    --color-warning: #ffe0a3;
+    --color-warning-bg: #3a2e1d;
+    --color-danger: #ffb6c4;
+    --color-danger-bg: #3c2530;
+    --color-on-danger: #291018;
+    --color-neutral: #c1cddd;
+    --color-neutral-bg: #253449;
+    --color-disabled-text: #d7e3f2;
+    --color-data-series: #95b4db;
+    --color-data-track: #293a50;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-asdig-theme="system"] {
+        color-scheme: dark;
+        --color-primary: #315782;
+        --color-primary-hover: #274a73;
+        --color-primary-active: #213b5d;
+        --color-link: #a5ccff;
+        --color-focus-ring: #a5ccff;
+        --color-text: #e8eef7;
+        --color-text-secondary: #c1cddd;
+        --color-text-muted: #afbed1;
+        --color-text-green: #a6ebd0;
+        --color-bg: #10161f;
+        --color-surface: #171f2b;
+        --color-surface-subtle: #202b3a;
+        --color-border: #40516a;
+        --color-active-bg: #243c58;
+        --color-row-hover: #253449;
+        --color-success: #a6ebd0;
+        --color-success-bg: #17352e;
+        --color-warning: #ffe0a3;
+        --color-warning-bg: #3a2e1d;
+        --color-danger: #ffb6c4;
+        --color-danger-bg: #3c2530;
+        --color-on-danger: #291018;
+        --color-neutral: #c1cddd;
+        --color-neutral-bg: #253449;
+        --color-disabled-text: #d7e3f2;
+        --color-data-series: #95b4db;
+        --color-data-track: #293a50;
+    }
+}
+
+/* Keep the existing utility classes, but resolve their colors in the panel. */
+body:is(.asdig-admin-panel, [data-customer-role="client"], .asdig-file-page) {
+    --color-blue-50: var(--color-active-bg);
+    --color-blue-100: var(--color-active-bg);
+    --color-blue-200: var(--color-border);
+    --color-blue-300: var(--color-border);
+    --color-blue-400: var(--color-focus-ring);
+    --color-blue-500: var(--color-focus-ring);
+    --color-blue-600: var(--color-primary);
+    --color-blue-700: var(--color-link);
+    --color-blue-800: var(--color-link);
+    --color-blue-900: var(--color-link);
+    --color-blue-950: var(--color-text);
+    --color-slate-50: var(--color-bg);
+    --color-slate-100: var(--color-surface-subtle);
+    --color-slate-200: var(--color-border);
+    --color-slate-300: var(--color-border);
+    --color-slate-400: var(--color-text-muted);
+    --color-slate-500: var(--color-text-secondary);
+    --color-slate-600: var(--color-text-secondary);
+    --color-slate-700: var(--color-text);
+    --color-slate-800: var(--color-text);
+    --color-slate-900: var(--color-text);
+    --color-slate-950: var(--color-text);
+    --color-gray-50: var(--color-bg);
+    --color-gray-100: var(--color-surface-subtle);
+    --color-gray-200: var(--color-border);
+    --color-gray-300: var(--color-border);
+    --color-gray-400: var(--color-text-muted);
+    --color-gray-500: var(--color-text-secondary);
+    --color-gray-600: var(--color-text-secondary);
+    --color-gray-700: var(--color-text);
+    --color-gray-800: var(--color-text);
+    --color-gray-900: var(--color-text);
+    --color-gray-950: var(--color-text);
+    --color-zinc-50: var(--color-bg);
+    --color-zinc-100: var(--color-surface-subtle);
+    --color-zinc-200: var(--color-border);
+    --color-zinc-300: var(--color-border);
+    --color-zinc-400: var(--color-text-muted);
+    --color-zinc-500: var(--color-text-secondary);
+    --color-zinc-600: var(--color-text-secondary);
+    --color-zinc-700: var(--color-text);
+    --color-zinc-800: var(--color-text);
+    --color-zinc-900: var(--color-text);
+    --color-zinc-950: var(--color-text);
+    --color-neutral-50: var(--color-bg);
+    --color-neutral-100: var(--color-surface-subtle);
+    --color-neutral-200: var(--color-border);
+    --color-neutral-300: var(--color-border);
+    --color-neutral-400: var(--color-text-muted);
+    --color-neutral-500: var(--color-text-secondary);
+    --color-neutral-600: var(--color-text-secondary);
+    --color-neutral-700: var(--color-text);
+    --color-neutral-800: var(--color-text);
+    --color-neutral-900: var(--color-text);
+    --color-neutral-950: var(--color-text);
+    --color-stone-50: var(--color-bg);
+    --color-stone-100: var(--color-surface-subtle);
+    --color-stone-200: var(--color-border);
+    --color-stone-300: var(--color-border);
+    --color-stone-400: var(--color-text-muted);
+    --color-stone-500: var(--color-text-secondary);
+    --color-stone-600: var(--color-text-secondary);
+    --color-stone-700: var(--color-text);
+    --color-stone-800: var(--color-text);
+    --color-stone-900: var(--color-text);
+    --color-stone-950: var(--color-text);
+    --color-sky-50: var(--color-info-bg);
+    --color-sky-100: var(--color-info-bg);
+    --color-sky-200: var(--color-border);
+    --color-sky-300: var(--color-focus-ring);
+    --color-sky-400: var(--color-focus-ring);
+    --color-sky-500: var(--color-data-series);
+    --color-sky-600: var(--color-primary);
+    --color-sky-700: var(--color-link);
+    --color-sky-800: var(--color-link);
+    --color-sky-900: var(--color-link);
+    --color-sky-950: var(--color-text);
+    --color-indigo-50: var(--color-info-bg);
+    --color-indigo-100: var(--color-info-bg);
+    --color-indigo-200: var(--color-border);
+    --color-indigo-300: var(--color-focus-ring);
+    --color-indigo-400: var(--color-focus-ring);
+    --color-indigo-500: var(--color-data-series);
+    --color-indigo-600: var(--color-primary);
+    --color-indigo-700: var(--color-link);
+    --color-indigo-800: var(--color-link);
+    --color-indigo-900: var(--color-link);
+    --color-indigo-950: var(--color-text);
+    --color-violet-50: var(--color-info-bg);
+    --color-violet-100: var(--color-info-bg);
+    --color-violet-200: var(--color-border);
+    --color-violet-300: var(--color-focus-ring);
+    --color-violet-400: var(--color-focus-ring);
+    --color-violet-500: var(--color-data-series);
+    --color-violet-600: var(--color-primary);
+    --color-violet-700: var(--color-link);
+    --color-violet-800: var(--color-link);
+    --color-violet-900: var(--color-link);
+    --color-violet-950: var(--color-text);
+    --color-purple-50: var(--color-info-bg);
+    --color-purple-100: var(--color-info-bg);
+    --color-purple-200: var(--color-border);
+    --color-purple-300: var(--color-focus-ring);
+    --color-purple-400: var(--color-focus-ring);
+    --color-purple-500: var(--color-data-series);
+    --color-purple-600: var(--color-primary);
+    --color-purple-700: var(--color-link);
+    --color-purple-800: var(--color-link);
+    --color-purple-900: var(--color-link);
+    --color-purple-950: var(--color-text);
+    --color-cyan-50: var(--color-info-bg);
+    --color-cyan-100: var(--color-info-bg);
+    --color-cyan-200: var(--color-border);
+    --color-cyan-300: var(--color-focus-ring);
+    --color-cyan-400: var(--color-focus-ring);
+    --color-cyan-500: var(--color-data-series);
+    --color-cyan-600: var(--color-primary);
+    --color-cyan-700: var(--color-link);
+    --color-cyan-800: var(--color-link);
+    --color-cyan-900: var(--color-link);
+    --color-cyan-950: var(--color-text);
+    --color-green-50: var(--color-success-bg);
+    --color-green-100: var(--color-success-bg);
+    --color-green-200: var(--color-border);
+    --color-green-300: var(--color-success);
+    --color-green-400: var(--color-success);
+    --color-green-500: var(--color-success);
+    --color-green-600: var(--color-success);
+    --color-green-700: var(--color-text-green);
+    --color-green-800: var(--color-text-green);
+    --color-green-900: var(--color-text-green);
+    --color-green-950: var(--color-text-green);
+    --color-emerald-50: var(--color-success-bg);
+    --color-emerald-100: var(--color-success-bg);
+    --color-emerald-200: var(--color-border);
+    --color-emerald-300: var(--color-success);
+    --color-emerald-400: var(--color-success);
+    --color-emerald-500: var(--color-success);
+    --color-emerald-600: var(--color-success);
+    --color-emerald-700: var(--color-text-green);
+    --color-emerald-800: var(--color-text-green);
+    --color-emerald-900: var(--color-text-green);
+    --color-emerald-950: var(--color-text-green);
+    --color-teal-50: var(--color-success-bg);
+    --color-teal-100: var(--color-success-bg);
+    --color-teal-200: var(--color-border);
+    --color-teal-300: var(--color-success);
+    --color-teal-400: var(--color-success);
+    --color-teal-500: var(--color-success);
+    --color-teal-600: var(--color-success);
+    --color-teal-700: var(--color-text-green);
+    --color-teal-800: var(--color-text-green);
+    --color-teal-900: var(--color-text-green);
+    --color-teal-950: var(--color-text-green);
+    --color-lime-50: var(--color-success-bg);
+    --color-lime-100: var(--color-success-bg);
+    --color-lime-200: var(--color-border);
+    --color-lime-300: var(--color-success);
+    --color-lime-400: var(--color-success);
+    --color-lime-500: var(--color-success);
+    --color-lime-600: var(--color-success);
+    --color-lime-700: var(--color-text-green);
+    --color-lime-800: var(--color-text-green);
+    --color-lime-900: var(--color-text-green);
+    --color-lime-950: var(--color-text-green);
+    --color-amber-50: var(--color-warning-bg);
+    --color-amber-100: var(--color-warning-bg);
+    --color-amber-200: var(--color-warning-bg);
+    --color-amber-300: var(--color-warning);
+    --color-amber-400: var(--color-warning);
+    --color-amber-500: var(--color-warning);
+    --color-amber-600: var(--color-warning);
+    --color-amber-700: var(--color-warning);
+    --color-amber-800: var(--color-warning);
+    --color-amber-900: var(--color-warning);
+    --color-amber-950: var(--color-warning);
+    --color-yellow-50: var(--color-warning-bg);
+    --color-yellow-100: var(--color-warning-bg);
+    --color-yellow-200: var(--color-warning-bg);
+    --color-yellow-300: var(--color-warning);
+    --color-yellow-400: var(--color-warning);
+    --color-yellow-500: var(--color-warning);
+    --color-yellow-600: var(--color-warning);
+    --color-yellow-700: var(--color-warning);
+    --color-yellow-800: var(--color-warning);
+    --color-yellow-900: var(--color-warning);
+    --color-yellow-950: var(--color-warning);
+    --color-orange-50: var(--color-warning-bg);
+    --color-orange-100: var(--color-warning-bg);
+    --color-orange-200: var(--color-warning-bg);
+    --color-orange-300: var(--color-warning);
+    --color-orange-400: var(--color-warning);
+    --color-orange-500: var(--color-warning);
+    --color-orange-600: var(--color-warning);
+    --color-orange-700: var(--color-warning);
+    --color-orange-800: var(--color-warning);
+    --color-orange-900: var(--color-warning);
+    --color-orange-950: var(--color-warning);
+    --color-red-50: var(--color-danger-bg);
+    --color-red-100: var(--color-danger-bg);
+    --color-red-200: var(--color-border);
+    --color-red-300: var(--color-danger);
+    --color-red-400: var(--color-danger);
+    --color-red-500: var(--color-danger);
+    --color-red-600: var(--color-danger);
+    --color-red-700: var(--color-danger);
+    --color-red-800: var(--color-danger);
+    --color-red-900: var(--color-danger);
+    --color-red-950: var(--color-danger);
+    --color-rose-50: var(--color-danger-bg);
+    --color-rose-100: var(--color-danger-bg);
+    --color-rose-200: var(--color-border);
+    --color-rose-300: var(--color-danger);
+    --color-rose-400: var(--color-danger);
+    --color-rose-500: var(--color-danger);
+    --color-rose-600: var(--color-danger);
+    --color-rose-700: var(--color-danger);
+    --color-rose-800: var(--color-danger);
+    --color-rose-900: var(--color-danger);
+    --color-rose-950: var(--color-danger);
+    --color-pink-50: var(--color-danger-bg);
+    --color-pink-100: var(--color-danger-bg);
+    --color-pink-200: var(--color-border);
+    --color-pink-300: var(--color-danger);
+    --color-pink-400: var(--color-danger);
+    --color-pink-500: var(--color-danger);
+    --color-pink-600: var(--color-danger);
+    --color-pink-700: var(--color-danger);
+    --color-pink-800: var(--color-danger);
+    --color-pink-900: var(--color-danger);
+    --color-pink-950: var(--color-danger);
+    color: var(--color-text);
+    background-color: var(--color-bg);
+}
+
+/* Shared roles for controls and workspace states. */
+:is(body.asdig-admin-panel, body[data-customer-role="client"], body.asdig-file-page)
+:is(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [contenteditable="true"], [tabindex]):focus-visible {
+    outline: 2px solid var(--color-focus-ring) !important;
+    outline-offset: 2px !important;
+}
+
+:is(body.asdig-admin-panel, body[data-customer-role="client"], body.asdig-file-page)
+:is(button, input, select, textarea, [role="button"], a):is(:disabled, [aria-disabled="true"]) {
+    color: var(--color-disabled-text) !important;
+    background-color: var(--color-disabled-bg) !important;
+    border-color: var(--color-border) !important;
+    opacity: .78 !important;
+    cursor: not-allowed !important;
+}
+
+:is(body.asdig-admin-panel, body[data-customer-role="client"], body.asdig-file-page) .bg-white {
+    background-color: var(--color-surface);
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"]) :is(main, dialog) :is(h1, h2, h3, h4) {
+    color: var(--color-text) !important;
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"]) :is(main, footer, dialog)
+a[href]:not([role="button"], [class*="bg-blue-"], [class*="bg-red-"], [class*="bg-emerald-"], [class*="bg-green-"], [class*="text-red-"], [class*="text-rose-"], .text-white) {
+    color: var(--color-link);
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"]) .asdig-workspace-footer a,
+body[data-customer-role="client"] .customer-main-footer a {
+    color: var(--color-text-secondary);
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"])
+:is([data-asdig-navigation], .customer-sidebar) nav :is(a, summary):is([aria-current="page"], [aria-current="true"], [aria-current="location"], summary.bg-blue-50) {
+    background-color: var(--color-active-bg) !important;
+    color: var(--color-link) !important;
+    box-shadow: inset 3px 0 var(--color-brand-green);
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"]) table tbody tr:hover {
+    background-color: var(--color-row-hover);
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"])
+:is(a, button, input[type="submit"], [role="button"]):is(.bg-red-600, .bg-red-700, .bg-rose-600, .bg-rose-700):not(:disabled) {
+    background: var(--color-danger) !important;
+    border-color: var(--color-danger) !important;
+    color: var(--color-on-danger) !important;
+}
+
+body[data-customer-role="client"] :is(.customer-stat-heading, .customer-stat-value) {
+    color: var(--color-text);
+}
+
+body:is(.asdig-admin-panel, [data-customer-role="client"])
+:is(button, a, [role="button"]):is(.customer-primary, .cm-primary, .cs-primary, .cft-primary, .asdig-reseller-primary, .asdig-reseller-settings-primary):not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-on-primary) !important;
+}
+
+.asdesk-status-badge {
+        --badge-text: var(--color-neutral);
+        --badge-background: var(--color-neutral-bg);
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        padding: .125rem .5rem;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        font-size: .75rem;
+        font-weight: 600;
+        line-height: 1.35;
+        color: var(--badge-text);
+        background-color: var(--badge-background);
+    }
+    .asdesk-status-badge::before{content:"";width:.375rem;height:.375rem;border-radius:50%;background:currentColor;flex:none}
+    .asdesk-status-badge[data-tone="success"]{--badge-text:var(--color-success);--badge-background:var(--color-success-bg)}
+    .asdesk-status-badge[data-tone="warning"]{--badge-text:var(--color-warning);--badge-background:var(--color-warning-bg)}
+    .asdesk-status-badge[data-tone="danger"]{--badge-text:var(--color-danger);--badge-background:var(--color-danger-bg)}
+    .asdesk-status-badge[data-tone="running"]{--badge-text:var(--color-info);--badge-background:var(--color-info-bg)}

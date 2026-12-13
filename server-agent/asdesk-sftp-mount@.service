@@ -1,0 +1,13 @@
+[Unit]
+Description=Reconcile ASDesk SFTP jail for account %i
+After=mariadb.service
+RequiresMountsFor=/home /var/lib/asdesk-sftp
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -Es /usr/local/libexec/asdesk-agent/sftp_access.py reconcile-mount %i
+UMask=0077
+TimeoutStartSec=15
+NoNewPrivileges=yes

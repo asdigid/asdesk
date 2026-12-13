@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh ASDesk certificate metadata
+After=mariadb.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/ssl_inventory_refresh.py
+TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=30s

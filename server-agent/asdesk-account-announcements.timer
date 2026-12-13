@@ -1,0 +1,9 @@
+[Unit]
+Description=Process ASDesk account announcements every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+Unit=asdesk-account-announcements.service
+
+[Install]
+WantedBy=timers.target

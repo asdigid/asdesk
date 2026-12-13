@@ -1,0 +1,111 @@
+#!/usr/bin/python3 -I
+"""Authenticate a managed Unix account using the ASDesk PAM service."""
+import ctypes as c
+import os
+import pwd
+import re
+import sys
+
+PAM_SUCCESS = 0
+PAM_CONV_ERR = 19
+PAM_PROMPT_ECHO_OFF = 1
+PAM_ERROR_MSG = 3
+PAM_TEXT_INFO = 4
+PAM_DISALLOW_NULL_AUTHTOK = 1
+RESERVED = frozenset(
+    b'root asdesk nginx apache mysql named postfix dovecot vmail mail daemon bin sys sync '
+    b'shutdown halt nobody dbus polkitd rpc sshd chrony systemd ftp operator ntp'.split()
+)
+
+
+class Message(c.Structure):
+    _fields_ = [('style', c.c_int), ('text', c.c_char_p)]
+
+
+class Response(c.Structure):
+    _fields_ = [('text', c.c_void_p), ('return_code', c.c_int)]
+
+
+ConversationCallback = c.CFUNCTYPE(
+    c.c_int, c.c_int, c.POINTER(c.POINTER(Message)),
+    c.POINTER(c.POINTER(Response)), c.c_void_p,
+)
+
+
+class Conversation(c.Structure):
+    _fields_ = [('callback', ConversationCallback), ('data', c.c_void_p)]
+
+
+def authenticate(username, password):
+    pam = c.CDLL('libpam.so.0')
+    libc = c.CDLL('libc.so.6')
+    libc.calloc.argtypes = [c.c_size_t, c.c_size_t]
+    libc.calloc.restype = c.POINTER(Response)
+    libc.strdup.argtypes = [c.c_char_p]
+    libc.strdup.restype = c.c_void_p
+    libc.free.argtypes = [c.c_void_p]
+    pam.pam_start.argtypes = [c.c_char_p, c.c_char_p, c.POINTER(Conversation), c.POINTER(c.c_void_p)]
+    pam.pam_authenticate.argtypes = [c.c_void_p, c.c_int]
+    pam.pam_acct_mgmt.argtypes = [c.c_void_p, c.c_int]
+    pam.pam_end.argtypes = [c.c_void_p, c.c_int]
+
+    @ConversationCallback
+    def respond(count, messages, output, _):
+        if not 1 <= count <= 32:
+            return PAM_CONV_ERR
+
+        styles = [messages[index].contents.style for index in range(count)]
+        if any(style not in (PAM_PROMPT_ECHO_OFF, PAM_ERROR_MSG, PAM_TEXT_INFO) for style in styles):
+            return PAM_CONV_ERR
+
+        responses = libc.calloc(count, c.sizeof(Response))
+        if not responses:
+            return PAM_CONV_ERR
+        for index, style in enumerate(styles):
+            if style == PAM_PROMPT_ECHO_OFF:
+                responses[index].text = libc.strdup(password)
+                if not responses[index].text:
+                    for previous in range(index):
+                        libc.free(responses[previous].text)
+                    libc.free(responses)
+                    return PAM_CONV_ERR
+
+        output[0] = responses
+        return PAM_SUCCESS
+
+    handle = c.c_void_p()
+    conversation = Conversation(respond, None)
+    result = pam.pam_start(b'asdesk-client', username, c.byref(conversation), c.byref(handle))
+    if result != PAM_SUCCESS:
+        return False
+
+    try:
+        result = pam.pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK)
+        if result == PAM_SUCCESS:
+            result = pam.pam_acct_mgmt(handle, PAM_DISALLOW_NULL_AUTHTOK)
+        return result == PAM_SUCCESS
+    finally:
+        pam.pam_end(handle, result)
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 1:
+        return 1
+    username = sys.stdin.buffer.readline(17).removesuffix(b'\n')
+    password = sys.stdin.buffer.read(1025)
+    if (not re.fullmatch(rb'[a-z][a-z0-9_]{2,15}', username) or username in RESERVED
+            or not password or len(password) > 1024 or b'\0' in password):
+        return 1
+
+    name = username.decode('ascii')
+    try:
+        user = pwd.getpwnam(name)
+        if user.pw_uid < 1000 or user.pw_gid < 1000 or user.pw_dir != '/home/' + name:
+            return 1
+        return 0 if authenticate(username, password) else 1
+    except (KeyError, OSError):
+        return 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

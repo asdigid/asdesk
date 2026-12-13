@@ -1,0 +1,17 @@
+{
+    "host": "medina.xkar.web.id",
+    "move": [
+        {
+            "source": "/var/lib/asdig-agent",
+            "target": "/var/lib/asdesk-agent"
+        },
+        {
+            "source": "/usr/local/libexec/asdig-agent",
+            "target": "/usr/local/libexec/.asdig-agent-before-cutover"
+        },
+        {
+            "source": "/usr/local/libexec/.asdesk-agent-staged",
+            "target": "/usr/local/libexec/asdesk-agent"
+        }
+    ]
+}

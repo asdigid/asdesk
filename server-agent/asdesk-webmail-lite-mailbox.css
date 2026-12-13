@@ -1,0 +1,41 @@
+.MailLayout {
+    --asdesk-mail-navy: #1b365d;
+    --asdesk-mail-navy-hover: #142a49;
+    --asdesk-mail-selected: #e3edf9;
+    --asdesk-mail-border: #dce5f1;
+}
+
+.MailLayout .folders_panel .big_single_button > .button {
+    background: var(--asdesk-mail-navy) !important;
+    border-color: var(--asdesk-mail-navy) !important;
+}
+
+.MailLayout .folders_panel .big_single_button > .button:hover {
+    background: var(--asdesk-mail-navy-hover) !important;
+}
+
+.MailLayout .folders_panel .folders .item.selected > .title,
+.MailLayout .message_list .item:is(.selected, .checked) {
+    background: var(--asdesk-mail-selected) !important;
+    color: var(--asdesk-mail-navy) !important;
+}
+
+.MailLayout .message_sub_list > .item {
+    box-shadow: inset 0 -1px #e7edf5;
+}
+
+.MailLayout .message_sub_list > :nth-child(even of .item:not(.deleted)):not(.selected, .checked, :hover) {
+    background-color: #f7f9fc !important;
+}
+
+.MailLayout :is(.message_viewer, .message_viewer > .panel_content) {
+    background: #fff !important;
+}
+
+.MailLayout .message_header {
+    border-bottom-color: var(--asdesk-mail-border) !important;
+}
+
+.MailLayout .message_body_info[data-bind="visible: visibleNoMessageSelectedText"] {
+    color: #50647e;
+}

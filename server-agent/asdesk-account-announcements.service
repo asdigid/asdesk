@@ -1,0 +1,9 @@
+[Unit]
+Description=Send queued ASDesk account announcements
+
+[Service]
+Type=oneshot
+User=asdesk
+Group=asdesk
+WorkingDirectory=/opt/asdesk/panel
+ExecStart=/opt/remi/php84/root/usr/bin/php artisan asdig:send-account-announcements --no-interaction

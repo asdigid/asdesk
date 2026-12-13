@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\IsolateWorkspaceSession;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Tests\TestCase;
+
+class PanelFeatureSettingsTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    public function test_administrator_can_disable_and_restore_optional_features(): void
+    {
+        $this->withoutVite();
+        $this->withoutMiddleware(IsolateWorkspaceSession::class);
+        $this->actingAs(User::factory()->administrator()->create());
+
+        $this->get('/admin/asdig-settings/general')->assertOk()
+            ->assertSee('Save changes')->assertDontSee('Save feature settings')->assertSee('Mailing List')->assertSee('Apps &amp; Plugins', escape: false);
+        $this->get('/admin/email')->assertOk()->assertSee('data-mail-tab="mailing_lists"', escape: false);
+        $this->get('/admin/workspaces/apps')->assertOk();
+
+        $this->post('/admin/asdig-settings/general', [
+            'administrator_email' => 'alerts@example.test', 'mailing_lists_enabled' => 0, 'apps_enabled' => 0,
+        ])->assertRedirect();
+        $this->assertDatabaseHas('asdig_general_settings_revisions', ['administrator_email' => 'alerts@example.test']);
+        $this->get('/admin/email')->assertOk()->assertDontSee('data-mail-tab="mailing_lists"', escape: false);
+        $this->get('/admin/workspaces/apps')->assertNotFound();
+        $this->get('/admin/workspaces/billing')->assertNotFound();
+        $this->post('/admin/email/mailing-lists', ['action' => 'create', 'name' => 'examples'])->assertNotFound();
+        $this->getJson('/admin/email?tab=mailing_lists')->assertUnprocessable();
+
+        $this->post('/admin/asdig-settings/general', [
+            'administrator_email' => 'invalid-email', 'mailing_lists_enabled' => 1, 'apps_enabled' => 1,
+        ])->assertSessionHasErrorsIn('generalSettings', 'administrator_email');
+        $this->assertDatabaseHas('asdig_panel_feature_settings', ['mailing_lists_enabled' => 0, 'apps_enabled' => 0]);
+
+        $this->post('/admin/asdig-settings/general', [
+            'administrator_email' => null, 'mailing_lists_enabled' => 1, 'apps_enabled' => 1,
+        ])->assertRedirect();
+        $this->get('/admin/email')->assertOk()->assertSee('data-mail-tab="mailing_lists"', escape: false);
+        $this->get('/admin/workspaces/apps')->assertOk();
+    }
+
+    public function test_administrator_can_choose_each_webmail_provider_independently(): void
+    {
+        $this->withoutVite()->withoutMiddleware(IsolateWorkspaceSession::class);
+        $this->actingAs(User::factory()->administrator()->create());
+
+        $settings = [
+            'administrator_email' => null,
+            'mailing_lists_enabled' => 1,
+            'apps_enabled' => 1,
+            'sogo_enabled' => 0,
+            'webmail_lite_enabled' => 0,
+            'snappymail_enabled' => 1,
+        ];
+
+        $this->get('/admin/asdig-settings/general')->assertOk()
+            ->assertSee('SOGo')->assertSee('WebMail Lite')->assertSee('SnappyMail');
+        $this->post('/admin/asdig-settings/general', $settings)->assertRedirect();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
+        $this->get('/api/internal/webmail/sogo')->assertForbidden();
+        $this->get('/api/internal/webmail/webmail_lite')->assertForbidden();
+        $this->get('/api/internal/webmail/snappymail')->assertNoContent();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.12'])
+            ->get('/api/internal/webmail/snappymail')->assertForbidden();
+        $this->get('/admin/email?tab=webmail')->assertOk()
+            ->assertSee('<h2 class="text-lg font-semibold">SnappyMail</h2>', escape: false)
+            ->assertDontSee('Install / Set Up SOGo')->assertDontSee('Install / Set Up WebMail Lite');
+
+        $this->post('/admin/asdig-settings/general', [...$settings, 'sogo_enabled' => 1, 'snappymail_enabled' => 0])->assertRedirect();
+        $this->get('/admin/email?tab=webmail')->assertOk()
+            ->assertSee('Install / Set Up SOGo')->assertDontSee('Install / Set Up WebMail Lite')
+            ->assertDontSee('<h2 class="text-lg font-semibold">SnappyMail</h2>', escape: false);
+
+        $this->post('/admin/asdig-settings/general', [...$settings, 'snappymail_enabled' => 0])->assertRedirect();
+        $this->get('/admin/email')->assertOk()->assertDontSee('data-mail-tab="webmail"', escape: false);
+    }
+
+    public function test_planned_app_tools_have_independent_switches(): void
+    {
+        $this->withoutVite()->withoutMiddleware(IsolateWorkspaceSession::class);
+        $this->actingAs(User::factory()->administrator()->create());
+
+        $paths = [
+            'git_manager_enabled' => 'git-manager',
+            'streaming_services_enabled' => 'streaming-services',
+            'plugin_manager_enabled' => 'plugin-manager',
+        ];
+        foreach ($paths as $enabled => $workspace) {
+            $this->post('/admin/asdig-settings/general', [
+                'administrator_email' => null,
+                'mailing_lists_enabled' => 1,
+                'apps_enabled' => 0,
+                ...array_replace(array_fill_keys(array_keys($paths), 0), [$enabled => 1]),
+            ])->assertRedirect();
+
+            foreach ($paths as $candidate) {
+                $this->get('/admin/workspaces/'.$candidate)->assertStatus($candidate === $workspace ? 200 : 404);
+            }
+        }
+    }
+}
