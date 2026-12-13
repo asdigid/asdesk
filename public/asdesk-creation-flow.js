@@ -113,6 +113,9 @@
     const remember=value=>{try{sessionStorage.setItem(storageKey,JSON.stringify(value));}catch{}};
     const forget=()=>{try{sessionStorage.removeItem(storageKey);}catch{}};
     function close(){const parents=finishOperationParents(body);dialog.close();returnFocus?.focus?.();if(parents.length&&(!body?.completed||body.failed||body.attention)&&!(body?.failed&&['account','account-operation','dns-operation'].includes(body.kind))){if(body&&!body.busy){forget();reopen.hidden=true;}else reopen.hidden=false;return;}if(body&&!body.busy){forget();reopen.hidden=true;if(job?.backup&&job.reloadOnClose!==false){document.dispatchEvent(new CustomEvent('asdig-backup-list-refresh'));return;}}else reopen.hidden=false;const callback=returnHandler;if(callback)callback(body,job);}
+    find('detail').addEventListener('click',()=>{
+        if(body?.action==='managed_mail_setup'&&body.completed)forget();
+    });
     find('close').addEventListener('click',close);find('done').addEventListener('click',close);dialog.addEventListener('cancel',event=>event.preventDefault());
     find('create-another').addEventListener('click', () => {
         if (find('create-another').hidden || !createAnotherHandler) return;
@@ -146,7 +149,12 @@
         find('message').textContent=body.message;find('done').hidden=body.busy;
         find('create-another').hidden = !(body.kind === 'account' && body.completed && !body.busy && !body.failed && !body.attention && createAnotherHandler);
         find('detail').hidden=['account','account-operation','account-bulk','server-operation','dns-operation','mail-operation'].includes(body.kind);
-        find('done').textContent=(body.failed||body.attention)&&retainedForms.length?'Back to form':restore?restore.button:body.failed&&returnHandler&&body.kind==='dns-operation'?'Return to Editor':body.failed&&returnHandler&&['account','account-operation'].includes(body.kind)?'Return to Edit':redirectSave?'Close':'Done';
+        if(body.kind==='mail-operation'&&body.action==='managed_mail_setup'&&body.completed){
+            find('detail').href=paths['mail-operation']+'?tab=mailboxes';
+            find('detail').textContent='Mail Accounts';
+            find('detail').hidden=false;
+        }
+        find('done').textContent=(body.failed||body.attention)&&retainedForms.length?'Back to form':restore?restore.button:body.failed&&returnHandler&&body.kind==='dns-operation'?'Return to Editor':body.failed&&returnHandler&&['account','account-operation'].includes(body.kind)?'Return to Edit':redirectSave||body.action==='managed_mail_setup'?'Close':'Done';
         find('note').textContent=restore?restore.note:body.busy?'Processing continues if you close this dialog.':body.attention?'Website setup is not fully complete. Review the result before retrying.':body.failed?'The stopped stage is preserved for review.':body.action==='mailbox_explore'?'Search results appear below Search Mailbox.':redirectSave?'Close this dialog to return to Domain Redirects.':'Refreshing the resource list. Filters and sorting are preserved.';
         const bar=dialog.querySelector('[role=progressbar]'),percent=Number.isFinite(body.progress_percent)?Math.max(0,Math.min(100,body.progress_percent)):body.completed?100:index===null?0:Math.floor(index/Math.max(1,total-1)*100);bar.setAttribute('aria-valuenow',String(percent));bar.setAttribute('aria-valuetext',find('current').textContent);dialog.querySelector('.asdig-creation-fill').style.width=percent+'%';
         bar.dataset.progressState = body.failed ? 'critical' : body.attention ? 'warning' : body.completed ? 'complete' : 'running';

@@ -70,7 +70,7 @@
  filter.addEventListener('change',event=>{if(event.target.tagName==='SELECT'){clearTimeout(debounce);refresh(urlFromFilter());}});
  document.addEventListener('asdig-mail-list-refresh',async event=>{
   const operation=event.detail;
-  if(['configuration_update','sender_ip_update'].includes(operation?.action)&&!operation.completed)return;
+  if(['configuration_update','sender_ip_update','managed_mail_setup'].includes(operation?.action)&&!operation.completed)return;
   if(operation?.action!=='mailbox_explore'){
    await refresh(new URL(location.href),false);
    return;
@@ -363,6 +363,7 @@
   event.preventDefault();
   const explorer=policyForm.hasAttribute('data-mail-explorer-form');
   const settings=policyForm.hasAttribute('data-mail-settings-form');
+  const managedSetup=policyForm.elements.namedItem('action')?.value==='managed_mail_setup';
   const editor=policyForm.closest('dialog'),error=policyForm.querySelector('[data-sending-limit-error], [data-mail-explorer-error], [data-mail-settings-error]');
   const submit=policyForm.querySelector('[type="submit"]'),cancel=policyForm.querySelector('[command="close"], [data-mail-explorer-cancel]');
   if(submit.disabled)return;
@@ -385,14 +386,16 @@
     if(status)status.textContent='Searching mailbox…';
    }
    window.asdigCreationProgress(url.href,{
-    onSuccess:settings?async()=>{
+    onSuccess:settings&&!managedSetup?async()=>{
      if(!await refresh(new URL(location.href),false)){
       throw Error('Settings were applied, but the updated configuration could not be loaded. Reload this page to see the verified values.');
      }
     }:undefined,
     onClose:()=>{
     editor?.close();
-    const trigger=settings
+    const trigger=managedSetup
+     ? root.querySelector('[commandfor="managed-mail-setup"][command="show-modal"]')
+     : settings
      ? root.querySelector('[data-mail-settings-form] [type="submit"]:enabled')
      : Array.from(root.querySelectorAll('[command="show-modal"]')).find(button=>button.getAttribute('commandfor')===editor?.id);
     (trigger||(explorer&&root.querySelector('[data-mail-explorer-open]'))||root.querySelector('[data-mail-tab][aria-current=page]'))?.focus();
