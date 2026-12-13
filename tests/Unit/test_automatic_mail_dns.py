@@ -1,5 +1,6 @@
 import base64
 import importlib.util
+import tempfile
 from pathlib import Path
 import unittest
 from types import SimpleNamespace
@@ -88,6 +89,77 @@ class AutomaticMailDnsTest(unittest.TestCase):
         mail.sql_insert.assert_not_called()
         mail.dkim.assert_not_called()
         agent.create_file.assert_not_called()
+
+    def test_managed_mailman_transport_allows_automatic_publication(self):
+        domain = 'customer.example'
+        key = base64.b64encode(bytes(range(256)) + bytes(range(38))).decode()
+        owner = {'domain': domain, 'id': 7, 'username': 'customer', 'primary_domain': domain}
+        meta = {'owner': 7, 'username': 'customer', 'routing': 'local', 'public_key': key}
+        canonical = f'{domain}. 300 IN SOA ns.example. admin.example. 42 3600 900 1209600 300\n'
+        rows = [row(domain + '.', 'MX', f'10 mail.{domain}.'), row(f'mail.{domain}.', 'A', '8.8.8.8')]
+        manager_module = Mock()
+        manager = manager_module.ZoneManager.return_value
+        rules = Mock()
+        rules.txt_value.side_effect = lambda value: '"' + value + '"'
+        mail = Mock()
+        mail.options = {'hostname': 'mail.provider.example', 'server_ip': '8.8.8.8'}
+        mail.registry = {'domains': {domain: meta}}
+        agent = Mock()
+        agent.sql.return_value = '0'
+
+        def run(command, *args):
+            if command[0] == '/usr/sbin/postmap':
+                return 'lists.provider.example\tlmtp:[127.0.0.1]:8024\n'
+            if command[0] == '/usr/bin/dig':
+                return f'10 mail.{domain}.\n'
+            return {'default_transport': 'smtp', 'transport_maps': 'hash:/etc/postfix/asdesk-mailman-transport'}.get(command[-1], '')
+
+        agent.run.side_effect = run
+        with tempfile.TemporaryDirectory() as directory:
+            agent.STATE = Path(directory)
+            zone_path = agent.STATE / 'customer.zone'
+            zone_path.write_text(canonical)
+            manager.canonical.return_value = (zone_path, canonical, rows, set())
+            dns = Mock()
+            dns.zones = {domain: zone_path}
+            modules = {'dns_manager': manager_module, 'zone_records': rules, 'mail_manager': Mock()}
+            path_exists = Path.exists
+
+            def exists(path):
+                return path == Path('/etc/asdesk-mail/foundation.json') or path_exists(path)
+
+            with patch.object(mail_dns, 'candidates', return_value=[owner]), \
+                    patch.object(mail_dns, 'load', side_effect=lambda agent, name: modules[name]), \
+                    patch.object(mail_dns, 'KEY_ROOT', agent.STATE / 'dkim'), \
+                    patch.object(Path, 'exists', autospec=True, side_effect=exists):
+                result = mail_dns.provision(agent, dns, domain, {'server_ip': '8.8.8.8'}, mail, verify_public=True)
+
+        self.assertIn('records published', result)
+        published = dns.atomic.call_args.args[1]
+        self.assertIn('admin.example. 43 ', published)
+        self.assertIn(f'{domain}.\t300\tIN\tTXT\t"v=spf1 ip4:8.8.8.8 ~all"', published)
+        self.assertIn(f'_dmarc.{domain}.\t300\tIN\tTXT\t"v=DMARC1; p=none"', published)
+        self.assertIn(f'asdig._domainkey.{domain}.\t300\tIN\tTXT\t"v=DKIM1; k=rsa; p={key}"', published)
+        mail.dns.assert_called_once_with(domain, meta)
+        manager.refresh.assert_called_once_with(domain)
+
+    def test_custom_transport_remains_ineligible_for_automatic_spf(self):
+        managed_map = 'hash:/etc/postfix/asdesk-mailman-transport'
+        cases = [
+            ({'relayhost': '[smtp.provider.example]'}, ''),
+            ({'transport_maps': 'hash:/etc/postfix/custom'}, ''),
+            ({'transport_maps': managed_map + ', hash:/etc/postfix/custom'}, ''),
+            ({'transport_maps': managed_map}, 'lists.example smtp:[external.example]'),
+            ({'transport_maps': managed_map}, '* lmtp:[127.0.0.1]:8024'),
+        ]
+        for settings, entries in cases:
+            with self.subTest(settings=settings, entries=entries):
+                agent = Mock()
+                agent.run.side_effect = lambda command, *args: (
+                    entries if command[0] == '/usr/sbin/postmap'
+                    else settings.get(command[-1], 'smtp' if command[-1] == 'default_transport' else '')
+                )
+                self.assertTrue(mail_dns.has_custom_transport(agent))
 
     def test_custom_mail_alias_or_ipv6_requires_review(self):
         for kind, value in (('CNAME', 'mail.external.example.'), ('AAAA', '2001:db8::1')):

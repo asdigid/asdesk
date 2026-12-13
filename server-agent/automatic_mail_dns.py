@@ -125,6 +125,31 @@ def recover_retired_key(mail, domain, meta, journal):
     return False
 
 
+def has_custom_transport(agent):
+    for setting in ('relayhost', 'sender_dependent_relayhost_maps', 'sender_dependent_default_transport_maps'):
+        if agent.run(['/usr/sbin/postconf', '-h', setting]).strip():
+            return True
+    if agent.run(['/usr/sbin/postconf', '-h', 'default_transport']).strip() not in ('smtp', 'smtp:'):
+        return True
+
+    transport = agent.run(['/usr/sbin/postconf', '-h', 'transport_maps']).strip()
+    if not transport:
+        return False
+    if transport != 'hash:/etc/postfix/asdesk-mailman-transport':
+        return True
+
+    # The managed Mailman map handles local list deliveries. Check the compiled
+    # map Postfix actually uses before assuming ordinary outbound SMTP is direct.
+    entries = agent.run(['/usr/sbin/postmap', '-s', transport], 8).splitlines()
+
+    for entry in entries:
+        fields = entry.split()
+        if (len(fields) != 2 or fields[1] != 'lmtp:[127.0.0.1]:8024'
+                or not re.fullmatch(r'[a-z0-9-]+(?:\.[a-z0-9-]+)+', fields[0], re.I)):
+            return True
+    return not entries
+
+
 def provision(agent, dns, domain, configuration, mail=None, verify_public=False):
     if not Path('/etc/asdesk-mail/foundation.json').exists():
         return 'Mail foundation is not installed; authentication DNS deferred.'
@@ -156,10 +181,7 @@ def provision(agent, dns, domain, configuration, mail=None, verify_public=False)
     if mail.options['server_ip'] != ip or not local_mail(rows, domain, ip, mail.options['hostname']):
         return 'External or custom mail routing preserved; authentication DNS skipped.'
     # A relay or custom transport needs its own SPF policy, never a guessed local one.
-    for setting in ('relayhost', 'transport_maps', 'sender_dependent_relayhost_maps', 'sender_dependent_default_transport_maps'):
-        if agent.run(['/usr/sbin/postconf', '-h', setting]).strip():
-            return 'Custom outbound transport preserved; authentication DNS skipped.'
-    if agent.run(['/usr/sbin/postconf', '-h', 'default_transport']).strip() not in ('smtp', 'smtp:'):
+    if has_custom_transport(agent):
         return 'Custom outbound transport preserved; authentication DNS skipped.'
     if agent.run(['/usr/sbin/postconf', '-h', 'smtp_bind_address6']).strip():
         return 'Explicit IPv6 SMTP sender needs an approved SPF policy; authentication DNS deferred.'

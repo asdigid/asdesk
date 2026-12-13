@@ -62,7 +62,7 @@ class MailAuthVerificationTest(unittest.TestCase):
             return '"v=spf1 ip4:8.8.8.8 ~all"'
         mail.a.run.side_effect = run
         meta = {'key_hash': 'wrong' if changed else hashlib.sha256(b'private-material').hexdigest(), 'dkim_verified': previously_verified}
-        config = 'enabled = true;\ndomain { "customer.example" { selector = "asdig"; path = "/var/lib/asdig-mail/dkim/customer.example.asdig.key"; } }' if signing else 'enabled = true;\ndomain {}'
+        config = 'enabled = true;\ndomain { "customer.example" { selector = "asdig"; path = "/var/lib/asdesk-mail/dkim/customer.example.asdig.key"; } }' if signing else 'enabled = true;\ndomain {}'
         with patch.object(Path, 'read_bytes', return_value=b'private-material'), patch.object(Path, 'read_text', return_value=config):
             result = report.verify(mail, 'customer.example', meta)
         return result, meta, calls
@@ -89,7 +89,7 @@ class MailAuthVerificationTest(unittest.TestCase):
     def test_report_reflects_signing_configuration_after_worker_reconciliation(self):
         result, meta, _ = self.verify(signing=False)
         mail = Mock(registry={'domains': {'customer.example': meta}})
-        config = 'enabled = true;\ndomain { "customer.example" { selector = "asdig"; path = "/var/lib/asdig-mail/dkim/customer.example.asdig.key"; } }'
+        config = 'enabled = true;\ndomain { "customer.example" { selector = "asdig"; path = "/var/lib/asdesk-mail/dkim/customer.example.asdig.key"; } }'
         with patch.object(Path, 'read_text', return_value=config):
             report.refresh_signing_state(mail)
         self.assertTrue(result['verified'])
