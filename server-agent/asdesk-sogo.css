@@ -1,4 +1,40 @@
 /* SOGo interface only. Virtual-list row heights and message/editor bodies are untouched. */
+
+/* The mailbox outlet is empty until SOGo renders the first view. */
+main[ui-view="mailboxes"]:not(:has(> *)) {
+    background: #f8fafc;
+}
+main[ui-view="mailboxes"]:not(:has(> *))::before {
+    content: "";
+    position: fixed;
+    top: calc(50% - 24px);
+    left: calc(50% - 14px);
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border: 3px solid #dbeafe;
+    border-top-color: #2563eb;
+    border-radius: 50%;
+}
+main[ui-view="mailboxes"]:not(:has(> *))::after {
+    content: "Loading your mailbox…";
+    position: fixed;
+    top: calc(50% + 16px);
+    left: 16px;
+    right: 16px;
+    color: #334155;
+    font: 500 15px Arial, system-ui, sans-serif;
+    text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+    main[ui-view="mailboxes"]:not(:has(> *))::before {
+        animation: asdesk-sogo-mailbox-spin 800ms linear infinite;
+    }
+}
+@keyframes asdesk-sogo-mailbox-spin {
+    to { transform: rotate(360deg); }
+}
+
 /* Preferences uses a separate page and Angular view from mailboxes. */
 main[ui-view="preferences"] {
     background: #ffffff;
