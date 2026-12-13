@@ -307,6 +307,75 @@ main[ui-view="mailboxes"] :is(.toolbar-main .md-button, .sg-fab-bottom-center, .
     padding-block-start: 10px;
 }
 
+#mailEditor .asdig-compose-contacts {
+    display: block;
+    margin: 0 0 8px auto;
+    padding: 6px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    background: #fff;
+    color: #2563eb;
+    cursor: pointer;
+    font: inherit;
+}
+.asdig-contact-picker {
+    box-sizing: border-box;
+    width: min(560px, 94vw);
+    max-height: 85vh;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 24px;
+    background: #fff;
+    color: #334155;
+    font: 14px/1.5 Arial, sans-serif;
+}
+.asdig-contact-picker::backdrop { background: rgba(15, 23, 42, .45); }
+.asdig-contact-picker h2 { margin: 0 0 8px; font-size: 18px; }
+.asdig-contact-picker label { display: block; margin-top: 12px; }
+.asdig-contact-picker input, .asdig-contact-picker select {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font: inherit;
+}
+.asdig-contact-picker button {
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 8px 12px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font: inherit;
+    cursor: pointer;
+}
+.asdig-contact-picker .asdig-contact-result { display: block; width: 100%; margin: 6px 0; text-align: left; overflow-wrap: anywhere; }
+.asdig-contact-picker :focus-visible, #mailEditor .asdig-compose-contacts:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+.asdig-add-contact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    margin-inline-start: 6px;
+    padding: 0;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #ffffff;
+    font: 700 16px/1 Arial, system-ui, sans-serif;
+    cursor: pointer;
+}
+.asdig-add-contact:hover { background: #1d4ed8; }
+.asdig-add-contact svg { width: 12px; height: 12px; }
+.asdig-add-contact:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.asdig-contact-picker button:disabled { opacity: .5; cursor: default; }
+
 #mailEditor .msg-header-content:has(> .asdig-compose-contacts) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -448,7 +517,13 @@ main[ui-view="mailboxes"] :is(.toolbar-main .md-button, .sg-fab-bottom-center, .
     line-height: 26px;
 }
 
+#mailEditor .msg-header-content md-chip .md-chip-content:has(.asdig-add-contact) {
+    display: flex;
+    align-items: center;
+}
+
 #mailEditor .msg-header-content md-chip .asdig-add-contact {
+    flex: 0 0 16px;
     width: 16px;
     height: 16px;
     margin-inline-start: 4px;
