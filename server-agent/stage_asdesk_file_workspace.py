@@ -11,6 +11,7 @@ import tempfile
 
 APP = Path('/opt/asdig/desk')
 SYSTEMD = Path('/etc/systemd/system')
+PMA_POOL = Path('/etc/opt/remi/php84/php-fpm.d/asdesk-pma.conf')
 OLD = 'asdig-file-workspace'
 NEW = 'asdesk-file-workspace'
 WORKER = Path('/usr/local/libexec/asdesk-agent/file_workspace.py')
@@ -94,6 +95,8 @@ def stage_pma_socket():
         stage(SYSTEMD/(old+suffix), SYSTEMD/(new+suffix), work, entries,
               unit=True, old=old, new=new)
     stage(signon, signon, work, entries, old=old, new=new)
+    if PMA_POOL.exists():
+        stage(PMA_POOL, PMA_POOL, work, entries, old=old, new=new)
 
     checks = [
         ['/usr/bin/systemctl', 'is-active', '--quiet', new_socket],
@@ -147,7 +150,8 @@ def stage_pma_directory():
         command('/usr/bin/systemctl', 'is-active', '--quiet', trigger)
     work = Path(tempfile.mkdtemp(prefix='asdesk-pma-directory-cutover-', dir='/root'))
     entries = []
-    for path in (worker, controller, *pma_configs):
+    pool_configs = (PMA_POOL,) if PMA_POOL.exists() else ()
+    for path in (worker, controller, *pma_configs, *pool_configs):
         original = path.read_bytes()
         updated = original.replace(str(old).encode(), str(new).encode())
         if original == updated:
