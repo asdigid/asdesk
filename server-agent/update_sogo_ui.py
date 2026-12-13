@@ -112,8 +112,10 @@ def main(*, queue_locked=False):
             raise ValueError('Unexpected installed SOGo address.')
         config = Path('/etc/sogo/sogo.conf')
         agent.trusted_chain(config)
-        source = stage / 'asdesk-sogo.css'
-        agent.trusted_chain(source)
+        stylesheets = [stage / name for name in ('asdesk-sogo.css', 'asdesk-sogo-mailbox.css')]
+        for stylesheet in stylesheets:
+            agent.trusted_chain(stylesheet)
+        stylesheet = '\n'.join(path.read_text().rstrip() for path in stylesheets) + '\n'
         agent.trusted_chain(stage / 'asdesk-sogo.js')
         resources = Path('/usr/lib64/GNUstep/SOGo/WebServerResources')
         css = resources / 'css/asdig-interface.css'
@@ -122,8 +124,8 @@ def main(*, queue_locked=False):
             agent.trusted_chain(path)
         old_config = config.read_text()
         configured = configure(old_config)
-        revision = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
-        changes = {css: source.read_text(), js: loader(revision), config: configured}
+        revision = hashlib.sha256(stylesheet.encode()).hexdigest()[:12]
+        changes = {css: stylesheet, js: loader(revision), config: configured}
         proxy = Path('/etc/nginx/conf.d/asdesk-sogo.conf')
         agent.trusted_chain(proxy)
         changes[proxy] = configure_proxy(proxy.read_text(), revision)
@@ -174,7 +176,7 @@ def main(*, queue_locked=False):
             if published_js.strip() != loader(revision).strip():
                 raise ValueError('SOGo interface loader asset could not be verified.')
             published = run(curl + ['https://' + host + '/SOGo.woa/WebServerResources/css/asdig-interface.css'])
-            if published.strip() != source.read_text().strip():
+            if published.strip() != stylesheet.strip():
                 raise ValueError('SOGo interface stylesheet could not be verified.')
         except Exception:
             for path in changes:

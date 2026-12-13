@@ -612,6 +612,36 @@ main:is([ui-view="addressbooks"], [ui-view="calendars"], [ui-view="preferences"]
     letter-spacing: normal;
 }
 
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) {
+    --asdesk-organizer-surface: #edf3fa;
+    --asdesk-organizer-sidebar: #f4f7fb;
+    --asdesk-organizer-border: #dce5f1;
+    --asdesk-organizer-action: #245fae;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) :is(.toolbar-main, md-sidenav .sg-toolbar, md-sidenav .sg-toolbar-multiple) {
+    background: var(--asdesk-organizer-surface) !important;
+    color: var(--asdesk-organizer-navy) !important;
+    border-bottom: 1px solid var(--asdesk-organizer-border);
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) :is(.toolbar-main, md-sidenav .sg-toolbar, md-sidenav .sg-toolbar-multiple) md-icon {
+    color: var(--asdesk-organizer-muted) !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) md-sidenav.md-sidenav-left {
+    background: var(--asdesk-organizer-sidebar) !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) md-fab-trigger .md-fab {
+    background: var(--asdesk-organizer-action) !important;
+    color: #fff !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) md-fab-trigger .md-fab md-icon {
+    color: inherit !important;
+}
+
 main:is([ui-view="addressbooks"], [ui-view="calendars"]) .toolbar-main .sg-date-today,
 main[ui-view="preferences"] .sg-date-today {
     font: 650 32px/1 var(--asdesk-organizer-font);
