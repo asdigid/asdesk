@@ -41,6 +41,16 @@ def public_hostname(value):
     return value
 
 
+def scoped_root(username, label, value):
+    prefix = '/home/' + username + '/domains/' + label + '/'
+    segment = r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*'
+    if not isinstance(value, str) or len(value) > 512 or not value.startswith(prefix):
+        raise ValueError('Unsafe custom document root.')
+    if not re.fullmatch(segment + r'(?:/' + segment + ')*', value[len(prefix):]):
+        raise ValueError('Unsafe custom document root.')
+    return value
+
+
 def plan(row, parent, configuration, uid, gid, allow_custom=False):
     identifier(row['id']);identifier(row['hosting_account_id'])
     if row['hosting_account_id']!=parent.account_id or row['kind'] not in ('subdomain','addon'):raise ValueError('Invalid account or domain kind.')
@@ -60,11 +70,7 @@ def plan(row, parent, configuration, uid, gid, allow_custom=False):
     if any(name==host or host.endswith('.'+name) or name.endswith('.'+host) for host in protected):raise ValueError('Protected hostname.')
     path='/home/'+parent.username+'/domains/'+label+'/public_html'
     if allow_custom:
-        prefix='/home/'+parent.username+'/domains/'+label+'/'
-        segment=r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*'
-        value=row['document_root']
-        if not isinstance(value,str) or len(value)>512 or not value.startswith(prefix) or not re.fullmatch(segment+r'(?:/'+segment+r')*',value[len(prefix):]):raise ValueError('Unsafe custom document root.')
-        path=value
+        path = scoped_root(parent.username, label, row['document_root'])
     if row['document_root']!=path or row['php_version']!=parent.php:raise ValueError('Requested website path or PHP version changed.')
     return {'id':row['id'],'account_id':parent.account_id,'username':parent.username,'name':name,'label':label,'root':path,'php':parent.php,'socket':parent.socket,'ssl_requested':bool(row['ssl_requested']),'uid':uid,'gid':gid}
 
@@ -135,16 +141,17 @@ def render(p,tls=False,redirects=None,logs=None):
 # This helper is run as the account, including all filesystem and ACL operations.
 USER_FILES=r'''
 import os,sys,subprocess
-home,label,operation,probe,source,index=sys.argv[1:]
-parts=label.split('/') if operation.startswith('recover-') else ('domains',label,'public_html')
+home,relative_root,operation,probe,source,index=sys.argv[1:]
+parts=relative_root.split('/')
+if any(segment in ('', '.', '..') for segment in parts):raise ValueError('Unsafe website directory.')
 if operation=='recover-parent':parts=parts[:-1]
 fd=os.open(home,os.O_DIRECTORY|os.O_NOFOLLOW)
 try:
-    for segment in parts:
+    for position, segment in enumerate(parts):
         if operation in ('create','recover-parent'):
             try:os.mkdir(segment,0o750,dir_fd=fd)
             except FileExistsError:
-                if operation=='create' and segment!='domains':raise RuntimeError('Website directory already exists.')
+                if operation=='create' and position == len(parts)-1:raise RuntimeError('Website directory already exists.')
         child=os.open(segment,os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd)
         if os.fstat(child).st_uid!=os.getuid():raise RuntimeError('Directory owner changed.')
         os.close(fd);fd=child
@@ -203,7 +210,7 @@ class Domains:
         temporary=path.parent/('.domain-'+os.urandom(8).hex())
         self.a.create_file(temporary,json.dumps(data,indent=2)+'\n',0o600);os.replace(str(temporary),str(path))
 
-    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None):
+    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False):
         actor=identifier(row['created_by'] if actor is None else actor)
         owner_id=identifier(row['hosting_account_id'])
         if not authorized_actor(self.a,actor,owner_id):
@@ -234,7 +241,7 @@ class Domains:
             parent_config=self.path(int(raw));self.a.root_owned(parent_config)
             if parent_config.read_text()!=render(parent_plan,parent_tls):raise ValueError('Addon parent configuration requires review.')
             if self.a.sql("SELECT COUNT(*) FROM domain_operations WHERE hosting_domain_id="+raw+" AND status IN ('queued','running')")!='0':raise BusyError('Addon parent has a pending operation.')
-        p=plan(row,parent,self.config,user.pw_uid,user.pw_gid,allow_custom=restore_operation is not None or (self.state/(str(row['id'])+'.json')).exists())
+        p=plan(row,parent,self.config,user.pw_uid,user.pw_gid,allow_custom=creating or restore_operation is not None or (self.state/(str(row['id'])+'.json')).exists())
         if self.a.sql('SELECT COUNT(*) FROM hosting_accounts WHERE CAST(primary_domain AS BINARY)=0x'+p['name'].encode().hex())!='0':raise ValueError('Hostname is a primary account domain.')
         return p,parent
 
@@ -286,8 +293,8 @@ class Domains:
     def user_files(self,p,action,probe,source=''):
         index = self.a.website_starter_page(p['name']) if action == 'create' else ''
         home = '/home/'+p['username']
-        label = str(Path(p['root']).relative_to(home)) if action.startswith('recover-') else p['label']
-        self.a.run(['/usr/sbin/runuser','-u',p['username'],'--','/usr/bin/python3','-I','-c',USER_FILES,home,label,action,probe,source,index])
+        relative_root = str(Path(p['root']).relative_to(home))
+        self.a.run(['/usr/sbin/runuser','-u',p['username'],'--','/usr/bin/python3','-I','-c',USER_FILES,home,relative_root,action,probe,source,index])
 
     def check_dns(self,p,kind='subdomain'):
         loaded=self.a.run(['/usr/sbin/named-checkconf','-l'])
@@ -375,7 +382,7 @@ class Domains:
             self.a.run(['/usr/sbin/rndc','reconfig']);raise
 
     def create(self,row,*,restore_operation=None,restore_files=None):
-        p,parent=self.validate(row,restore_operation=restore_operation);path=self.path(row['id']);journal_path=self.state/(str(row['id'])+'.json')
+        p,parent=self.validate(row,restore_operation=restore_operation,creating=True);path=self.path(row['id']);journal_path=self.state/(str(row['id'])+'.json')
         if path.exists() or path.is_symlink() or journal_path.exists():raise ValueError('Existing domain resources require review.')
         alias = row['kind'] == 'alias'
         if not alias:

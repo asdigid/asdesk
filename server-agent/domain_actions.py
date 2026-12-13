@@ -110,16 +110,16 @@ class DomainActions:
             raise ValueError('Remove dependent subdomains and aliases first.')
         if op['action']=='edit_root':
             if set(data['changes'])!={'document_root'}:raise ValueError('Unexpected path changes.')
-            self.m.scoped_root(p['username'],data['changes']['document_root'])
+            self.m.scoped_root(p['username'],p['label'],data['changes']['document_root'])
         if op['action']=='delete' and data['confirmation']!=p['name']:raise ValueError('Deletion confirmation differs from the domain.')
         return data,row,p,parent,journal,journal_path,tls,path
 
     def user_probe(self,p,root,action,probe):
-        relative=self.m.scoped_root(p['username'],root)[len('/home/'+p['username']+'/'):]
+        relative=self.m.scoped_root(p['username'],p['label'],root)[len('/home/'+p['username']+'/'):]
         self.a.run(['/usr/sbin/runuser','-u',p['username'],'--','/usr/bin/python3','-I','-c',ROOT_CHECK,'/home/'+p['username'],relative,action,probe,self.a.health_source(probe)])
 
     def change_root(self,data,row,p,parent,journal,journal_path,tls,path):
-        new_root=self.m.scoped_root(p['username'],data['changes']['document_root'])
+        new_root=self.m.scoped_root(p['username'],p['label'],data['changes']['document_root'])
         if new_root==p['root']:return 'Document root is unchanged.'
         # No path may overlap a different managed site or the primary website.
         primary=Path(parent.document_root);target=Path(new_root)

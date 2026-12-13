@@ -3,7 +3,7 @@ import re
 PROTECTED={'mysql','information_schema','performance_schema','sys','asdig_panel', 'asdesk_panel'}
 ROLES={'read_only':'SELECT, SHOW VIEW','read_write':'SELECT, INSERT, UPDATE, DELETE, SHOW VIEW','full':'ALL PRIVILEGES'}
 def account_name(value):
-    if not isinstance(value,str) or not re.fullmatch(r'[a-z][a-z0-9_]{2,15}',value) or value in {'root','asdig','mysql','nginx','apache','named'}:raise ValueError('Invalid account identity.')
+    if not isinstance(value,str) or not re.fullmatch(r'[a-z][a-z0-9_]{2,15}',value) or value in {'root','asdesk','mysql','nginx','apache','named'}:raise ValueError('Invalid account identity.')
     return value
 
 def resource(owner,suffix,user=False):
@@ -23,7 +23,7 @@ def grant_identifier(value):
     return '`'+value.replace('_','\\_')+'`'
 
 def user_literal(value):
-    if not isinstance(value,str) or not re.fullmatch(r'[a-z][a-z0-9_]{2,31}',value) or value in {'root','asdig','mysql'}:raise ValueError('Protected or invalid SQL user.')
+    if not isinstance(value,str) or not re.fullmatch(r'[a-z][a-z0-9_]{2,31}',value) or value in {'root','asdig','asdesk','mysql'}:raise ValueError('Protected or invalid SQL user.')
     return "'"+value+"'@'localhost'"
 
 def password_hash(value):

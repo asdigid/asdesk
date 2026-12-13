@@ -19,6 +19,45 @@ domains = load('domain_worker_authorization', ROOT / 'domains.py')
 
 
 class DomainWorkerAuthorizationTest(unittest.TestCase):
+    def test_custom_document_root_is_used_for_website_files_and_probe_cleanup(self):
+        parent = SimpleNamespace(account_id=41, username='asdig', domain='asdig.id', php='8.4', socket='/test.sock')
+        row = {
+            'id': 52, 'hosting_account_id': 41, 'kind': 'subdomain', 'name': 'pos.asdig.id',
+            'document_root': '/home/asdig/domains/pos/public', 'php_version': '8.4', 'ssl_requested': True,
+        }
+        configuration = {'protected_domains': []}
+        plan = domains.plan(row, parent, configuration, 1001, 1001, allow_custom=True)
+        worker = domains.Domains.__new__(domains.Domains)
+        worker.a = Mock()
+        worker.a.website_starter_page.return_value = 'Welcome'
+
+        for action in ('create', 'remove-probe'):
+            worker.user_files(plan, action, 'probe.php')
+            self.assertEqual(
+                ['/home/asdig', 'domains/pos/public', action, 'probe.php'],
+                worker.a.run.call_args.args[0][-6:-2],
+            )
+
+        with self.assertRaisesRegex(ValueError, 'Unsafe custom document root'):
+            domains.plan(dict(row, document_root='/home/asdig/domains/pos/../other'), parent,
+                         configuration, 1001, 1001, allow_custom=True)
+
+    def test_edit_probe_uses_the_validated_custom_document_root(self):
+        actions = load('domain_actions_for_test', ROOT / 'domain_actions.py')
+        operation = actions.DomainActions.__new__(actions.DomainActions)
+        operation.m = domains
+        operation.a = Mock()
+        website = {'username': 'asdig', 'label': 'pos'}
+        root = '/home/asdig/domains/pos/public'
+
+        operation.user_probe(website, root, 'probe', 'probe.php')
+        self.assertEqual(
+            ['/home/asdig', 'domains/pos/public', 'probe', 'probe.php'],
+            operation.a.run.call_args.args[0][-5:-1],
+        )
+        with self.assertRaisesRegex(ValueError, 'Unsafe custom document root'):
+            operation.user_probe(website, '/home/asdig/domains/other/public', 'probe', 'probe.php')
+
     def test_alias_renders_a_verified_local_proxy_only_after_tls_is_ready(self):
         alias = {'id': 8, 'name': 'alias.example.com', 'target': 'parent.example.com', 'ssl_requested': True}
         agent = Mock()
