@@ -157,10 +157,11 @@ class MailManagerController extends Controller
         if ($action === 'managed_mail_setup') {
             abort_unless(gethostname() === 'jkt.asdesk.web.id', 404);
 
-            return to_route('admin.email.operations.show', $this->queueManagedMailSetup(
-                $request->user()->id,
-                $data['certificate_email'],
-            ));
+            $operation = $this->queueManagedMailSetup($request->user()->id, $data['certificate_email']);
+
+            return $request->expectsJson()
+                ? response()->json(['url' => route('admin.email.operations.show', $operation, absolute: false)], 202)
+                : to_route('admin.email.operations.show', $operation);
         }
         $operation = DB::transaction(function () use ($data, $action, $request): MailOperation {
             $server = MailServerState::query()->lockForUpdate()->find(1);

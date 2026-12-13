@@ -111,7 +111,7 @@
     const title = dialog.querySelector('[data-dns-dialog-title]');
     let sending=false,returnFocus=null,dirty=false;
     onWorkspace(document, 'asdig-workspace-leave', event => { if (sending) event.preventDefault(); });
-    const examples={A:'Example: 104.168.82.69',AAAA:'Example: 2001:db8::1',CNAME:'Example: target.example.com.',MX:'Example: 10 mail.example.com.',TXT:'Paste plain text or quoted TXT strings. Quotes and long DKIM chunks are handled automatically.',CAA:'Example: 0 issue "letsencrypt.org"',SRV:'Example: 10 5 443 service.example.com.'};
+    const examples={A:dialog.dataset.serverIpv4 ? 'Example: '+dialog.dataset.serverIpv4 : 'Enter an IPv4 address.',AAAA:'Example: 2001:db8::1',CNAME:'Example: target.example.com.',MX:'Example: 10 mail.example.com.',TXT:'Paste plain text or quoted TXT strings. Quotes and long DKIM chunks are handled automatically.',CAA:'Example: 0 issue "letsencrypt.org"',SRV:'Example: 10 5 443 service.example.com.'};
     function example(){dialog.querySelector('[data-dns-example]').textContent=examples[fields.type.value]||'';}
     function open(record,trigger,deleting=false){
         const state = document.querySelector('[data-dns-source]');

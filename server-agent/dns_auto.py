@@ -16,6 +16,7 @@ import time
 
 CONFIG = Path('/etc/asdesk-agent/dns.json')
 INCLUDE = Path('/etc/named.asdesk-zones.conf')
+SERVICE_ADDRESS_LABELS = ('manage', 'mail', 'webmail', 'sogo', 'snappy', 'whm', 'cpanel')
 
 
 def hostname(value):
@@ -171,7 +172,7 @@ def child_zone_records(canonical, parent, domain, nameservers, ip=None, remove=F
     wanted = [item for item in parsed if item[0] == owner or item[0].endswith('.' + owner)]
     for name, kind, values in wanted:
         valid_ns = name == owner and kind == 'NS' and len(values) == 1 and values[0].lower() in expected_ns
-        service = name in {owner, *[prefix + '.' + owner for prefix in ('manage', 'mail', 'webmail', 'whm', 'cpanel')]}
+        service = name in {owner, *[prefix + '.' + owner for prefix in SERVICE_ADDRESS_LABELS]}
         valid_a = remove and service and kind == 'A' and values == [ip]
         valid_alias = remove and name in {'www.' + owner, 'ftp.' + owner} and kind == 'CNAME' and values == [owner]
         if not (valid_ns or valid_a or valid_alias):
@@ -219,7 +220,7 @@ def default_zone(domain, ip, nameservers, nameserver_ipv4=None, nameserver_ipv6=
             if server == domain or not address or not address.is_global or address.is_multicast:
                 raise ValueError('In-zone nameservers require explicit public IPv4 setup.')
             owner = server[:-(len(domain)+1)]
-            if owner in ('www', 'ftp', 'manage', 'mail', 'webmail', 'whm', 'cpanel'):
+            if owner in ('www', 'ftp', *SERVICE_ADDRESS_LABELS):
                 raise ValueError('In-zone nameservers cannot use reserved website or service aliases.')
             addresses.append(f'{server}. IN A {address}\n')
             ipv6 = (nameserver_ipv6 or {}).get(server)
@@ -230,8 +231,8 @@ def default_zone(domain, ip, nameservers, nameserver_ipv4=None, nameserver_ipv6=
     text += ''.join(addresses)+f'@ IN A {ip}\n'
     if address_only:
         return text
-    return (text+f'manage IN A {ip}\nmail IN A {ip}\nwebmail IN A {ip}\nwhm IN A {ip}\ncpanel IN A {ip}\n'
-            f'@ IN MX 10 mail.{domain}.\nwww IN CNAME {domain}.\nftp IN CNAME {domain}.\n')
+    text += ''.join(f'{label} IN A {ip}\n' for label in SERVICE_ADDRESS_LABELS)
+    return text + (f'@ IN MX 10 mail.{domain}.\nwww IN CNAME {domain}.\nftp IN CNAME {domain}.\n')
 
 
 class DNS:
@@ -439,7 +440,7 @@ class DNS:
             else:
                 changed, needed = add_addresses(
                     canonical.read_text(), zone,
-                    [domain, 'manage.'+domain, 'mail.'+domain, 'webmail.'+domain, 'whm.'+domain, 'cpanel.'+domain], ip,
+                    [domain, *(f'{label}.{domain}' for label in SERVICE_ADDRESS_LABELS)], ip,
                 )
                 changed, mail_needed = add_mail_exchange(changed, zone, domain)
                 if not (needed or mail_needed):

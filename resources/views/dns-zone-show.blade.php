@@ -119,7 +119,7 @@
         </div>
     </form>
 </dialog>
-<dialog data-dns-dialog closedby="none" style="position:fixed;inset:0;margin:auto;width:min(94vw,680px);max-height:90vh;overflow:auto;border:1px solid var(--color-border);border-radius:12px;padding:24px;" class="bg-white">
+<dialog data-dns-dialog data-server-ipv4="{{ $serverIpv4 }}" closedby="none" style="position:fixed;inset:0;margin:auto;width:min(94vw,680px);max-height:90vh;overflow:auto;border:1px solid var(--color-border);border-radius:12px;padding:24px;" class="bg-white">
 <form data-dns-record-form action="{{ route('admin.dns.zones.records',$zone,absolute:false) }}" method="post">
 @csrf<input type="hidden" name="revision" value="{{ $zone->revision }}"><input type="hidden" name="record_id"><input type="hidden" name="action" value="add">
 <div class="flex items-center justify-between gap-4"><h2 data-dns-dialog-title class="text-lg font-semibold">Add DNS Record</h2><button type="button" data-dns-close aria-label="Close DNS editor" class="asdig-dialog-close">&times;</button></div>

@@ -14,7 +14,7 @@ class WebmailProvisioningTest(unittest.TestCase):
     def test_new_account_or_addon_zone_includes_all_service_aliases(self):
         text = dns.default_zone('customer.example', '8.8.8.8', ['ns1.provider.example', 'ns2.provider.example'])
         self.assertIn('@ IN MX 10 mail.customer.example.\n', text)
-        for name in ('manage', 'mail', 'webmail'):
+        for name in ('manage', 'mail', 'webmail', 'sogo', 'snappy'):
             self.assertIn(name + ' IN A 8.8.8.8\n', text)
 
     def test_alias_zone_seeds_only_authority_and_website_records(self):
@@ -73,7 +73,7 @@ class WebmailProvisioningTest(unittest.TestCase):
             manager.atomic = lambda path, text: path.write_text(text)
             manager.edit_existing('customer.example', 'shop.customer.example', '8.8.8.8')
             result = zone.read_text()
-            for name in ('shop', 'manage.shop', 'mail.shop', 'webmail.shop', 'whm.shop', 'cpanel.shop'):
+            for name in ('shop', 'manage.shop', 'mail.shop', 'webmail.shop', 'sogo.shop', 'snappy.shop', 'whm.shop', 'cpanel.shop'):
                 self.assertIn(name + '.customer.example.\t300\tIN\tA\t8.8.8.8', result)
             self.assertIn('unrelated.customer.example. 300 IN A 1.1.1.1', result)
             manager.backup.assert_called_once_with([zone])

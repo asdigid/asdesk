@@ -217,7 +217,12 @@ class DnsZoneController extends Controller
         $accountReviewId = $request->validate(['account_review' => ['sometimes', 'integer', 'min:1']])['account_review'] ?? null;
         $accountReview = $accountReviewId ? $this->accountBackupReview((int) $accountReviewId, $dnsZone) : null;
 
-        return view('dns-zone-show', ['workerReady' => DB::table('server_settings_states')->where('id', 1)->exists(), 'accountReview' => $accountReview, 'zone' => $dnsZone, 'records' => new LengthAwarePaginator($records->forPage($page, $perPage), $records->count(), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()]), 'filters' => $filters, 'canDeleteZone' => $this->createdByPanel($dnsZone), 'operations' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->latest('id')->limit(50)->get(['id', 'action', 'status', 'stage', 'message', 'created_at', 'started_at', 'finished_at']), 'busy' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->whereIn('status', ['queued', 'running'])->exists()]);
+        $state = DB::table('server_settings_states')->find(1);
+        $facts = json_decode($state->facts ?? '{}', true);
+        $serverIpv4 = filter_var($facts['primary_ip'] ?? null, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+            ?: filter_var(parse_url(config('app.url'), PHP_URL_HOST), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
+
+        return view('dns-zone-show', ['workerReady' => $state !== null, 'serverIpv4' => $serverIpv4, 'accountReview' => $accountReview, 'zone' => $dnsZone, 'records' => new LengthAwarePaginator($records->forPage($page, $perPage), $records->count(), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()]), 'filters' => $filters, 'canDeleteZone' => $this->createdByPanel($dnsZone), 'operations' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->latest('id')->limit(50)->get(['id', 'action', 'status', 'stage', 'message', 'created_at', 'started_at', 'finished_at']), 'busy' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->whereIn('status', ['queued', 'running'])->exists()]);
     }
 
     private function filteredRecords(DnsZone $dnsZone, array $filters): Collection

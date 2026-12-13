@@ -42,10 +42,6 @@
             </section>
         @endif
 
-        @if ($step === 3 && gethostname() === 'jkt.asdesk.web.id')
-            @include('managed-mail-setup-form')
-        @endif
-
         @if ($step === 1)
             <section data-first-run-hostname class="space-y-3">
                 @if ($settingsWorkerReported && $hostname)
