@@ -248,7 +248,22 @@ def pgadmin(hostname, progress):
             run(PODMAN, 'secret', 'create', name, str(path))
     template = Path(__file__).with_name('pgadmin_admin_config.py.in')
     agent.root_owned(template)
-    stable_file(config, template.read_text(), 0o644)
+    config_text = template.read_text()
+    agent.trusted_chain(config)
+    upgrade_config = config.is_file() and config.read_text() == config_text.replace('MASTER_PASSWORD_REQUIRED = False\n', '')
+    if upgrade_config:
+        with tempfile.NamedTemporaryFile(mode='w', dir=config.parent, delete=False) as pending:
+            candidate = Path(pending.name)
+            try:
+                pending.write(config_text)
+                pending.flush()
+                os.fchmod(pending.fileno(), 0o644)
+                candidate.replace(config)
+            finally:
+                candidate.unlink(missing_ok=True)
+        run('/usr/sbin/restorecon', str(config))
+    else:
+        stable_file(config, config_text, 0o644)
     stable_file(unit, f'''[Unit]
 Description=ASDesk administrator pgAdmin
 After=postgresql.service
@@ -264,7 +279,7 @@ ExecStop={PODMAN} stop --ignore --time 10 asdesk-pgadmin
 WantedBy=multi-user.target
 ''', 0o644)
     run(SYSTEMCTL, 'daemon-reload')
-    run(SYSTEMCTL, 'start', PGADMIN_UNIT)
+    run(SYSTEMCTL, 'restart' if upgrade_config else 'start', PGADMIN_UNIT)
     progress('verification', 'Verifying pgAdmin and its HTTPS gateway…')
     pgadmin_verify(host, proxy_secret)
     pgadmin_gateway(host, site, proxy_secret.read_text().strip())

@@ -51,9 +51,15 @@ with tempfile.TemporaryDirectory(prefix='asdesk-mongo-admin-', dir='/run') as ho
 Path('/etc/nginx/asdesk-mongonaut-admin-key.conf').write_text(
     'set $asdesk_mongonaut_admin_key "'+backend['key']+'";\n')
 PY
-install -m 0644 "$source_dir/asdesk-mongoadmin-admin.service" /etc/systemd/system/
+unit=/etc/systemd/system/asdesk-mongoadmin-admin.service
+restart=0
+if systemctl is-active --quiet asdesk-mongoadmin-admin && ! cmp -s "$source_dir/asdesk-mongoadmin-admin.service" "$unit"; then
+    restart=1
+fi
+install -m 0644 "$source_dir/asdesk-mongoadmin-admin.service" "$unit"
 systemctl daemon-reload
 systemctl enable --now asdesk-mongoadmin-admin
+if ((restart)); then systemctl restart asdesk-mongoadmin-admin; fi
 ready=0
 for attempt in {1..30}; do
     if podman exec asdesk-mongoadmin-admin-sso node /asdesk-gateway.cjs --healthcheck >/dev/null 2>&1; then

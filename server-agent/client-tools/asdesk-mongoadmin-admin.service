@@ -4,7 +4,7 @@ Requires=mongod.service
 After=mongod.service
 
 [Service]
-ExecStart=/usr/bin/podman run --rm --pull=never --name asdesk-mongoadmin-admin-sso --security-opt=no-new-privileges --cap-drop=all --pids-limit=256 --network=slirp4netns:allow_host_loopback=true -p 127.0.0.1:18184:8082 --env-file=/etc/asdesk-mongonaut-admin/container.env -v /etc/asdesk-mongonaut-admin/gateway.cjs:/asdesk-gateway.cjs:ro --entrypoint=node localhost/asdesk-mongonaut:1.3.1 /asdesk-gateway.cjs
+ExecStart=/usr/bin/podman run --rm --pull=never --name asdesk-mongoadmin-admin-sso --security-opt=no-new-privileges --cap-drop=all --pids-limit=256 --network=slirp4netns:allow_host_loopback=true -p 127.0.0.1:18184:8082 --env-file=/etc/asdesk-mongonaut-admin/container.env -v /etc/asdesk-mongonaut-admin/gateway.cjs:/asdesk-gateway.cjs:ro --entrypoint=node localhost/asdesk-mongonaut:1.3.1-asdesk.1 /asdesk-gateway.cjs
 ExecStop=/usr/bin/podman stop --ignore --time 10 asdesk-mongoadmin-admin-sso
 Restart=on-failure
 RestartSec=5

@@ -17,6 +17,7 @@ SESSION_COOKIE_NAME = 'asdig_pga4_session'
 ENHANCED_COOKIE_PROTECTION = False
 SESSION_COOKIE_SECURE = True
 ALLOW_SAVE_PASSWORD = False
+MASTER_PASSWORD_REQUIRED = False
 
 
 def require_asdesk_identity(sender, **kwargs):
