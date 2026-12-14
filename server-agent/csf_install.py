@@ -44,8 +44,30 @@ def service_status(command):
     return dict(line.split('=', 1) for line in raw.splitlines() if '=' in line)
 
 
+def clear_stale_failure(command, job):
+    if job.get('ActiveState') != 'failed':
+        return False
+
+    from security_csf import CSF, firewall_state
+    from security_firewall import csf_rules_loaded
+
+    if not CONFIG.is_file() or not CSF.is_file() or (CONFIG.parent / 'csf.disable').exists():
+        return False
+    try:
+        if (firewall_state(command, 'lfd.service') != 'active'
+                or firewall_state(command, 'firewalld.service') not in {'inactive', 'failed'}
+                or not csf_rules_loaded(command)):
+            return False
+        command(SYSTEMCTL, 'reset-failed', UNIT)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return True
+
+
 def status(command):
     job = service_status(command)
+    if clear_stale_failure(command, job):
+        job = {}
     running = job.get('ActiveState') in {'activating', 'deactivating'} or job.get('SubState') == 'running'
     invocation = job.get('InvocationID', '')
     log = ''

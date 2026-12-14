@@ -711,7 +711,25 @@ class Manager:
   self.snapshot()
   if not self.ready:
    raise ValueError('The final managed mail check did not pass.')
-  self.stage(op,'complete','Mail services and all three HTTPS webmail providers verified.','completed')
+  self.complete_managed_mail_setup(op)
+
+ def complete_managed_mail_setup(self,op):
+  identifier=str(int(op['id']))
+  actor=str(int(op['requested_by']))
+  message=self.quote('Mail services and all three HTTPS webmail providers verified.')
+  note=self.quote('Superseded by verified managed mail setup #'+identifier+'.')
+  self.a.sql("START TRANSACTION;"
+             "UPDATE mail_operations SET status='completed',stage='complete',message="+message
+             +",payload=JSON_OBJECT(),finished_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() "
+             "WHERE id="+identifier+" AND action='managed_mail_setup' AND status='running';"
+             "INSERT INTO operation_resolutions (module,operation_id,resolved_by,note,resolved_at) "
+             "SELECT 'mail',previous.id,"+actor+","+note+",UTC_TIMESTAMP() "
+             "FROM mail_operations previous JOIN mail_operations retry ON retry.id="+identifier
+             +" AND retry.action=previous.action AND retry.status='completed' "
+             "WHERE previous.id<retry.id AND previous.action='managed_mail_setup' AND previous.status='failed' "
+             "AND previous.hosting_account_id IS NULL AND retry.hosting_account_id IS NULL "
+             "ON DUPLICATE KEY UPDATE operation_id=operation_resolutions.operation_id;"
+             "COMMIT;")
 
  def execute(self,op):
   if type(op.get('id'))is not int or op['id']<1 or type(op.get('requested_by'))is not int or op['requested_by']<1 or op.get('status')!='queued':raise ValueError('Invalid mail operation identity.')
