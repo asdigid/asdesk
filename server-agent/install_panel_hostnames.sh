@@ -201,8 +201,40 @@ if [[ ${3:-} != --manage-only ]]; then check_login "$domain" 2083 /client/login;
 changed=0
 
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
-    firewall-cmd --add-port=2083/tcp
-    firewall-cmd --permanent --add-port=2083/tcp
+    for port in 2083 2087; do
+        firewall-cmd --add-port="$port/tcp"
+        firewall-cmd --permanent --add-port="$port/tcp"
+    done
+elif [[ -f /etc/csf/csf.conf ]] && command -v iptables >/dev/null &&
+    iptables -w -S LOCALINPUT >/dev/null 2>&1 && iptables -w -S LOGDROPIN >/dev/null 2>&1; then
+    source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+    /usr/bin/python3 -IB - "$source_dir" <<'PYCSF'
+import sys
+
+sys.path.insert(0, sys.argv[1])
+from security_csf import add_tcp_ports
+
+print(add_tcp_ports('2083,2087')['message'])
+PYCSF
+
+    # Insert beside the existing CSF HTTPS rule, after CSF's deny checks.
+    for port in 2083 2087; do
+        rule=(-i lo -p tcp -m conntrack --ctstate NEW -m tcp --dport "$port" -j ACCEPT)
+        if iptables -w -C INPUT ! "${rule[@]}" 2>/dev/null; then
+            continue
+        fi
+        position=$(iptables -w -S INPUT | awk '
+            /^-A INPUT / { rule++ }
+            $0 == "-A INPUT ! -i lo -p tcp -m conntrack --ctstate NEW -m tcp --dport 443 -j ACCEPT" {
+                print rule
+            }
+        ')
+        if [[ ! $position =~ ^[0-9]+$ ]]; then
+            echo 'CSF ports saved. Apply CSF configuration to activate the panel ports.' >&2
+            break
+        fi
+        iptables -w -I INPUT "$position" ! "${rule[@]}"
+    done
 fi
 systemctl enable --now "$renewal_timer"
 
