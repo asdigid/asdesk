@@ -1194,6 +1194,8 @@ def dispatch(request):
             if operation == 'database-restore-status':
                 return database_restore.status(request)
             return database_restore.queue(request)
+        if page == 'database-server' and operation == 'read':
+            return database_server(request)
         if page == 'database-server' and operation == 'mongodb-job':
             return mongodb_manager.job_status(request.get('job'))
         fd = os.open('/run/asdesk-server-tools.lock', os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)

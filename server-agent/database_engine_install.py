@@ -48,6 +48,7 @@ def stable_file(path, content, mode):
             raise ValueError(f'Existing configuration requires review: {path.name}.')
     else:
         agent.create_file(path, content, mode)
+    path.chmod(mode)
 
 
 def mongo(progress):
