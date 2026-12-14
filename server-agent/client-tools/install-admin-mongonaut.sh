@@ -67,6 +67,11 @@ done
 vhost=/etc/nginx/conf.d/asdesk-panel-hostnames.conf
 backup=$(mktemp /root/asdesk-mongonaut-nginx.XXXXXXXX)
 cp -p "$vhost" "$backup"
+origin=/etc/nginx/conf.d/asdesk-database-tool-origin.conf
+nginx_config=$(nginx -T 2>&1)
+if ! grep -Fq 'map "$http_origin|$http_host" $asdesk_database_tool_bad_origin' <<< "$nginx_config"; then
+    install -m 0644 "$source_dir/origin.conf" "$origin"
+fi
 install -m 0644 "$source_dir/admin-mongonaut.locations" /etc/nginx/asdesk-mongonaut-admin.locations
 install -m 0644 "$source_dir/admin-mongonaut-proxy.locations" /etc/nginx/asdesk-mongonaut-admin-proxy.locations
 if ! grep -Fq 'include /etc/nginx/asdesk-mongonaut-admin.locations;' "$vhost"; then

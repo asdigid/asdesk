@@ -79,7 +79,27 @@ def mongo(progress):
         raise ValueError('MongoDB is not listening exclusively on IPv4 loopback.')
 
 
-def pgadmin_http_status(url, headers=None, loopback_host=None):
+def mongonaut(hostname, progress):
+    if hostname == 'jkt.asdesk.web.id':
+        progress('install', 'Setting up Mongonaut…')
+        package('podman')
+        tools = Path(__file__).with_name('client-tools')
+        for script, timeout in (('build-mongonaut.sh', 1200), ('install-admin-mongonaut.sh', 180)):
+            path = tools / script
+            agent.trusted_chain(path)
+            run('/usr/bin/bash', str(path), timeout=timeout)
+        host = 'manage.asdesk.web.id'
+    else:
+        host = 'manage.xkar.web.id'
+    progress('verification', 'Verifying the Mongonaut HTTPS gateway…')
+    run(SYSTEMCTL, 'is-active', '--quiet', 'asdesk-mongoadmin-admin.service')
+    for _ in range(8):
+        if tool_http_status(f'https://{host}:2087/mongoadmin/', loopback_host=host) in ('401', '403', '302'):
+            return
+        time.sleep(1)
+    raise ValueError('The Mongonaut HTTPS gateway did not require sign-in.')
+
+def tool_http_status(url, headers=None, loopback_host=None):
     arguments = ['/usr/bin/curl', '-q', '--noproxy', '*', '--max-time', '5',
                  '--silent', '--show-error', '--output', '/dev/null', '--write-out', '%{http_code}']
     if loopback_host:
@@ -96,8 +116,8 @@ def pgadmin_verify(host, secret_path):
     headers = f'AsdigPgadminUser: asdig-admin-1@{host}\nAsdigPgadminSecret: {secret}\n'
     for _ in range(30):
         try:
-            if (pgadmin_http_status('http://127.0.0.1:15050/_asdig_identity_check', headers) == '204'
-                    and pgadmin_http_status('http://127.0.0.1:15050/_asdig_identity_check') == '403'):
+            if (tool_http_status('http://127.0.0.1:15050/_asdig_identity_check', headers) == '204'
+                    and tool_http_status('http://127.0.0.1:15050/_asdig_identity_check') == '403'):
                 return
         except subprocess.SubprocessError:
             pass
@@ -185,7 +205,7 @@ location = /_asdesk_pgadmin_admin_auth {{
 
 def verify_pgadmin_gateway(host):
     for _ in range(8):
-        if pgadmin_http_status(f'https://{host}:2087/pgadmin/', loopback_host=host) in ('401', '403'):
+        if tool_http_status(f'https://{host}:2087/pgadmin/', loopback_host=host) in ('401', '403'):
             return
         time.sleep(1)
     raise ValueError('The pgAdmin HTTPS gateway did not reject an unauthenticated request.')
@@ -287,6 +307,7 @@ def apply(worker, payload, actor):
             try:
                 if engine == 'mongodb':
                     mongo(worker.progress)
+                    mongonaut(hostname, worker.progress)
                 else:
                     package('postgresql-server')
                     database_engine_setup.setup_postgresql()
