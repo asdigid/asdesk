@@ -99,5 +99,5 @@
         @endif
     @endif
 </section>
-<script src="{{ asset('asdesk-settings-check.js') }}?v=workspace-tabs-1" defer></script>
+<script src="{{ asset('asdesk-settings-check.js') }}?v={{ hash_file('sha256', public_path('asdesk-settings-check.js')) }}" defer></script>
 @endsection

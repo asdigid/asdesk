@@ -28,6 +28,7 @@ production_workers=(
     cwp_migration_summary.py
     cwp_panel.py
     cwp_workflow.py
+    database_engine_install.py
     database_engine_setup.py
     database_engine_uninstall.py
     database_restore.py
@@ -59,7 +60,7 @@ production_workers=(
 queues=(accounts domains dns sql mail server-settings)
 legacy_timers=(asdig-provision-queue.timer asdig-domain-queue.timer asdig-dns-manager.timer asdig-sql-manager.timer asdig-mail-manager.timer asdig-server-settings.timer asdig-service-ssl-renew.timer)
 legacy_services=(asdig-provision-queue asdig-domain-queue asdig-dns-manager asdig-sql-manager asdig-mail-manager asdig-server-settings)
-webmail_assets=(mongodb_manager.js install_webmail_access.sh install_snappymail.sh asdesk-snappy.conf asdesk-snappy-renew.service asdesk-snappy-renew.timer configure_mailman_panel.sh install_ftps.sh asdesk-ftps.conf asdesk-ftps.pam install_sending_limits.sh asdesk-interface.php asdesk-interface.css asdesk-sogo.css asdesk-sogo-mailbox.css asdesk-sogo.js install_sogo_packages.sh)
+webmail_assets=(pgadmin_admin_config.py.in mongodb_manager.js install_webmail_access.sh install_snappymail.sh asdesk-snappy.conf asdesk-snappy-renew.service asdesk-snappy-renew.timer configure_mailman_panel.sh install_ftps.sh asdesk-ftps.conf asdesk-ftps.pam install_sending_limits.sh asdesk-interface.php asdesk-interface.css asdesk-sogo.css asdesk-sogo-mailbox.css asdesk-sogo.js install_sogo_packages.sh)
 unit_files=(asdesk-ftps.service asdesk-ftps-mount@.service asdesk-ftps-unmount@.service asdesk-sending-limits.service asdesk-sending-limits.socket asdesk-queue@.service asdesk-queue-recovery.service asdesk-queue-recovery.timer)
 for queue in "${queues[@]}"; do unit_files+=("asdesk-queue-$queue.path"); done
 trusted_installed() {

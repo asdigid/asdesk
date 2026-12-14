@@ -29,21 +29,32 @@
                 @endif
             </div>
         </div>
-        <fieldset class="border-t border-slate-100 px-5 py-4 text-sm" aria-describedby="database-engines-help">
+        @php($databaseSetupBusy = in_array($databaseEngineSetup?->status, ['queued', 'running'], true))
+        <fieldset data-database-engine-setup class="border-t border-slate-100 px-5 py-4 text-sm" aria-describedby="database-engines-help">
             <legend class="sr-only">Database Management tabs</legend>
             <div class="grid gap-2 sm:grid-cols-3 sm:gap-4">
                 <p class="font-medium text-slate-700" aria-hidden="true">Database Management tabs</p>
                 <div class="space-y-2 sm:col-span-2">
-                    <input type="hidden" name="database_engines_present" value="1">
+                    <input type="hidden" name="database_engines_present" value="1" @disabled($databaseSetupBusy)>
                     <label class="flex items-center gap-2"><input type="checkbox" checked disabled> MySQL / MariaDB</label>
                     @php($selected = old('database_engines_present') ? (array) old('database_engines', []) : array_keys($databaseEngineTabs))
                     @foreach ($databaseEngineOptions as $key => $label)
                         <label class="flex items-center gap-2">
-                            <input type="checkbox" name="database_engines[]" value="{{ $key }}" @checked(in_array($key, $selected, true))>
+                            <input type="checkbox" name="database_engines[]" value="{{ $key }}" @checked(in_array($key, $selected, true)) @disabled($databaseSetupBusy)>
                             {{ \App\AdminAppearance::text($label) }}
                         </label>
                     @endforeach
-                    <p id="database-engines-help" class="text-slate-500">Select additional tabs to show in Databases &amp; Users. Install engines from Database Server.</p>
+                    <p id="database-engines-help" class="text-slate-500">Select an engine and save to install it in the background. Its database tools appear after verification. To retry a failed setup, select the engine and save again.</p>
+                    @if ($databaseEngineSetup)
+                        <div @if ($databaseSetupBusy) data-database-setup-url="{{ route('admin.setup-progress.server-operation', $databaseEngineSetup->id, absolute: false) }}" @endif>
+                            <p data-database-setup-message role="status" class="text-slate-600">{{ $databaseEngineSetup->message }}</p>
+                            @if ($databaseSetupBusy)
+                                <progress data-database-setup-indicator aria-label="Database setup in progress" class="w-full"></progress>
+                                <noscript><a class="underline" href="{{ route('admin.asdig-settings.index', 'general', absolute: false) }}">Refresh setup status</a></noscript>
+                            @endif
+                            <a data-database-setup-tools class="underline" href="{{ route('admin.phpmyadmin.index', absolute: false) }}" @if ($databaseEngineSetup->status !== 'succeeded') hidden @endif>Open Database Tools</a>
+                        </div>
+                    @endif
                     @foreach ($errors->generalSettings->get('database_engines*') as $messages)
                         @foreach ($messages as $message)
                             <p role="alert" class="text-red-700">{{ $message }}</p>

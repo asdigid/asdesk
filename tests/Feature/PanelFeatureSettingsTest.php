@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\DatabaseEngineSettings;
 use App\Http\Middleware\IsolateWorkspaceSession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PanelFeatureSettingsTest extends TestCase
@@ -42,6 +44,52 @@ class PanelFeatureSettingsTest extends TestCase
         ])->assertRedirect();
         $this->get('/admin/email')->assertOk()->assertSee('data-mail-tab="mailing_lists"', escape: false);
         $this->get('/admin/workspaces/apps')->assertOk();
+    }
+
+    public function test_enabling_optional_database_engines_queues_setup_before_exposing_the_tools(): void
+    {
+        $this->withoutVite()->withoutMiddleware(IsolateWorkspaceSession::class);
+        $admin = User::factory()->administrator()->create();
+        $this->actingAs($admin);
+        DB::table('server_settings_states')->insert(['id' => 1, 'facts' => '{}', 'checked_at' => now()]);
+        $settings = [
+            'administrator_email' => 'alerts@example.test',
+            'database_engines_present' => 1,
+            'database_engines' => ['mongodb', 'postgresql'],
+        ];
+
+        $this->post('/admin/asdig-settings/general', $settings)->assertRedirect();
+        $operation = DB::table('server_settings_operations')->sole();
+        $this->assertSame('database_engine_install', $operation->action);
+        $this->assertSame('queued', $operation->status);
+        $this->assertEquals($admin->id, $operation->requested_by);
+        $this->assertSame(['engines' => ['mongodb', 'postgresql']], json_decode($operation->payload, true));
+        $this->assertSame(['mysql'], array_keys(DatabaseEngineSettings::tabs()));
+        $this->get('/admin/database-tools/mongodb')->assertNotFound();
+
+        $this->post('/admin/asdig-settings/general', $settings)->assertSessionHasErrorsIn('generalSettings', 'database_engines');
+        $this->assertDatabaseCount('server_settings_operations', 1);
+
+        $progress = '/admin/setup-progress/server-operation/'.$operation->id;
+        $this->get('/admin/asdig-settings/general')->assertOk()
+            ->assertSee('data-database-setup-url="'.$progress.'"', escape: false);
+        $this->getJson($progress)->assertOk()->assertJsonPath('busy', true)
+            ->assertJsonPath('enabled_engines', ['mysql']);
+
+        DB::table('server_settings_operations')->where('id', $operation->id)->update([
+            'status' => 'running', 'stage' => 'verification', 'message' => 'Verifying local MongoDB authentication.',
+        ]);
+        $this->getJson($progress)->assertOk()->assertJsonPath('stage', 'verification')
+            ->assertJsonPath('message', 'Verifying local MongoDB authentication.');
+
+        DB::table('asdig_general_settings_revisions')->insert([
+            'database_engines' => '["mongodb"]', 'saved_by' => $admin->id, 'created_at' => now(),
+        ]);
+        DB::table('server_settings_operations')->where('id', $operation->id)->update([
+            'status' => 'failed', 'message' => 'PostgreSQL setup needs a retry.',
+        ]);
+        $this->getJson($progress)->assertOk()->assertJsonPath('busy', false)->assertJsonPath('failed', true)
+            ->assertJsonPath('enabled_engines', ['mysql', 'mongodb']);
     }
 
     public function test_administrator_can_choose_each_webmail_provider_independently(): void

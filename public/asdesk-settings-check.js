@@ -27,6 +27,71 @@
         }
     }
 
+    function trackDatabaseSetup(root) {
+        const setup = root?.querySelector('[data-database-setup-url]');
+        if (!setup) return;
+        const fieldset = setup.closest('[data-database-engine-setup]');
+        const status = setup.querySelector('[data-database-setup-message]');
+        const indicator = setup.querySelector('[data-database-setup-indicator]');
+        const tools = setup.querySelector('[data-database-setup-tools]');
+        const canPoll = () => setup.isConnected && !workspaceSignal?.aborted;
+
+        function updateStatus(text) {
+            if (status.textContent !== text) status.textContent = text;
+        }
+
+        async function poll() {
+            if (!canPoll()) return;
+            let delay = 2000;
+            try {
+                const result = await request(setup.dataset.databaseSetupUrl, {
+                    headers: {Accept: 'application/json'},
+                    async parse(response) {
+                        if ([401, 403, 404].includes(response.status)) return null;
+                        if (!response.ok) throw Error('Database setup status is temporarily unavailable.');
+                        const data = await response.json();
+                        if (data.action !== 'database_engine_install' || typeof data.busy !== 'boolean' ||
+                            typeof data.message !== 'string' || !Array.isArray(data.enabled_engines)) {
+                            throw Error('Unexpected database setup status.');
+                        }
+                        return data;
+                    },
+                });
+                if (!canPoll()) return;
+                if (result === null) {
+                    updateStatus('Live status is unavailable. Sign in again or reopen General Settings to check setup.');
+                    indicator.hidden = true;
+                    return;
+                }
+                updateStatus(result.message);
+                if (!result.busy) {
+                    indicator.hidden = true;
+                    fieldset.querySelector('[name="database_engines_present"]').disabled = false;
+                    for (const engine of fieldset.querySelectorAll('[name="database_engines[]"]')) {
+                        engine.checked = result.enabled_engines.includes(engine.value);
+                        engine.disabled = false;
+                    }
+                    tools.hidden = !result.enabled_engines.some(engine => engine !== 'mysql');
+                    return;
+                }
+            } catch (error) {
+                if (!canPoll()) return;
+                if (error.message === 'Your session has changed. Reload the page.') {
+                    updateStatus('Sign in again to check database setup.');
+                    indicator.hidden = true;
+                    return;
+                }
+                updateStatus('Live status is temporarily unavailable. Reconnecting…');
+                delay = 5000;
+            }
+            setTimeout(poll, delay);
+        }
+
+        poll();
+    }
+
+    trackDatabaseSetup(document.querySelector(selector));
+
     onWorkspace(document, 'asdig-server-settings-refresh', event => {
         const result = event.detail;
         if (result?.id !== operation || result.busy || (result.completed && !result.failed && !result.attention)) return;
@@ -81,6 +146,7 @@
                         });
                         if (root.isConnected) {
                             root.replaceWith(next);
+                            trackDatabaseSetup(next);
                             const saved = form.elements.namedItem('action')?.value === 'dns_nameserver_setup';
                             const wizard = next.matches('[data-asdesk-wizard-nameservers]');
                             message(next, saved && wizard ? 'Nameserver defaults saved. You can continue setup.' :

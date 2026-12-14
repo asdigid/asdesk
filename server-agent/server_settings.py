@@ -1149,7 +1149,7 @@ class Worker:
         running = self.a.sql("SELECT JSON_OBJECT('id',id,'action',action) FROM server_settings_operations WHERE status='running'")
         for line in running.splitlines():
             op = json.loads(line)
-            if op['action'] in ('hostname', 'create_dns', 'pin_mail', 'ssl', 'ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install', 'ssl_delete_preview', 'ssl_delete', 'ssl_website_renew', 'ssl_renew_check', 'backup_config', 'backup_test', 'backup_delete', 'php_config', 'php_ini_write', 'bind_conf_apply', 'dns_advanced', 'dns_nameserver_setup', 'dns_nameserver_sync', 'timezone', 'service_startup', 'php_cli', 'php_install', 'ioncube_install', 'ffmpeg_install', 'php_extension_toggle', 'php_release_apply', 'service_runtime', 'drop_page_cache', 'php_extension_batch', 'web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable', 'retired_config_cleanup', 'directory_cleanup', 'client_ssl_inventory', 'service_proxy_apply') and not allow_mutations:
+            if op['action'] in ('hostname', 'create_dns', 'pin_mail', 'ssl', 'ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install', 'ssl_delete_preview', 'ssl_delete', 'ssl_website_renew', 'ssl_renew_check', 'backup_config', 'backup_test', 'backup_delete', 'php_config', 'php_ini_write', 'bind_conf_apply', 'dns_advanced', 'dns_nameserver_setup', 'dns_nameserver_sync', 'timezone', 'service_startup', 'php_cli', 'php_install', 'ioncube_install', 'ffmpeg_install', 'php_extension_toggle', 'php_release_apply', 'service_runtime', 'drop_page_cache', 'php_extension_batch', 'web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable', 'retired_config_cleanup', 'directory_cleanup', 'client_ssl_inventory', 'service_proxy_apply', 'database_engine_install') and not allow_mutations:
                 return
             if op['action'] in ('web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable'):
                 identifier = int(op['id'])
@@ -1290,7 +1290,7 @@ class Worker:
         key = self.operation['id']
         if type(key) is not int or key < 1:
             raise ValueError('Invalid operation identity.')
-        if self.operation['action'] in ('hostname', 'create_dns', 'pin_mail', 'ssl', 'ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install', 'ssl_delete_preview', 'ssl_delete', 'ssl_website_renew', 'ssl_renew_check', 'backup_config', 'backup_test', 'backup_delete', 'php_config', 'php_ini_write', 'bind_conf_apply', 'dns_advanced', 'dns_nameserver_setup', 'dns_nameserver_sync', 'timezone', 'service_startup', 'php_cli', 'php_install', 'ioncube_install', 'ffmpeg_install', 'php_extension_toggle', 'php_release_apply', 'service_runtime', 'drop_page_cache', 'php_extension_batch', 'web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable', 'retired_config_cleanup', 'directory_cleanup', 'client_ssl_inventory', 'service_proxy_apply') and not allow_mutations:
+        if self.operation['action'] in ('hostname', 'create_dns', 'pin_mail', 'ssl', 'ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install', 'ssl_delete_preview', 'ssl_delete', 'ssl_website_renew', 'ssl_renew_check', 'backup_config', 'backup_test', 'backup_delete', 'php_config', 'php_ini_write', 'bind_conf_apply', 'dns_advanced', 'dns_nameserver_setup', 'dns_nameserver_sync', 'timezone', 'service_startup', 'php_cli', 'php_install', 'ioncube_install', 'ffmpeg_install', 'php_extension_toggle', 'php_release_apply', 'service_runtime', 'drop_page_cache', 'php_extension_batch', 'web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable', 'retired_config_cleanup', 'directory_cleanup', 'client_ssl_inventory', 'service_proxy_apply', 'database_engine_install') and not allow_mutations:
             self.a.sql("UPDATE server_settings_operations SET message=" + self.a.sql_text('Waiting for ' + self.a.blocking_worker() + ' to finish. This request remains queued.') + ',updated_at=UTC_TIMESTAMP() WHERE id=' + str(key))
             return
         directory = self.root / str(key)
@@ -1623,6 +1623,17 @@ class Worker:
                 if any(not row['success'] for row in result['backups']):
                     self.a.sql("UPDATE server_settings_operations SET result=" + self.a.sql_text(json.dumps(result)) + ",status='failed',stage='cleanup',message=" + self.a.sql_text(message) + ',finished_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id=' + str(key))
                     return
+            elif self.operation['action'] == 'database_engine_install':
+                path = ROOT / 'database_engine_install.py'
+                self.a.trusted_chain(path)
+                spec = importlib.util.spec_from_file_location('asdesk_database_engine_install', path)
+                module = importlib.util.module_from_spec(spec)
+                sys.path.insert(0, str(ROOT))
+                try:
+                    spec.loader.exec_module(module)
+                    message = module.apply(self, payload, actor)
+                finally:
+                    sys.path.remove(str(ROOT))
             elif self.operation['action'] == 'check':
                 message = 'Server identity and DNS checks refreshed. Review individual results; completing a check does not mean every DNS check passed.'
             else:
@@ -1676,7 +1687,7 @@ def main():
             return
         worker = Worker(agent)
         pending = agent.sql("SELECT action FROM server_settings_operations WHERE status IN ('queued','running') ORDER BY id LIMIT 1")
-        if pending in ('hostname', 'create_dns', 'pin_mail', 'ssl', 'ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install', 'ssl_delete_preview', 'ssl_delete', 'ssl_website_renew', 'ssl_renew_check', 'backup_config', 'backup_test', 'backup_delete', 'php_config', 'php_ini_write', 'bind_conf_apply', 'dns_advanced', 'dns_nameserver_setup', 'dns_nameserver_sync', 'timezone', 'service_startup', 'php_cli', 'php_install', 'ioncube_install', 'ffmpeg_install', 'php_extension_toggle', 'php_release_apply', 'service_runtime', 'drop_page_cache', 'php_extension_batch', 'web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable', 'retired_config_cleanup', 'directory_cleanup', 'client_ssl_inventory', 'service_proxy_apply'):
+        if pending in ('hostname', 'create_dns', 'pin_mail', 'ssl', 'ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install', 'ssl_delete_preview', 'ssl_delete', 'ssl_website_renew', 'ssl_renew_check', 'backup_config', 'backup_test', 'backup_delete', 'php_config', 'php_ini_write', 'bind_conf_apply', 'dns_advanced', 'dns_nameserver_setup', 'dns_nameserver_sync', 'timezone', 'service_startup', 'php_cli', 'php_install', 'ioncube_install', 'ffmpeg_install', 'php_extension_toggle', 'php_release_apply', 'service_runtime', 'drop_page_cache', 'php_extension_batch', 'web_settings_apply', 'web_mail_path_apply', 'web_redirect_apply', 'client_redirect_apply', 'web_host_apply', 'web_log_enable', 'retired_config_cleanup', 'directory_cleanup', 'client_ssl_inventory', 'service_proxy_apply', 'database_engine_install'):
             def waiting(message):
                 agent.sql("UPDATE server_settings_operations SET message=" + agent.sql_text(message) + ",updated_at=UTC_TIMESTAMP() WHERE status='queued'")
             with agent.queue_lock('server settings worker', foreground=True, on_wait=waiting) as acquired:

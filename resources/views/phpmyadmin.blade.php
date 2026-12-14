@@ -33,15 +33,15 @@
             ];
         }
         if (isset($engines['mongodb'])) {
+            $legacyMongonaut = gethostname() === 'medina.xkar.web.id';
             $tools[] = [
-                'name' => 'Mongonaut',
-                'open_label' => 'Open Mongonaut',
+                'name' => $legacyMongonaut ? 'Mongonaut' : 'MongoDB Browser',
+                'open_label' => $legacyMongonaut ? 'Open Mongonaut' : 'Open MongoDB Browser',
                 'description' => 'Browse MongoDB collections and query documents.',
-                'scope' => 'Administrator access · Read only',
-                'access' => gethostname() === 'jkt.asdesk.web.id'
-                    ? 'Uses your ASDesk administrator session.'
-                    : 'Requires your ASDesk administrator session and Mongonaut password.',
-                'url' => gethostname() === 'jkt.asdesk.web.id' ? '/mongoadmin' : 'https://manage.xkar.web.id:2087/mongoadmin/',
+                'scope' => $legacyMongonaut ? 'Administrator access · Read only' : 'Administrator access · MongoDB user permissions',
+                'access' => $legacyMongonaut ? 'Requires your ASDesk administrator session and Mongonaut password.'
+                    : 'Uses your ASDesk administrator session and the selected database user’s credentials.',
+                'url' => $legacyMongonaut ? '/mongoadmin/' : route('admin.mongo-browser.index', absolute: false),
                 'manager' => route('admin.sql.index', ['engine' => 'mongodb'], absolute: false),
                 'manager_label' => 'MongoDB Manager',
             ];

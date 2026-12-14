@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\WorkerWake;
 use App\DatabaseEngineSettings;
 use App\Models\MailResource;
 use App\OutboundMail;
@@ -11,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AsdigSettingsController extends Controller
@@ -41,16 +43,50 @@ class AsdigSettingsController extends Controller
         ]);
 
         $selection = isset($settings['database_engines_present']) || array_key_exists('database_engines', $settings)
-            ? json_encode($settings['database_engines'] ?? [], JSON_THROW_ON_ERROR) : null;
+            ? $settings['database_engines'] ?? [] : null;
 
-        DB::table('asdig_general_settings_revisions')->insert([
-            'administrator_email' => $settings['administrator_email'],
-            'database_engines' => $selection,
-            'saved_by' => $request->user()->id,
-            'created_at' => now(),
-        ]);
+        $queued = DB::transaction(function () use ($settings, $selection, $request): bool {
+            $worker = DB::table('server_settings_states')->where('id', 1)->lockForUpdate()->first();
+            $enabled = array_keys(DatabaseEngineSettings::tabs());
+            $additions = $selection === null ? [] : array_values(array_diff($selection, $enabled));
 
-        return redirect()->route('admin.asdig-settings.index', 'general')->with('general_settings_status', 'General settings saved.');
+            if ($selection !== null && DB::table('server_settings_operations')
+                ->where('action', 'database_engine_install')->whereIn('status', ['queued', 'running'])->exists()) {
+                throw ValidationException::withMessages(['database_engines' => 'Database setup is already running.'])->errorBag('generalSettings');
+            }
+            if ($additions !== [] && ($worker === null || DB::table('server_settings_operations')
+                ->whereIn('status', ['queued', 'running'])->exists())) {
+                throw ValidationException::withMessages(['database_engines' => 'Wait for the server settings worker to become available.'])->errorBag('generalSettings');
+            }
+
+            DB::table('asdig_general_settings_revisions')->insert([
+                'administrator_email' => $settings['administrator_email'],
+                'database_engines' => $selection === null ? null : json_encode(array_values(array_intersect($selection, $enabled)), JSON_THROW_ON_ERROR),
+                'saved_by' => $request->user()->id,
+                'created_at' => now(),
+            ]);
+
+            if ($additions === []) {
+                return false;
+            }
+
+            DB::table('server_settings_operations')->insert([
+                'requested_by' => $request->user()->id,
+                'action' => 'database_engine_install',
+                'status' => 'queued',
+                'stage' => 'queued',
+                'message' => 'Database setup is queued.',
+                'payload' => json_encode(['engines' => $additions], JSON_THROW_ON_ERROR),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            WorkerWake::afterCommit('server-settings');
+
+            return true;
+        });
+
+        return redirect()->route('admin.asdig-settings.index', 'general')
+            ->with('general_settings_status', $queued ? 'Database setup queued. You can leave this page while it runs.' : 'General settings saved.');
     }
 
     public static function administratorContact(): ?\stdClass
@@ -81,6 +117,7 @@ class AsdigSettingsController extends Controller
             'outboundMail' => $section === 'outbound-mail' ? OutboundMail::settings() : null,
             'administratorContact' => $administratorContact,
             'databaseEngineOptions' => DatabaseEngineSettings::OPTIONAL,
+            'databaseEngineSetup' => $section === 'general' ? DB::table('server_settings_operations')->where('action', 'database_engine_install')->latest('id')->first() : null,
             'databaseEngineTabs' => $section === 'general' ? DatabaseEngineSettings::tabs() : [],
             'smtpHostname' => $facts['smtp_hostname'] ?? $facts['hostname'] ?? null,
             'smtpUsername' => $smtpUsername,

@@ -110,7 +110,7 @@ After=mariadb.service named.service
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/server_settings.py
-TimeoutStartSec=420
+TimeoutStartSec=3600
 UNIT
 cat > "$work/asdesk-server-settings.timer" <<'UNIT'
 [Unit]

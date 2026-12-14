@@ -1,0 +1,38 @@
+from hmac import compare_digest
+from pathlib import Path
+import re
+
+from flask import abort, make_response, request, request_started, session
+from flask_login import current_user, logout_user
+
+AUTHENTICATION_SOURCES = ['webserver']
+WEBSERVER_AUTO_CREATE_USER = True
+WEBSERVER_REMOTE_USER = 'AsdigPgadminUser'
+WEBSERVER_REMOTE_USER_FROM_HEADER = True
+WEBSERVER_TRUSTED_PROXIES = ['127.0.0.1']
+WEBSERVER_SHARED_SECRET_HEADER = 'AsdigPgadminSecret'
+WEBSERVER_SHARED_SECRET = Path('/run/secrets/asdesk-pgadmin-proxy').read_text().strip()
+PROXY_X_FOR_COUNT = 0
+SESSION_COOKIE_NAME = 'asdig_pga4_session'
+ENHANCED_COOKIE_PROTECTION = False
+SESSION_COOKIE_SECURE = True
+ALLOW_SAVE_PASSWORD = False
+
+
+def require_asdesk_identity(sender, **kwargs):
+    identity = request.headers.get(WEBSERVER_REMOTE_USER, '')
+    secret = request.headers.get(WEBSERVER_SHARED_SECRET_HEADER, '')
+    if not (request.remote_addr == '127.0.0.1'
+            and compare_digest(secret.encode(), WEBSERVER_SHARED_SECRET.encode())
+            and re.fullmatch(r'asdig-admin-[1-9][0-9]*@[a-zA-Z0-9.-]+', identity)):
+        abort(403)
+    if request.path == '/_asdig_identity_check':
+        abort(make_response('', 204))
+    if current_user.is_authenticated:
+        session_identity = getattr(current_user, 'username', None) or getattr(current_user, 'email', None)
+        if not isinstance(session_identity, str) or session_identity.casefold() != identity.casefold():
+            logout_user()
+            session.clear()
+
+
+request_started.connect(require_asdesk_identity, weak=False)
