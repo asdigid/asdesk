@@ -1,6 +1,21 @@
 <?php
 
 return [
+    'Reseller Workspace' => 'Ruang Kerja Reseller',
+    'Client Portal' => 'Portal Klien',
+    'Hosting Accounts' => 'Akun Hosting',
+    'Hosting Settings' => 'Pengaturan Hosting',
+    'Assigned accounts' => 'Akun yang ditetapkan',
+    'Create Account' => 'Buat Akun',
+    'Create hosting account' => 'Buat akun hosting',
+    'Nameservers' => 'Server Nama',
+    'IP Assignment' => 'Penetapan IP',
+    'Backups & Restore' => 'Cadangkan & Pulihkan',
+    'Operation History' => 'Riwayat Operasi',
+    'My account operations' => 'Operasi akun saya',
+    'Support' => 'Dukungan',
+    'Customer tickets' => 'Tiket pelanggan',
+    'Change panel password' => 'Ubah kata sandi panel',
     'Log Viewer' => 'Penampil Log',
     'Disk Usage' => 'Penggunaan Disk',
     'Client Workspace' => 'Ruang Kerja Klien',

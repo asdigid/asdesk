@@ -6,7 +6,18 @@
 <style>
 /* Scoped customer workspace: admin styles are untouched. */
 body[data-customer-role]{margin:0;background:var(--color-bg);color:var(--color-text);font:14px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-body[data-customer-role="reseller"]{--customer-accent:var(--color-reseller-link);--customer-soft:var(--color-reseller-active-bg)}
+html[data-client-theme="dark"] body[data-customer-role="reseller"] .customer-content :is(.bg-white,.bg-slate-50) {
+    background-color: var(--color-surface);
+}
+html[data-client-theme="dark"] body[data-customer-role="reseller"] .customer-content :is(.text-slate-600,.text-slate-700,.text-slate-900) {
+    color: var(--color-text-secondary);
+}
+html[data-client-theme="dark"] body[data-customer-role="reseller"] .customer-content .text-red-800 {
+    color: var(--color-danger);
+}
+html[data-client-theme="dark"] body[data-customer-role="reseller"] .customer-content .text-green-800 {
+    color: var(--color-success);
+}
 [data-customer-role] *{box-sizing:border-box}
 [data-customer-role] [hidden]{display:none!important}
 .customer-sidebar{position:fixed;inset:0 auto 0 0;width:232px;background:var(--color-surface-subtle);border-right:1px solid var(--customer-border);padding:16px 10px;overflow:auto;z-index:30}

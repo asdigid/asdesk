@@ -111,7 +111,11 @@ class ResellerWorkspaceTest extends TestCase
         $this->postJson(route('reseller.appearance.update'), ['client_theme' => 'dark', 'client_language' => 'id'])
             ->assertOk();
         $this->assertDatabaseHas('users', ['id' => $login->id, 'client_theme' => 'dark', 'client_language' => 'id']);
-        $this->get('/reseller')->assertOk()->assertSee('<html lang="id">', false);
+        $this->get('/reseller')->assertOk()
+            ->assertSee('<html lang="id" data-client-theme="dark">', false)
+            ->assertSee('Ruang Kerja Reseller')
+            ->assertSee('Pengaturan Hosting')
+            ->assertSee('Riwayat Operasi');
         HostingAccount::factory()->create(['login_user_id' => $login->id, 'status' => 'active']);
         $this->get('/reseller')->assertOk()->assertSee('href="/client">Client</a>', false);
         $this->get('/client')->assertOk()->assertSee('aria-label="Workspace: Client"', false)

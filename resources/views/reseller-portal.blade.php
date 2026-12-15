@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="{{ app()->getLocale() }}">
+@php($theme = request()->attributes->get('asdig_client_theme', 'light'))
+<html lang="{{ app()->getLocale() }}" data-client-theme="{{ $theme }}">
 <head>
 @include('asdesk-color-tokens')
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +16,7 @@
     @if($errors->any())<ul role="alert" class="text-red-800">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
     <div id="usage">@include('reseller-usage-report')</div>
     <section id="assigned-accounts" class="rounded-xl border bg-white p-5">
-        <h2 class="font-semibold">Assigned accounts</h2>
+        <h2 class="font-semibold">{{ \App\AdminAppearance::text('Assigned accounts') }}</h2>
         <p class="mt-2 text-sm">{{ $accounts->total() }} assigned · {{ $remaining === null ? 'Unlimited slots' : $remaining.' slots remaining' }}</p>
         <div class="overflow-x-auto"><table class="mt-3 w-full text-left text-sm">
             <thead><tr><th class="p-2">Account</th><th class="p-2">Domain</th><th class="p-2">Status</th><th class="p-2">Disk (MiB)</th><th class="p-2">Monthly bandwidth (GiB)</th><th class="p-2">Actions</th></tr></thead>
@@ -68,7 +69,7 @@
         <div class="mt-3">{{ $accounts->links() }}</div>
     </section>
         <section id="create-account" class="rounded-xl border bg-white p-5">
-            <h2 class="font-semibold">Create hosting account</h2>
+            <h2 class="font-semibold">{{ \App\AdminAppearance::text('Create hosting account') }}</h2>
             @if (! $reseller->allows('create'))
                 <p>Ask Admin to enable hosting account creation for this reseller.</p>
             @elseif ($remaining === 0)
@@ -98,7 +99,7 @@
             @endif
         </section>
     <section id="approved-packages">
-        <h2>Packages</h2>
+        <h2>{{ \App\AdminAppearance::text('Packages') }}</h2>
         @forelse ($packages as $package)
             <p class="mb-2"><strong>{{ $package->name }}</strong> · Disk {{ $package->disk_space_mb ? $package->disk_space_mb.' MiB' : 'Unlimited' }} · Bandwidth {{ $package->bandwidth_gb ? $package->bandwidth_gb.' GiB' : 'Unlimited' }}</p>
         @empty
@@ -106,7 +107,7 @@
         @endforelse
     </section>
     <section id="nameservers">
-        <h2>Nameservers</h2>
+        <h2>{{ \App\AdminAppearance::text('Nameservers') }}</h2>
         <p class="mb-3">Defaults for new accounts. Register glue records at your registrar if the nameserver is inside the domain it serves.</p>
         @if ($reseller->allows('nameservers'))
             <form method="POST" action="{{ route('reseller.nameservers.save') }}" class="flex flex-wrap items-end gap-3">
@@ -120,7 +121,7 @@
         @endif
     </section>
     <section id="ip-assignment">
-        <h2>IP Assignment</h2>
+        <h2>{{ \App\AdminAppearance::text('IP Assignment') }}</h2>
         <p>Shared provisioning IP · {{ $reseller->shared_ip ?? $sharedIp ?? 'Unavailable' }}</p>
         @if (! $reseller->allows('dedicated_ip'))
             <p class="mt-2">Ask Admin to grant permission to assign dedicated IPs.</p>
@@ -174,7 +175,7 @@
         </section>
     @endforeach
     <section id="backups">
-        <h2>Backups &amp; Restore</h2>
+        <h2>{{ \App\AdminAppearance::text('Backups & Restore') }}</h2>
         @if ($backups === null)
             <p>Ask Admin to enable backups for this reseller.</p>
         @else
@@ -189,12 +190,12 @@
     </section>
     @unless ($reseller->allows('support'))
         <section id="support">
-            <h2>Support</h2>
+            <h2>{{ \App\AdminAppearance::text('Support') }}</h2>
             <p>Ask Admin to enable access to customer support tickets.</p>
         </section>
     @endunless
     <section id="operations" class="rounded-xl border bg-white p-5">
-        <h2 class="font-semibold">My account operations</h2>
+        <h2 class="font-semibold">{{ \App\AdminAppearance::text('My account operations') }}</h2>
         <div class="overflow-x-auto"><table class="mt-3 w-full text-left text-sm">
             <thead><tr><th class="p-2">Account</th><th class="p-2">Action</th><th class="p-2">Status</th><th class="p-2">Requested (UTC)</th></tr></thead>
             <tbody class="divide-y">
@@ -208,9 +209,9 @@
         {{ $operations->links() }}
     </section>
     <section id="profile" class="rounded-xl border bg-white p-5">
-        <h2 class="font-semibold">Account Settings</h2>
+        <h2 class="font-semibold">{{ \App\AdminAppearance::text('Account Settings') }}</h2>
         <p class="mb-3 text-sm">Panel sign-in email · {{ request()->user()->email }}</p>
-        <h3 class="font-semibold">Change panel password</h3>
+        <h3 class="font-semibold">{{ \App\AdminAppearance::text('Change panel password') }}</h3>
         <form method="post" action="{{ route('reseller.password.update') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
             @csrf
             <label>Current password<input type="password" name="current_password" autocomplete="current-password" required class="block w-full rounded border p-2"></label>

@@ -281,6 +281,7 @@ html[data-client-theme="dark"] body[data-customer-role="client"] .customer-conte
         if (!lamp) return;
         const dark = effectiveTheme === 'dark';
         lamp.title = dark ? lamp.dataset.titleLight : lamp.dataset.titleDark;
+        lamp.setAttribute('aria-label', lamp.title);
         lamp.setAttribute('aria-pressed', String(dark));
         lamp.querySelector('[data-client-lamp-on]').hidden = !dark;
         lamp.querySelector('[data-client-lamp-off]').hidden = dark;

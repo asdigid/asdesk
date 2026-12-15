@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="{{ app()->getLocale() }}">
+@php($theme = request()->attributes->get('asdig_client_theme', 'light'))
+<html lang="{{ app()->getLocale() }}" data-client-theme="{{ $theme }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
