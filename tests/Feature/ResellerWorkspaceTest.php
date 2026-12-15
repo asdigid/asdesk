@@ -95,7 +95,7 @@ class ResellerWorkspaceTest extends TestCase
 
         $this->post('/reseller/login', ['email' => $login->email, 'password' => 'password'])
             ->assertRedirect(route('reseller.dashboard'));
-        $this->get('/reseller')->assertOk()->assertSee('Linked reseller')
+        $dashboard = $this->get('/reseller')->assertOk()->assertSee('Linked reseller')
             ->assertSee('aria-label="Workspace: Reseller"', false)
             ->assertSee('href="/client/login">Client sign-in', false)
             ->assertSee('action="/reseller/appearance"', false)
@@ -105,6 +105,9 @@ class ResellerWorkspaceTest extends TestCase
             ->assertSee('href="/reseller#backups"', false)
             ->assertSee('href="/reseller#support"', false)
             ->assertDontSee('action="'.route('reseller.accounts.store').'"', false);
+        $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
+        $this->assertCount(2, $document->querySelectorAll('#customer-sidebar summary > svg.customer-menu-icon'));
+        $this->assertCount(5, $document->querySelectorAll('#customer-sidebar .customer-menu-children a > svg.customer-secondary-icon'));
         $this->postJson(route('reseller.appearance.update'), ['client_theme' => 'dark', 'client_language' => 'id'])
             ->assertOk();
         $this->assertDatabaseHas('users', ['id' => $login->id, 'client_theme' => 'dark', 'client_language' => 'id']);

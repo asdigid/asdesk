@@ -12,6 +12,7 @@ $menuIconPaths = match($menuIconLabel ?? '') {
     'Help & Support' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 8c0-3 6-3 6 0 0 2-3 2-3 5m0 3h.01',
     'Reseller', 'Hosting Accounts' => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
     'Create Account' => 'M8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M1 21v-3a5 5 0 0 1 5-5h4m8-4v12m-6-6h12',
+    'Backups & Restore' => 'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-7h9v7',
     'Operation History' => 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
     default => 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
 };

@@ -18,9 +18,16 @@
         'backup' => 'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-7h9v7',
         'code' => 'M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18',
         'document' => 'M5 3h10l4 4v14H5zM9 11h6m-6 4h6',
+        'user-add' => 'M8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M1 21v-3a5 5 0 0 1 5-5h4m8-4v12m-6-6h12',
+        'package' => 'M3 8h18v13H3zM2 3h20v5H2zM9 12h6',
         'tools' => 'M14 4a6 6 0 0 0-7 7L2 16l6 6 5-5a6 6 0 0 0 7-7l-4 4-5-5z',
     ];
     $secondaryKey = match (true) {
+        $secondaryName === 'accounts' => 'users',
+        $secondaryName === 'create account' => 'user-add',
+        $secondaryName === 'approved packages' => 'package',
+        $secondaryName === 'nameservers' => 'globe',
+        $secondaryName === 'ip assignment' => 'tree',
         preg_match('~database users|reseller|^manage$~', $secondaryName) === 1 => 'users',
         preg_match('~subdomain~', $secondaryName) === 1 => 'tree',
         preg_match('~redirect|forward|routing|ftp|import~', $secondaryName) === 1 => 'arrows',

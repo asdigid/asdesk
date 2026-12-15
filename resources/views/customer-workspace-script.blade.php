@@ -57,9 +57,27 @@ sidebar.addEventListener('click', event => {
 });
 desktop.addEventListener('change', syncDesktop);
 syncDesktop();
-const links = [...sidebar.querySelectorAll('nav a[href^="#"]')];
-const select = () => { const dashboard = sidebar.querySelector('[data-client-dashboard]'); const hash = location.hash || (dashboard ? '' : links[0]?.hash); if(dashboard) { if(!hash && new URL(dashboard.href,location.href).pathname === location.pathname) dashboard.setAttribute('aria-current','page'); else dashboard.removeAttribute('aria-current'); } links.forEach(link => {if(link.hash === hash) link.setAttribute('aria-current','location'); else link.removeAttribute('aria-current');}); };
-links.forEach(link => link.addEventListener('click',close));
+const links = [...sidebar.querySelectorAll('nav a[href*="#"]')].filter(link =>
+    link.hash && link.pathname === location.pathname
+);
+const select = () => {
+    const dashboard = sidebar.querySelector('[data-client-dashboard]');
+    const hash = location.hash || (dashboard ? '' : links[0]?.hash);
+    if (dashboard) {
+        if (!hash && dashboard.pathname === location.pathname) dashboard.setAttribute('aria-current', 'page');
+        else dashboard.removeAttribute('aria-current');
+    }
+    links.forEach(link => {
+        if (link.hash === hash) {
+            link.setAttribute('aria-current', 'location');
+            const group = link.closest('.customer-menu-group');
+            if (group) group.open = true;
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+};
+links.forEach(link => link.addEventListener('click', close));
 window.addEventListener('hashchange',select); select();
 })();
 

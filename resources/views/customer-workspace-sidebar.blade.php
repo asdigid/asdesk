@@ -19,7 +19,7 @@
 </style>
 <style id="asdig-client-mobile-width">
     @media (max-width: 900px) {
-        body[data-customer-role="client"] #customer-sidebar {
+        body[data-customer-role] #customer-sidebar {
             box-sizing: border-box;
             width: min(20rem, 78vw) !important;
             max-width: none !important;
@@ -54,17 +54,13 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
 </style>
 <button type="button" class="customer-sidebar-collapse" aria-controls="customer-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <aside data-session-isolated="{{ request()->attributes->get('asdig_session_scope') === 'customer' ? '1' : '0' }}" id="customer-sidebar" class="customer-sidebar" aria-label="Workspace navigation">
-    @if(!$isReseller)
     <div class="customer-drawer-brand-row">
-    @endif
     <a title="ASDesk" aria-label="ASDesk home" class="customer-brand" href="{{ route($isReseller ? 'reseller.dashboard' : 'client.dashboard') }}">
         <img src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('asdesk-icon.svg'))) }}" width="32" height="32" alt="" class="customer-brand-icon">
         <span class="customer-brand-expanded">
             <img src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('asdesk-logo-color.svg'))) }}" width="443" height="156" alt="" class="customer-brand-wordmark">
-            @if($isReseller)<small>{{ $workspaceName }}</small>@endif
         </span>
     </a>
-    @if(!$isReseller)
         <button type="button" class="customer-drawer-close" aria-label="Close navigation"
             onclick="const menu = document.querySelector('.customer-menu-toggle'); if (menu?.getAttribute('aria-expanded') === 'true') { menu.click(); menu.focus(); }">
             <span aria-hidden="true">×</span>
@@ -73,7 +69,7 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
     <style id="asdig-client-drawer-header">
         .customer-drawer-close { display: none; }
         @media (max-width: 900px) {
-            body[data-customer-role="client"]:has(#customer-sidebar[data-open]) .customer-menu-toggle {
+            body[data-customer-role]:has(#customer-sidebar[data-open]) .customer-menu-toggle {
                 visibility: hidden;
             }
             #customer-sidebar .customer-drawer-brand-row {
@@ -91,7 +87,6 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
             }
         }
     </style>
-    @endif
     <nav aria-label="{{ $workspaceName }}">
         @if($isReseller)
             @php($resellerHome = route('reseller.dashboard', absolute: false))
@@ -101,9 +96,18 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
             <details class="customer-menu-group" @if(request()->routeIs('reseller.hosting.*')) open @endif>
                 <summary title="Hosting Accounts">@include('customer-menu-icon', ['menuIconLabel' => 'Hosting Accounts'])<span class="customer-menu-label">Hosting Accounts</span></summary>
                 <div class="customer-menu-children">
-                    @if ($resellerNavigation['accounts'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#assigned-accounts">Accounts</a>@endif
-                    @if ($resellerNavigation['create'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#create-account">Create Account</a>@endif
-                    @if ($resellerNavigation['packages'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#approved-packages">Approved Packages</a>@endif
+                    @if ($resellerNavigation['accounts'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#assigned-accounts">
+                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Accounts'])
+                        Accounts
+                    </a>@endif
+                    @if ($resellerNavigation['create'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#create-account">
+                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Create Account'])
+                        Create Account
+                    </a>@endif
+                    @if ($resellerNavigation['packages'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#approved-packages">
+                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Approved Packages'])
+                        Approved Packages
+                    </a>@endif
                 </div>
             </details>
             @endif
@@ -111,14 +115,20 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
             <details class="customer-menu-group">
                 <summary title="Hosting Settings">@include('customer-menu-icon', ['menuIconLabel' => 'Account Settings'])<span class="customer-menu-label">Hosting Settings</span></summary>
                 <div class="customer-menu-children">
-                    @if ($resellerNavigation['nameservers'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#nameservers">Nameservers</a>@endif
-                    @if ($resellerNavigation['ip'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#ip-assignment">IP Assignment</a>@endif
+                    @if ($resellerNavigation['nameservers'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#nameservers">
+                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Nameservers'])
+                        Nameservers
+                    </a>@endif
+                    @if ($resellerNavigation['ip'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#ip-assignment">
+                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'IP Assignment'])
+                        IP Assignment
+                    </a>@endif
                 </div>
             </details>
             @endif
             @if ($resellerNavigation['dns'])<a href="{{ $resellerHome }}#dns">@include('customer-menu-icon', ['menuIconLabel' => 'Domains & DNS'])<span class="customer-menu-label">DNS</span></a>@endif
             @if ($resellerNavigation['ssl'])<a href="{{ $resellerHome }}#ssl">@include('customer-menu-icon', ['menuIconLabel' => 'Security Center'])<span class="customer-menu-label">SSL</span></a>@endif
-            @if ($resellerNavigation['backups'])<a href="{{ $resellerHome }}#backups">@include('customer-menu-icon', ['menuIconLabel' => 'Backup & Restore'])<span class="customer-menu-label">Backups &amp; Restore</span></a>@endif
+            @if ($resellerNavigation['backups'])<a href="{{ $resellerHome }}#backups">@include('customer-menu-icon', ['menuIconLabel' => 'Backups & Restore'])<span class="customer-menu-label">Backups &amp; Restore</span></a>@endif
             @if ($resellerNavigation['support'])<a href="{{ $reseller->allows('support') ? route('reseller.support.index', absolute: false) : $resellerHome.'#support' }}" @if(request()->routeIs('reseller.support.*')) aria-current="page" @endif>@include('customer-menu-icon', ['menuIconLabel' => 'Help & Support'])<span class="customer-menu-label">Support</span></a>@endif
             @if ($resellerNavigation['operations'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#operations">@include('customer-menu-icon', ['menuIconLabel' => 'Operation History'])<span class="customer-menu-label">Operation History</span></a>@endif
             @if ($resellerNavigation['profile'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#profile">@include('customer-menu-icon', ['menuIconLabel' => 'Account Settings'])<span class="customer-menu-label">Account Settings</span></a>@endif
@@ -233,28 +243,26 @@ Manage</a>
             @endforeach
         </details>
     @endif
-    @unless($isReseller)
         <footer class="customer-sidebar-footer">
-            <p class="customer-sidebar-product">ASDesk Client Portal</p>
+            <p class="customer-sidebar-product">{{ $isReseller ? 'ASDesk Reseller Workspace' : 'ASDesk Client Portal' }}</p>
             <p class="customer-sidebar-maker">Product of ASDIG</p>
             <p class="customer-sidebar-version">v{{ config('asdesk.version') }}</p>
         </footer>
-    @endunless
 </aside>
 
 <!-- ASDIG REMAINING CLIENT FILE TOOLS V1 -->
 
 <style data-client-sidebar-compact>
 @media(min-width:901px){
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-sidebar{width:208px;padding:14px 10px 0}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-content{margin-left:208px}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-sidebar nav{gap:2px}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-sidebar nav>a,
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-menu-group>summary{min-height:36px;padding:8px 10px;gap:10px}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-menu-children{gap:1px;margin:2px 5px 5px 15px;padding-left:9px}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-sidebar nav .customer-menu-children>a{min-height:32px;padding:6px 7px}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-sidebar .customer-brand{padding-bottom:16px}
-body[data-customer-role="client"]:not([data-sidebar-collapsed]) .customer-workspace-switch{margin-top:20px;padding:12px;gap:6px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-sidebar{width:208px;padding:14px 10px 0}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-content{margin-left:208px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-sidebar nav{gap:2px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-sidebar nav>a,
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-menu-group>summary{min-height:36px;padding:8px 10px;gap:10px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-menu-children{gap:1px;margin:2px 5px 5px 15px;padding-left:9px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-sidebar nav .customer-menu-children>a{min-height:32px;padding:6px 7px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-sidebar .customer-brand{padding-bottom:16px}
+body[data-customer-role]:not([data-sidebar-collapsed]) .customer-workspace-switch{margin-top:20px;padding:12px;gap:6px}
 }
 </style>
 
@@ -266,8 +274,8 @@ body[data-customer-role="client"]{
  font-size:var(--client-type-body);line-height:1.25rem;
  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
 }
-body[data-customer-role="client"] .customer-sidebar :is(nav>a,.customer-menu-group>summary,.customer-menu-children>a,.customer-planned-item){font-size:var(--client-type-body)!important;line-height:1.25rem;font-weight:500}
-body[data-customer-role="client"] .customer-sidebar :is(a[aria-current],summary[aria-current]){font-weight:600}
+body[data-customer-role] .customer-sidebar :is(nav>a,.customer-menu-group>summary,.customer-menu-children>a,.customer-planned-item){font-family:var(--font-sans,'Instrument Sans',ui-sans-serif,system-ui,sans-serif);font-size:14px!important;line-height:1.25rem;font-weight:500}
+body[data-customer-role] .customer-sidebar :is(a[aria-current],summary[aria-current]){font-weight:600}
 body[data-customer-role="client"] .customer-sidebar :is(.customer-brand small,.customer-workspace-switch small){font-size:var(--client-type-meta)!important;line-height:1rem}
 body[data-customer-role="client"] :is(.customer-content,dialog){font-family:inherit;font-size:var(--client-type-body);line-height:1.25rem}
 body[data-customer-role="client"] .customer-content h1{font-size:20px!important;line-height:1.3;font-weight:600;letter-spacing:-.018em}
