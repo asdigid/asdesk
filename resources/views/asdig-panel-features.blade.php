@@ -23,7 +23,31 @@
     ];
 @endphp
 <style>
-    .asdesk-feature-confirmation { animation: asdesk-feature-confirmation-dismiss 4s steps(1, end) forwards; }
+    .asdesk-feature-confirmation {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        padding: 1rem;
+        pointer-events: none;
+        animation: asdesk-feature-confirmation-dismiss 4s steps(1, end) forwards;
+    }
+    .asdesk-feature-confirmation p {
+        margin: 0;
+        padding: .875rem 1.25rem;
+        border: 1px solid var(--color-border, #cbd5e1);
+        border-radius: .75rem;
+        background: var(--color-surface, #fff);
+        color: var(--color-text, #0f172a);
+        box-shadow: 0 12px 32px rgb(15 23 42 / .2);
+        text-align: center;
+        font-weight: 600;
+    }
+    .asdesk-feature-confirmation p > span {
+        margin-inline-end: .5rem;
+        color: #047857;
+    }
     @keyframes asdesk-feature-confirmation-dismiss {
         to { visibility: hidden; }
     }
@@ -64,13 +88,13 @@
         .asdesk-feature-track::after { background: ButtonText; }
     }
 </style>
+@if (session('panel_features_status'))
+    <div class="asdesk-feature-confirmation" role="status">
+        <p><span aria-hidden="true">✓</span>{{ session('panel_features_status') }}</p>
+    </div>
+@endif
 <form method="POST" action="{{ route('admin.asdig-settings.features.save', absolute: false) }}" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
     @csrf
-    @if (session('panel_features_status'))
-        <div class="flex justify-center px-5 py-2">
-            <p role="status" class="asdesk-feature-confirmation rounded-lg bg-green-50 px-3 py-1 text-center text-sm font-medium text-green-800">{{ session('panel_features_status') }}</p>
-        </div>
-    @endif
     @foreach ($featureGroups as $group => $items)
         <fieldset @disabled(! $available) class="text-sm">
             <legend class="sr-only">{{ $group }}</legend>
