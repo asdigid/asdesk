@@ -12,6 +12,7 @@ final class PanelFeatureSettings
     public const RESELLER_PROVISIONING = [
         'php_version' => 'reseller_php_version_enabled',
         'ssh' => 'reseller_ssh_enabled',
+        'package_management' => 'reseller_package_management_enabled',
     ];
 
     public const RESELLER_NAVIGATION = [

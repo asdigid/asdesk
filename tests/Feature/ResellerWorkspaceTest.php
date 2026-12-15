@@ -232,6 +232,16 @@ class ResellerWorkspaceTest extends TestCase
         $this->patchJson(route('reseller.accounts.packages.update', ['edit' => $approved->id]), $payload)->assertNotFound();
         $reseller->forceFill(['privileges' => []])->save();
         $this->postJson(route('reseller.accounts.packages.store'), $payload)->assertForbidden();
+        $admin = User::factory()->administrator()->create();
+        $navigation = array_fill_keys(array_keys(PanelFeatureSettings::RESELLER_NAVIGATION), '1');
+        $this->actingAs($admin)->post(route('admin.resellers.navigation.update'), [
+            'navigation' => $navigation, 'reseller_package_management_enabled' => '1',
+        ])->assertRedirect();
+        $this->actingAs($login)->get(route('reseller.accounts.packages'))->assertOk()->assertSee('Create Package');
+        $this->postJson(route('reseller.accounts.packages.store'), [...$payload, 'name' => 'Global Package'])->assertCreated();
+        $this->patchJson(route('reseller.accounts.packages.update', ['edit' => $owned->id]), [...$payload, 'name' => 'Global Revision'])->assertOk();
+        $this->assertFalse($reseller->fresh()->allows('package'));
+
     }
 
     public function test_reseller_creation_limits_php_and_ssh_to_granted_options(): void

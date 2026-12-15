@@ -93,6 +93,11 @@ class Reseller extends Model
         return $granted || ($globalSetting !== null && PanelFeatureSettings::current()[$globalSetting]);
     }
 
+    public function canManageHostingPackages(): bool
+    {
+        return $this->allows('package') || PanelFeatureSettings::current()['reseller_package_management_enabled'];
+    }
+
     public function allowsOverselling(): bool
     {
         return $this->overselling_override ?? PanelFeatureSettings::resellerOversellingEnabled();
