@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\PanelFeatureSettings;
 use Database\Factories\ResellerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,7 +14,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-#[Fillable(['name', 'contact_email', 'is_active', 'hosting_feature_set_id', 'account_limit', 'disk_quota_mb', 'bandwidth_limit_gb'])]
+#[Fillable(['name', 'contact_email', 'is_active', 'hosting_feature_set_id', 'account_limit', 'disk_quota_mb', 'bandwidth_limit_gb', 'overselling_override'])]
 class Reseller extends Model
 {
     public const PRIVILEGES = [
@@ -86,6 +87,11 @@ class Reseller extends Model
         return $this->featureSet?->allows($privilege) ?? in_array($privilege, $this->privileges ?? [], true);
     }
 
+    public function allowsOverselling(): bool
+    {
+        return $this->overselling_override ?? PanelFeatureSettings::resellerOversellingEnabled();
+    }
+
     public function record(?int $actor, string $event): void
     {
         DB::table('reseller_activity')->insert([
@@ -104,6 +110,7 @@ class Reseller extends Model
             'package_limits' => 'array',
             'archived_at' => 'datetime',
             'usage_admission_guard' => 'boolean',
+            'overselling_override' => 'boolean',
             'approved_packages' => 'array',
             'dedicated_ip' => 'Assign dedicated hosting IPv4 addresses',
             'nameservers' => 'array',

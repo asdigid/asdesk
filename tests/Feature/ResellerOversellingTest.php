@@ -53,6 +53,32 @@ class ResellerOversellingTest extends TestCase
         ]))->assertUnprocessable()->assertJsonValidationErrors('reseller_id');
     }
 
+    public function test_edit_reseller_can_override_and_resume_inheriting_the_global_setting(): void
+    {
+        $this->withoutVite()->withoutMiddleware([IsolateWorkspaceSession::class, ThrottleRequests::class]);
+        $this->actingAs(User::factory()->administrator()->create());
+        $reseller = Reseller::factory()->create();
+        $other = Reseller::factory()->create();
+        $navigation = array_fill_keys(array_keys(PanelFeatureSettings::RESELLER_NAVIGATION), '1');
+        $this->post(route('admin.resellers.navigation.update'), ['navigation' => $navigation, 'overselling' => '0'])->assertRedirect();
+        $this->get(route('admin.resellers.edit', $reseller))->assertOk()->assertSee('Use global default (Disabled)');
+        $this->assertFalse($reseller->allowsOverselling());
+        $update = ['name' => $reseller->name, 'contact_email' => $reseller->contact_email, 'is_active' => true];
+
+        $this->patch(route('admin.resellers.update', $reseller), $update + ['overselling_override' => '1'])->assertRedirect();
+        $this->assertTrue($reseller->fresh()->allowsOverselling());
+        $this->assertFalse($other->allowsOverselling());
+
+        $this->post(route('admin.resellers.navigation.update'), ['navigation' => $navigation, 'overselling' => '1'])->assertRedirect();
+        $this->patch(route('admin.resellers.update', $reseller), $update + ['overselling_override' => '0'])->assertRedirect();
+        $this->assertFalse($reseller->fresh()->allowsOverselling());
+        $this->assertTrue($other->allowsOverselling());
+
+        $this->patch(route('admin.resellers.update', $reseller), $update + ['overselling_override' => ''])->assertRedirect();
+        $this->assertNull($reseller->fresh()->overselling_override);
+        $this->assertTrue($reseller->fresh()->allowsOverselling());
+    }
+
     public function test_a_queued_package_downgrade_does_not_free_bandwidth_before_it_succeeds(): void
     {
         $this->withoutVite()->withoutMiddleware([IsolateWorkspaceSession::class, ThrottleRequests::class]);

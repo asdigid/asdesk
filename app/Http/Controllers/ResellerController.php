@@ -427,7 +427,17 @@ class ResellerController extends Controller
                 }
             }
             $hostingLinkChanged = $current->isDirty('hosting_account_id');
-            $current->fill(collect($input)->except('hosting_account_id')->all())->save();
+            $current->fill(collect($input)->except('hosting_account_id')->all());
+            $oversellingChanged = $current->isDirty('overselling_override');
+            $current->save();
+            if ($oversellingChanged) {
+                $choice = match ($current->overselling_override) {
+                    true => 'Enabled',
+                    false => 'Disabled',
+                    null => 'Use global default',
+                };
+                $current->record($request->user()->id, 'Overselling setting changed to '.$choice);
+            }
             if ($hostingLinkChanged) {
                 $current->record($request->user()->id, $current->hosting_account_id === null
                     ? 'Hosting account unlinked'

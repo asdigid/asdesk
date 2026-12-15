@@ -29,7 +29,7 @@
 <div class="grid gap-6 md:grid-cols-2"><div><label for="name" class="block text-sm font-medium text-slate-700">Reseller name</label><input id="name" name="name" required maxlength="120" value="{{ old('name', $reseller->name) }}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"></div><div><label for="contact_email" class="block text-sm font-medium text-slate-700">Contact email</label><input id="contact_email" name="contact_email" type="email" required maxlength="254" value="{{ old('contact_email', $reseller->contact_email) }}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"></div></div>
 <fieldset class="space-y-3 rounded-xl border border-slate-200 p-4">
     <legend class="px-2 font-semibold">Reseller limits</legend>
-    <p class="text-sm text-slate-600">Use 0 for unlimited. The account limit applies to new assignments, including queued transfers. Disk and bandwidth allowances are saved for reference.</p>
+    <p class="text-sm text-slate-600">Use 0 for unlimited. The account limit applies to new assignments, including queued transfers. Disk and bandwidth allowances cap package allocations when overselling is disabled.</p>
     @unless ($reseller->exists)
         <label class="block text-sm">Reseller package
             <select name="reseller_package_id" data-reseller-package class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2">
@@ -48,6 +48,19 @@
             </label>
         @endforeach
     </div>
+    @if ($reseller->exists)
+        @php($oversellingChoice = old('overselling_override', $reseller->overselling_override === null ? '' : (int) $reseller->overselling_override))
+        <div>
+            <label for="reseller-overselling-override" class="block text-sm font-medium">Overselling</label>
+            <select id="reseller-overselling-override" name="overselling_override" aria-describedby="reseller-overselling-override-help"
+                class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2">
+                <option value="" @selected((string) $oversellingChoice === '')>Use global default ({{ \App\PanelFeatureSettings::resellerOversellingEnabled() ? 'Enabled' : 'Disabled' }})</option>
+                <option value="1" @selected((string) $oversellingChoice === '1')>Enabled</option>
+                <option value="0" @selected((string) $oversellingChoice === '0')>Disabled</option>
+            </select>
+            <p id="reseller-overselling-override-help" class="mt-2 text-sm text-slate-600">Controls whether this reseller can allocate package disk space and monthly bandwidth above their total allowances.</p>
+        </div>
+    @endif
 </fieldset>
 @include('reseller-feature-set')
 <input type="hidden" name="is_active" value="0"><label class="flex items-center gap-3 text-sm"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $reseller->is_active)) class="rounded border-slate-300 text-blue-600">Available for account assignment</label><p class="text-xs text-slate-500">Deactivating a reseller hides it from new assignments and preserves its existing accounts.</p><button class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700">{{ $reseller->exists ? 'Save Reseller' : 'Create Reseller' }}</button></form></section>

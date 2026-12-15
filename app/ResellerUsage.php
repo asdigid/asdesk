@@ -41,7 +41,7 @@ class ResellerUsage
     {
         $limits = ['disk_space_mb' => $reseller->disk_quota_mb, 'bandwidth_gb' => $reseller->bandwidth_limit_gb];
         $limits = array_filter($limits);
-        if ($limits === [] || PanelFeatureSettings::resellerOversellingEnabled()) {
+        if ($limits === [] || $reseller->allowsOverselling()) {
             return;
         }
 

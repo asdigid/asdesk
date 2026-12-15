@@ -19,7 +19,7 @@
                 <span class="asdesk-feature-on" aria-hidden="true">Enabled</span>
                 <span class="asdesk-feature-off" aria-hidden="true">Disabled</span>
             </label>
-            <p id="reseller-overselling-help" class="text-slate-500">Allow assigned hosting packages to exceed a reseller’s total disk or monthly bandwidth allowance. Existing accounts, account limits, and measured usage rules stay in effect.</p>
+            <p id="reseller-overselling-help" class="text-slate-500">Set the default for whether package allocations can exceed a reseller’s total disk or monthly bandwidth allowance. Edit a reseller to override this default. Existing accounts, account limits, and measured usage rules stay in effect.</p>
         </div>
     </div>
     @foreach (\App\PanelFeatureSettings::RESELLER_NAVIGATION as $key => [$label, $description])

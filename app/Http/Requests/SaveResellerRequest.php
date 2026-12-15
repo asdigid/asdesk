@@ -28,6 +28,7 @@ class SaveResellerRequest extends FormRequest
             ],
             'reseller_package_id' => $this->route('reseller') ? ['prohibited'] : ['nullable', 'integer', Rule::exists('reseller_presets', 'id')],
             'customize_limits' => $this->route('reseller') ? ['prohibited'] : ['sometimes', 'boolean'],
+            'overselling_override' => $this->route('reseller') ? ['sometimes', 'nullable', 'boolean'] : ['prohibited'],
             'account_limit' => ['sometimes', 'required', 'integer', 'between:0,1000000'],
             'disk_quota_mb' => ['sometimes', 'required', 'integer', 'between:0,2147483647'],
             'bandwidth_limit_gb' => ['sometimes', 'required', 'integer', 'between:0,2147483647'],
