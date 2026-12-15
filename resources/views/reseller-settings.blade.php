@@ -15,7 +15,35 @@
     </nav>
     @if(session('status'))<p role="status" class="text-green-800">{{ session('status') }}</p>@endif
     @if($errors->any())<ul role="alert" class="text-red-800">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
-    <p class="asdig-reseller-settings-note">Reseller access uses the existing panel account and its reseller entitlement. Manage account credentials from User Accounts.</p>
+    <section id="reseller-sign-in" class="asdig-reseller-settings-card" aria-labelledby="reseller-sign-in-title">
+        <h2 id="reseller-sign-in-title" class="font-semibold">Reseller sign-in</h2>
+        <p class="text-sm">Use the linked ASDesk email and panel password on the Reseller sign-in page.</p>
+        @if ($login)
+            <p class="text-sm"><strong>Linked login:</strong> {{ $login->email }}</p>
+        @endif
+        @if (! $reseller->archived_at && ! $login?->is_admin)
+            <form method="post" action="{{ route('admin.resellers.settings.save', $reseller) }}" class="asdig-reseller-settings-form">
+                @csrf
+                <input type="hidden" name="mode" value="login">
+                @if ($login)
+                    <input type="hidden" name="email" value="{{ $login->email }}">
+                @else
+                    <input type="hidden" name="link_existing_login" value="1">
+                    <label for="linked-login-email" class="block text-sm font-medium">Existing ASDesk login email</label>
+                    <input id="linked-login-email" type="email" name="email" value="{{ old('email') }}" required maxlength="254" class="block w-full rounded border p-2">
+                @endif
+                <label class="block text-sm">
+                    <input type="checkbox" name="login_active" value="1" @checked(old('mode') === 'login' ? old('login_active') : ($login ? $reseller->login_enabled : true))>
+                    Allow reseller sign-in
+                </label>
+                <div class="asdig-reseller-settings-actions">
+                    <button class="asdig-reseller-settings-primary">{{ $login ? 'Save sign-in access' : 'Link existing login' }}</button>
+                </div>
+            </form>
+        @elseif (! $login)
+            <p class="text-sm">No linked login.</p>
+        @endif
+    </section>
     <form method="post" action="{{ route('admin.resellers.settings.save', $reseller) }}" class="asdig-reseller-settings-form">
         @csrf<input type="hidden" name="mode" value="profile">
         <div data-reseller-settings-panel="privileges"><fieldset class="asdig-reseller-settings-card"><legend>Limits and privileges</legend>

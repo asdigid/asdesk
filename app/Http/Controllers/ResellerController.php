@@ -8,14 +8,15 @@ use App\Models\HostingAccount;
 use App\Models\HostingFeatureSet;
 use App\Models\Reseller;
 use App\Models\ResellerPackage;
+use App\ResellerUsage;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ResellerController extends Controller
@@ -169,7 +170,7 @@ class ResellerController extends Controller
     {
         return view('resellers-show', [
             'reseller' => $reseller->load('resellerPackage'),
-            'usageReport' => \App\ResellerUsage::report($reseller),
+            'usageReport' => ResellerUsage::report($reseller),
             'accounts' => $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString(),
             'remaining' => $reseller->account_limit ? max(0, $reseller->account_limit - $reseller->reservedAccountCount()) : null,
             'activity' => DB::table('reseller_activity')->leftJoin('users', 'users.id', '=', 'reseller_activity.actor_id')
@@ -212,7 +213,7 @@ class ResellerController extends Controller
         $sort = $filters['sort'] ?? 'username';
         $direction = $filters['direction'] ?? 'asc';
         if ($sort === 'reseller') {
-            $accounts->orderByRaw("COALESCE((SELECT name FROM resellers WHERE resellers.id = hosting_accounts.reseller_id), ?) ".$direction, ['Administrator']);
+            $accounts->orderByRaw('COALESCE((SELECT name FROM resellers WHERE resellers.id = hosting_accounts.reseller_id), ?) '.$direction, ['Administrator']);
         } else {
             $accounts->orderBy($sort, $direction);
         }
@@ -361,7 +362,7 @@ class ResellerController extends Controller
                     throw ValidationException::withMessages(['reseller_package_id' => 'The reseller package is no longer available.']);
                 }
             }
-            $attributes = collect($input)->except(['hosting_account_id', 'reseller_package_id', 'customize_limits'])->all();
+            $attributes = collect($input)->except(['hosting_account_id', 'reseller_package_id', 'customize_limits', 'login_email'])->all();
             if ($package !== null && ! $request->boolean('customize_limits')) {
                 $attributes = array_replace($attributes, $package->limits());
             }
@@ -378,8 +379,20 @@ class ResellerController extends Controller
                 }
                 $reseller->hostingAccount()->associate($account);
             }
+            if (isset($input['login_email'])) {
+                $login = Reseller::linkableLogin($input['login_email']);
+                if ($login === null) {
+                    throw ValidationException::withMessages(['login_email' => 'Choose an active customer panel login without a reseller workspace.']);
+                }
+                $reseller->login_user_id = $login->id;
+                $reseller->login_enabled = true;
+            }
             $reseller->save();
             $reseller->record($request->user()->id, $package ? 'Reseller created with package '.$package->name : 'Reseller created');
+
+            if (isset($login)) {
+                $reseller->record($request->user()->id, 'Existing panel login linked to reseller');
+            }
 
             return $reseller;
         });

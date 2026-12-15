@@ -15,6 +15,11 @@
     </select>
     <span class="mt-2 block text-xs font-normal text-slate-500">Linking an account makes it identifiable in the Reseller Center. It does not grant panel sign-in or permissions.</span>
 </label>
+<label class="block text-sm font-medium" for="reseller-login-email">
+    Existing ASDesk login email (optional)
+    <input id="reseller-login-email" name="login_email" type="email" maxlength="254" value="{{ old('login_email') }}" class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2">
+    <span class="mt-2 block text-xs font-normal text-slate-500">The linked user signs in to the Reseller workspace with their existing ASDesk password.</span>
+</label>
 @endunless
 <div class="grid gap-6 md:grid-cols-2"><div><label for="name" class="block text-sm font-medium text-slate-700">Reseller name</label><input id="name" name="name" required maxlength="120" value="{{ old('name', $reseller->name) }}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"></div><div><label for="contact_email" class="block text-sm font-medium text-slate-700">Contact email</label><input id="contact_email" name="contact_email" type="email" required maxlength="254" value="{{ old('contact_email', $reseller->contact_email) }}" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"></div></div>
 <fieldset class="space-y-3 rounded-xl border border-slate-200 p-4">

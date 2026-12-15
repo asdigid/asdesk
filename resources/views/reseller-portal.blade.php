@@ -12,10 +12,21 @@
 <main id="customer-content" class="customer-content space-y-6 p-6">
     <header class="customer-header" data-original-class="flex items-center justify-between gap-4">
         <div><h1 class="text-2xl font-semibold">{{ $reseller->name }}</h1><p class="text-sm text-slate-600">Reseller workspace</p></div>
-        @if ($canOpenClient)
-            <a class="text-blue-600 underline" href="{{ route('client.dashboard') }}">My Hosting</a>
-        @endif
-        <form method="post" action="{{ route('reseller.logout') }}">@csrf<button class="rounded-lg border px-4 py-2">Sign out</button></form>
+        <div class="flex flex-wrap items-center gap-3">
+            <details class="rounded-lg border bg-white px-4 py-2">
+                <summary class="cursor-pointer font-medium">Choose workspace login</summary>
+                <nav aria-label="Workspace logins" class="mt-2 space-y-2 text-sm">
+                    <p aria-current="page">Reseller workspace · {{ request()->user()->email }}</p>
+                    <a class="block text-blue-700 underline" href="{{ route($canOpenClient ? 'client.dashboard' : 'client.login') }}">
+                        {{ $canOpenClient ? 'Open Client workspace' : 'Sign in to Client' }}
+                    </a>
+                </nav>
+            </details>
+            <form method="post" action="{{ route('reseller.logout') }}">
+                @csrf
+                <button class="rounded-lg border px-4 py-2">Sign out</button>
+            </form>
+        </div>
     </header>
     @if(session('status'))<p role="status" class="text-green-800">{{ session('status') }}</p>@endif
     @if($errors->any())<ul role="alert" class="text-red-800">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif

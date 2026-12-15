@@ -19,6 +19,7 @@ class SaveResellerRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:120', 'not_regex:/[\x00-\x1F]/', Rule::unique('resellers', 'name')->ignore($this->route('reseller'))],
+            'login_email' => $this->route('reseller') ? ['prohibited'] : ['nullable', 'email', 'max:254'],
             'contact_email' => ['required', 'string', 'email', 'max:254'],
             'hosting_account_id' => $this->route('reseller') ? ['prohibited'] : [
                 'nullable', 'integer',

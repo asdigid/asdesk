@@ -85,9 +85,8 @@ class ResellerSettingsController extends Controller
                         if ($user !== null) {
                             throw ValidationException::withMessages(['email' => 'This reseller already has a panel login. Reload the settings to review it.']);
                         }
-                        $existing = User::query()->where('email', $email)->whereNull('linux_hosting_account_id')->lockForUpdate()->first();
-                        if ($existing === null || $existing->is_admin || ! $existing->is_active ||
-                            Reseller::query()->where('login_user_id', $existing->id)->exists()) {
+                        $existing = Reseller::linkableLogin($email);
+                        if ($existing === null) {
                             throw ValidationException::withMessages(['email' => 'Choose an active customer panel login without a reseller workspace.']);
                         }
                         $current->login_user_id = $existing->id;

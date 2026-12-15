@@ -24,6 +24,23 @@ class Reseller extends Model
         'suspend' => 'Suspend and reactivate accounts',
     ];
 
+    public static function linkableLogin(string $email): ?User
+    {
+        $user = User::query()->where('email', strtolower($email))->whereNull('linux_hosting_account_id')
+            ->lockForUpdate()->first();
+
+        if ($user === null || $user->is_admin || ! $user->is_active) {
+            return null;
+        }
+
+        $alreadyLinked = self::query()->where('login_user_id', $user->id)
+            ->orWhere(fn (Builder $query) => $query->whereNull('login_user_id')->whereHas(
+                'hostingAccount', fn (Builder $account) => $account->where('login_user_id', $user->id),
+            ))->exists();
+
+        return $alreadyLinked ? null : $user;
+    }
+
     public static function forLogin(User $user, bool $lock = false): self
     {
         abort_if($user->is_admin || ! $user->is_active, 403);
