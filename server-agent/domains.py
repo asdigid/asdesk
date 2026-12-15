@@ -221,6 +221,8 @@ class Domains:
         if not allowed:
             raise ValueError('The requester is not authorized for this hosting account.')
         account=self.manager.row(owner_id)
+        if creating and self.a.dedicated_ipv4(owner_id):
+            raise ValueError('Return the account to the shared IP before adding websites.')
         if account['status'] not in ('active','ssl_pending'):raise ValueError('Owning account is not active.')
         pending = "SELECT COUNT(*) FROM account_operations WHERE hosting_account_id="+str(account['id'])+" AND status IN ('queued','running')"
         if restore_operation is not None:

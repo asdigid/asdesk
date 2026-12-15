@@ -29,10 +29,11 @@ class ResellerPortalController extends Controller
             'sharedIp' => (json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true)['primary_ip'] ?? null),
             'backups' => $reseller->allows('backup') ? AccountOperation::query()->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
                 ->where('action', 'backup')->latest('id')->paginate(15, ['id', 'account_username', 'status', 'created_at'], 'backups')->withQueryString() : null,
+            'dedicatedIps' => DB::table('dedicated_hosting_ips')->where('reseller_id', $reseller->id)->orderBy('address')->get(),
             'usageReport' => ResellerUsage::report($reseller),
             'operations' => AccountOperation::query()->where('requested_by', $request->user()->id)
                 ->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
-                ->latest('id')->paginate(15, ['id', 'account_username', 'action', 'status', 'created_at'], 'operations')->withQueryString(),
+                ->latest('id')->paginate(15, ['id', 'account_username', 'action', 'status', 'message', 'created_at'], 'operations')->withQueryString(),
             'accounts' => $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString(),
             'packages' => HostingPackage::query()->whereIn('id', $reseller->approved_packages ?? [])
                 ->where('is_active', true)->orderBy('name')->get(),

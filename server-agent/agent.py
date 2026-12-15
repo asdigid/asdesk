@@ -555,6 +555,46 @@ def manual_website_certificate(site, hostname):
     return cert, key
 
 
+def dedicated_ipv4(account_id):
+    if type(account_id) is not int or account_id < 1:
+        raise Refused('Invalid dedicated IP account ID.')
+    path = STATE / f'dedicated-ip-{account_id}.json'
+    if not path.exists() and not path.is_symlink():
+        return None
+    trusted_chain(path)
+    root_owned(path, True)
+    value = json.loads(path.read_text())
+    return str(ipaddress.IPv4Address(value)) if value is not None else None
+
+
+def dedicated_default_sites(address):
+    return (f'\n# BEGIN ASDesk dedicated IPv4 defaults\n'
+            f'server {{\n    listen {address}:80 default_server;\n    return 421;\n}}\n'
+            f'server {{\n    listen {address}:443 ssl default_server;\n    ssl_reject_handshake on;\n    return 421;\n}}\n'
+            '# END ASDesk dedicated IPv4 defaults\n')
+
+
+def dedicated_listeners(configuration, previous=None, target=None):
+    if previous:
+        previous = str(ipaddress.IPv4Address(previous))
+        configuration = configuration.removesuffix(dedicated_default_sites(previous))
+        configuration = re.sub(
+            rf'(?m)^    listen {re.escape(previous)}:(?:80|443 ssl); # ASDesk dedicated IPv4\n',
+            '', configuration,
+        )
+    if not target:
+        return configuration
+    target = str(ipaddress.IPv4Address(target))
+    updated, count = re.subn(
+        r'(?m)^(    listen (80|443 ssl);)$',
+        lambda listener: listener[1] + f'\n    listen {target}:{listener[2]}; # ASDesk dedicated IPv4',
+        configuration,
+    )
+    if count not in (1, 2):
+        raise Refused('Website listeners require administrator review.')
+    return updated + dedicated_default_sites(target)
+
+
 def render_nginx(spec, tls=False, redirects=None, waf=None, logs=None):
     include = redirect_include('account', spec.account_id, spec.domain, redirects)
     acme = f'''    location ^~ /.well-known/acme-challenge/ {{
@@ -616,7 +656,9 @@ def render_nginx(spec, tls=False, redirects=None, waf=None, logs=None):
 
     if logs is None:
         logs = site_logs_enabled(getattr(spec, 'site_file', None), 'account', spec.account_id, spec.domain)
-    return add_site_logs(text, 'account', spec.account_id, spec.domain) if logs else text
+    if logs:
+        text = add_site_logs(text, 'account', spec.account_id, spec.domain)
+    return dedicated_listeners(text, target=dedicated_ipv4(spec.account_id))
 
 
 def site_logs_enabled(path, kind, identifier, domain):
@@ -862,7 +904,8 @@ def wait_for_https(spec, seconds=20):
 
 def issue_ssl(spec, configuration):
     addresses = {entry[4][0] for entry in socket.getaddrinfo(spec.domain, 80, type=socket.SOCK_STREAM)}
-    if not addresses or not addresses.issubset({configuration['server_ip']}):
+    allowed = {configuration['server_ip'], dedicated_ipv4(spec.account_id)} - {None}
+    if not addresses or not addresses.issubset(allowed):
         raise Refused('Domain A/AAAA records must point only to this server before SSL issuance.')
     run(['/usr/bin/certbot', 'certonly', '--webroot', '-w', str(ACME), '--cert-name', 'asdig-'+spec.username, '-d', spec.domain, '--email', spec.email, '--agree-tos', '--non-interactive', '--keep-until-expiring'], 600)
     old = spec.site_file.read_text()

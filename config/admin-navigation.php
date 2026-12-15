@@ -124,6 +124,12 @@ return [
         'route' => 'admin.resellers.lifecycle.index',
         'matches' => ['admin.resellers.lifecycle', 'admin.resellers.lifecycle.*'],
     ],
+    'reseller-ip-pools' => [
+        'sidebar_parent' => 'resellers',
+        'label' => 'Dedicated IP Pools',
+        'route' => 'admin.resellers.ips.index',
+        'matches' => ['admin.resellers.ips.*'],
+    ],
     'reseller-navigation' => [
         'sidebar_parent' => 'resellers',
         'label' => 'Settings',

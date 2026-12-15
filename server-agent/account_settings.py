@@ -212,7 +212,8 @@ def edit(manager, row, spec, journal, tls, changes):
     if new.ssl_requested and not tls and row['status'] != 'suspended':
         manager.progress('ssl'); agent.update(spec.account_id, 'ssl_pending', 'pending')
         try:
-            if manager.dns is not None: manager.dns.ensure(new, manager.configuration)
+            if manager.dns is not None and not manager.agent.dedicated_ipv4(new.account_id):
+                manager.dns.ensure(new, manager.configuration)
             agent.finish(new, manager.configuration, journal)
         except Exception as error:
             journal['ssl_error'] = str(error); agent.save_state(spec.account_id, journal)

@@ -34,6 +34,7 @@ class ResellerWorkspaceTest extends TestCase
             'admin.resellers.ownership',
             'admin.resellers.lifecycle.index',
             'admin.resellers.navigation.edit',
+            'admin.resellers.ips.index',
         ];
 
         foreach ($sections as $section) {
@@ -42,7 +43,7 @@ class ResellerWorkspaceTest extends TestCase
             $sidebar = $document->querySelector('#desktop-sidebar');
             $submenu = $sidebar?->querySelector('details[data-menu-key="accounts"] + details[data-menu-key="resellers"][open]');
             $this->assertNotNull($submenu);
-            $this->assertCount(6, $submenu->querySelectorAll('a'));
+            $this->assertCount(7, $submenu->querySelectorAll('a'));
             $this->assertNull($sidebar->querySelector('[data-menu-key="accounts"] [data-sidebar-child="resellers"]'));
             $this->assertStringContainsString('Reseller Packages', $submenu->textContent);
             $this->assertSame(route($section, absolute: false), $submenu->querySelector('a[aria-current="page"]')?->getAttribute('href'));

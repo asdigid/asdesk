@@ -356,7 +356,7 @@ if portable:
         'server-agent/mail-foundation/install_managed_mail.sh', 'server-agent/mail-foundation/verify_mail.py',
         'server-agent/mail-foundation/ensure_mail_acme_route.sh',
         'server-agent/install_account_provisioning.sh',
-        'server-agent/account_settings.py', 'server-agent/management.py',
+        'server-agent/account_settings.py', 'server-agent/management.py', 'server-agent/dedicated_hosting_ip.py',
         'server-agent/client_file_tools.py', 'server-agent/client_management.py', 'server-agent/client_file_scope.py',
         'server-agent/install_client_login.sh', 'server-agent/client-pam-auth',
         'server-agent/credentials.py', 'server-agent/ssh_policy.py', 'server-agent/disk_quota.py',

@@ -525,6 +525,11 @@ class AccountOperationController extends Controller
         ]), '', $actor);
     }
 
+    public function enqueueDedicatedIp(HostingAccount $account, ?int $previous, ?int $target, int $actor): AccountOperation
+    {
+        return $this->enqueue($account, 'dedicated_ip', ['previous' => $previous, 'target' => $target], '', $actor);
+    }
+
     public function enqueueScheduledBackup(HostingAccount $account, int $administratorId): AccountOperation
     {
         return $this->enqueue($account, 'backup', ['scheduled' => true], '', $administratorId);
@@ -548,13 +553,17 @@ class AccountOperationController extends Controller
                 $action = 'edit';
             }
             $allowed = match ($action) {
-                'edit', 'delete', 'backup', 'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'fix_permissions', 'ownership_review', 'repair_ownership' => ['active', 'ssl_pending', 'suspended'],
+                'dedicated_ip', 'edit', 'delete', 'backup', 'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'fix_permissions', 'ownership_review', 'repair_ownership' => ['active', 'ssl_pending', 'suspended'],
                 'credentials', 'suspend', 'ssl' => ['active', 'ssl_pending'],
                 'resume' => ['suspended'],
                 default => [],
             };
             if (! in_array($current->status, $allowed, true)) {
                 throw ValidationException::withMessages(['account' => 'This action is unavailable while the account is pending, provisioning, failed, or in an incompatible state.']);
+            }
+            if (($action === 'delete' || ($action === 'edit' && $current->reseller_id !== $changes['reseller_id']))
+                && DB::table('dedicated_hosting_ips')->where('hosting_account_id', $current->id)->exists()) {
+                throw ValidationException::withMessages(['account' => 'Return this account to the shared IP before deleting it or changing its owner.']);
             }
             if (AccountOperation::query()->where('hosting_account_id', $current->id)->whereIn('status', ['queued', 'running'])->exists()) {
                 throw ValidationException::withMessages(['account' => 'Another operation is already queued or running for this account.']);

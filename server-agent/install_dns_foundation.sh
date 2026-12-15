@@ -146,7 +146,7 @@ if ((automatic_accounts)); then
     setup_state=/var/lib/asdesk-account-setup
     account_sources=(
         install_account_provisioning.sh install_client_login.sh client-pam-auth
-        worker.py credentials.py ssh_policy.py disk_quota.py account_settings.py management.py
+        worker.py credentials.py ssh_policy.py disk_quota.py account_settings.py management.py dedicated_hosting_ip.py
         client_file_tools.py client_management.py client_file_scope.py
     )
     cat > "$work/asdesk-account-setup.service" <<'UNIT'

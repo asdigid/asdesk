@@ -10,6 +10,7 @@ use App\Http\Controllers\BackupDeletionController;
 use App\Http\Controllers\BackupRestoreController;
 use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\ClientSettingsController;
+use App\Http\Controllers\DedicatedHostingIpController;
 use App\Http\Controllers\HostingAccountController;
 use App\Http\Controllers\HostingPackageController;
 use App\Http\Controllers\MongoBrowserController;
@@ -96,6 +97,10 @@ Route::prefix('admin')->name('admin.')
         Route::delete('packages/{hosting_package}', [HostingPackageController::class, 'destroy'])->whereNumber('hosting_package')->name('hosting-packages.destroy');
 
         Route::middleware(RequireResellerWorkspace::class)->group(function (): void {
+            Route::get('resellers/ip-pools', [DedicatedHostingIpController::class, 'index'])->name('resellers.ips.index');
+            Route::post('resellers/ip-pools', [DedicatedHostingIpController::class, 'allocate'])->middleware('throttle:10,1')->name('resellers.ips.allocate');
+            Route::delete('resellers/ip-pools/{ip}', [DedicatedHostingIpController::class, 'release'])->whereNumber('ip')->middleware('throttle:10,1')->name('resellers.ips.release');
+            Route::post('resellers/ip-pools/accounts/{account}/shared', [DedicatedHostingIpController::class, 'assign'])->whereNumber('account')->middleware('throttle:5,1')->name('resellers.ips.restore');
             Route::get('resellers/settings', [ResellerNavigationController::class, 'edit'])->name('resellers.navigation.edit');
             Route::post('resellers/settings', [ResellerNavigationController::class, 'update'])
                 ->middleware('throttle:10,1')->name('resellers.navigation.update');
@@ -140,6 +145,8 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
             ->whereNumber(['account', 'zone'])->middleware('throttle:20,1')->name('hosting.dns.store');
         Route::post('hosting/{account}/ssl', [ResellerHostingController::class, 'ssl'])
             ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.ssl.store');
+        Route::post('hosting/{account}/ip', [DedicatedHostingIpController::class, 'assign'])
+            ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.ip.assign');
         Route::post('hosting/{account}/backup', [ResellerHostingController::class, 'backup'])
             ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.backup.store');
         Route::post('nameservers', [ResellerHostingController::class, 'nameservers'])->name('nameservers.save');

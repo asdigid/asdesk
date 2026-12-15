@@ -556,7 +556,8 @@ class DNS:
             journal['dns_auto_next'] = now+1800
             self.agent.save_state(account_id, journal)
             try:
-                self.ensure(spec, configuration)
+                if not self.agent.dedicated_ipv4(account_id):
+                    self.ensure(spec, configuration)
                 self.agent.root_owned(spec.site_file)
                 self.agent.finish(spec, configuration, journal)
             except Exception as error:

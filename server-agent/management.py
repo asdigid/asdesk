@@ -42,8 +42,8 @@ def _asdig_account_imports():
 _asdig_account_imports()
 # END ASDIG TRUSTED ACCOUNT SIBLING IMPORTS V1
 
-ACTIONS = {'credentials', 'edit', 'suspend', 'resume', 'ssl', 'delete', 'backup', 'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'fix_permissions', 'ownership_review', 'repair_ownership'}
-STATES = {**dict.fromkeys(('ownership_review', 'repair_ownership', 'restore_database', 'restore_mailbox', 'restore_components'), {'active', 'ssl_pending', 'suspended'}), 'fix_permissions': {'active', 'ssl_pending', 'suspended'}, 'restore_files': {'active', 'ssl_pending', 'suspended'}, 'restore_review': {'active', 'ssl_pending', 'suspended'}, 'backup': {'active', 'ssl_pending', 'suspended'}, 'credentials': {'active', 'ssl_pending'}, 'edit': {'active', 'ssl_pending', 'suspended'}, 'suspend': {'active', 'ssl_pending'},
+ACTIONS = {'dedicated_ip', 'credentials', 'edit', 'suspend', 'resume', 'ssl', 'delete', 'backup', 'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'fix_permissions', 'ownership_review', 'repair_ownership'}
+STATES = {'dedicated_ip': {'active', 'ssl_pending', 'suspended'}, **dict.fromkeys(('ownership_review', 'repair_ownership', 'restore_database', 'restore_mailbox', 'restore_components'), {'active', 'ssl_pending', 'suspended'}), 'fix_permissions': {'active', 'ssl_pending', 'suspended'}, 'restore_files': {'active', 'ssl_pending', 'suspended'}, 'restore_review': {'active', 'ssl_pending', 'suspended'}, 'backup': {'active', 'ssl_pending', 'suspended'}, 'credentials': {'active', 'ssl_pending'}, 'edit': {'active', 'ssl_pending', 'suspended'}, 'suspend': {'active', 'ssl_pending'},
           'resume': {'suspended'}, 'ssl': {'active', 'ssl_pending'}, 'delete': {'active', 'ssl_pending', 'suspended'}}
 
 
@@ -261,8 +261,8 @@ class Manager:
 }
 '''.replace('DOMAIN', spec.domain).replace('USER', spec.username)
         if self.agent.site_logs_enabled(spec.site_file, 'account', spec.account_id, spec.domain):
-            return self.agent.add_site_logs(server, 'account', spec.account_id, spec.domain)
-        return server
+            server = self.agent.add_site_logs(server, 'account', spec.account_id, spec.domain)
+        return self.agent.dedicated_listeners(server, target=self.agent.dedicated_ipv4(spec.account_id))
 
     def verify(self, spec, tls):
         user = pwd.getpwnam(spec.username)
@@ -725,7 +725,12 @@ class Manager:
                 raise ValueError('Backups are disabled for this account.')
             payload['changes'] = {}
             client_data_action = True
-        if not administrator and not client_data_action and not delegated_ssl:
+        delegated_ip = not administrator and action == 'dedicated_ip'
+        if delegated_ip:
+            from mail_scope import authorized_reseller
+            if not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'dedicated_ip', allow_suspended=True):
+                raise ValueError('Reseller IP assignment authorization changed.')
+        if not administrator and not client_data_action and not delegated_ssl and not delegated_ip:
             privilege = {'credentials': 'credentials', 'suspend': 'suspend', 'resume': 'suspend', 'edit': 'package'}.get(action)
             if not privilege or self.agent.sql(
                 'SELECT COUNT(*) FROM resellers r JOIN users u ON u.id=r.login_user_id '
@@ -806,13 +811,15 @@ class Manager:
         for key in ('hosting_package_id', 'package_snapshot', 'reseller_id'):
             if payload['before'].get(key) != row.get(key):
                 raise ValueError('Account changed after this operation was requested.')
-        if action not in {'backup', 'edit', 'credentials', 'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'ownership_review', 'repair_ownership'} and payload['changes'] != {} and not owned_delete:
+        if action not in {'dedicated_ip', 'backup', 'edit', 'credentials', 'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'ownership_review', 'repair_ownership'} and payload['changes'] != {} and not owned_delete:
             raise ValueError('Unexpected management changes.')
         changing_document_root = (
             action == 'edit' and 'document_root' in payload['changes']
             and payload['changes']['document_root'] != row['document_root']
         )
         spec, journal, user, tls = self.trusted_account(row, allow_missing_website=action in {'restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components', 'suspend'}, changing_document_root=changing_document_root, backup_only=action == 'backup')
+        if (action == 'delete' or (action == 'edit' and payload['changes'].get('reseller_id') != row['reseller_id'])) and self.agent.dedicated_ipv4(spec.account_id):
+            raise ValueError('Return the account to the shared IP before changing ownership or deleting it.')
         if action == 'delete' and not owned_delete: self.delete_plan(spec, user)
         return payload, row, spec, journal, user, tls
 
@@ -985,6 +992,10 @@ class Manager:
             payload, row, spec, journal, user, tls = self.validate(operation)
             self.backup_configs(spec)
             action = operation['action']
+            if action == 'dedicated_ip':
+                from dedicated_hosting_ip import apply
+                apply(self, row, spec, payload['changes'])
+                return
             if action in ('restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components'):
                 path = Path(__file__).with_name('backup_restore.py')
                 self.agent.trusted_chain(path)
@@ -1024,7 +1035,8 @@ class Manager:
             else:
                 if not spec.ssl_requested: raise ValueError('Enable SSL through account editing first.')
                 self.progress('ssl')
-                if self.dns is not None: self.dns.ensure(spec, self.configuration)
+                if self.dns is not None and not self.agent.dedicated_ipv4(spec.account_id):
+                    self.dns.ensure(spec, self.configuration)
                 self.agent.finish(spec, self.configuration, journal)
                 message = 'SSL request checked. See the account for certificate status; issuance may remain pending while DNS updates.'
             self.progress('complete')
@@ -1033,6 +1045,10 @@ class Manager:
             if self.directory is not None:
                 self.write_private(self.directory/'error.json', {'error': str(error)})
             print('Management operation '+str(op_id)+' stopped: '+str(error), flush=True)
+            if operation['action'] == 'dedicated_ip':
+                from dedicated_hosting_ip import recover_pending
+                recover_pending(self, op_id, error)
+                return
             self.agent.sql("UPDATE account_operations SET status='failed',message="+self.agent.sql_text(self.public_error(error))+",finished_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE id="+str(op_id))
 
         finally:
@@ -1042,6 +1058,9 @@ class Manager:
                 self.agent.sql("UPDATE account_operations SET payload=JSON_REMOVE(payload,'$.changes.password_hash') WHERE id="+str(op_id))
 
     def dispatch(self):
+        from dedicated_hosting_ip import recover_pending
+        for identifier in self.agent.sql("SELECT id FROM account_operations WHERE action='dedicated_ip' AND status='running' ORDER BY id").splitlines():
+            recover_pending(self, operation_id(int(identifier)))
         if self.agent.sql("SELECT id FROM account_operations WHERE action='delete' AND status='running' LIMIT 1"):
             load_account_deletion(self.agent).recover(self)
         running = self.agent.sql("SELECT id FROM account_operations WHERE action IN ('restore_files','restore_components') AND status='running' ORDER BY id")

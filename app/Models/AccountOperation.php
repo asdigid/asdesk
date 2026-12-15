@@ -43,6 +43,7 @@ class AccountOperation extends Model
             'credentials' => 'Change account credentials',
             'suspend' => 'Suspend account',
             'resume' => 'Reactivate account',
+            'dedicated_ip' => 'Change hosting IP',
             'ssl' => 'Request SSL',
             'delete' => 'Delete account',
             'backup' => 'Create account backup',
