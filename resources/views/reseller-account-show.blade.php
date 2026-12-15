@@ -1,14 +1,6 @@
 @extends('reseller-layout')
 @section('title', 'Account details')
 @php($showSetupProgress = session('show_account_setup_progress') || in_array($account->status, ['pending', 'provisioning', 'ssl_pending', 'failed'], true))
-@if ($showSetupProgress)
-    @push('head')
-        <style>{!! file_get_contents(public_path('asdesk-creation-flow.css')) !!}</style>
-    @endpush
-    @push('scripts')
-        <script>{!! file_get_contents(public_path('asdesk-creation-flow.js')) !!}</script>
-    @endpush
-@endif
 @section('content')
 <div data-reseller-account-modal-content class="space-y-6">
 <a class="underline" href="{{ route('reseller.accounts.index', absolute: false) }}">← Hosting Accounts</a>
@@ -38,10 +30,10 @@
     @if ($showSetupProgress)
         <a class="rounded-lg border px-4 py-2" href="{{ route('reseller.accounts.show', $account, absolute: false) }}" data-reseller-setup-progress @if (session('show_account_setup_progress')) data-open-on-load @endif>View setup progress</a>
     @endif
-    @if (($reseller->allows('contact') || $reseller->allows('package')) && in_array($account->status, ['active', 'ssl_pending', 'suspended'], true))
+    @if (($reseller->allows('contact') && in_array($account->status, ['active', 'ssl_pending', 'suspended'], true)) || ($reseller->allows('package') && in_array($account->status, ['active', 'ssl_pending'], true)))
         <a class="customer-primary rounded-lg px-4 py-2" href="{{ route('reseller.accounts.edit', $account, absolute: false) }}">Edit Account</a>
     @endif
-    <a class="rounded-lg border px-4 py-2" href="{{ route('reseller.accounts.manage', $account, absolute: false) }}">Manage / Suspend</a>
+    <a class="rounded-lg border px-4 py-2" href="{{ route('reseller.accounts.manage', $account, absolute: false) }}">Manage Account</a>
 </div>
 <section class="rounded-xl border bg-white p-5">
     <h2>Account details</h2>

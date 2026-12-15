@@ -1,10 +1,14 @@
 @extends('reseller-layout')
 @section('title', 'Manage Account')
 @section('content')
-<a class="underline" href="{{ route('reseller.accounts.show', $account, absolute: false) }}">← Account details</a>
+<div data-reseller-account-modal-content class="space-y-6">
+<a class="underline" data-account-management-back href="{{ route('reseller.accounts.show', $account, absolute: false) }}">← Account details</a>
 <div><h1>Manage Account</h1><p>{{ $account->username }} · {{ $account->primary_domain }} · {{ $account->statusLabel() }}</p></div>
 <section class="space-y-4 rounded-xl border bg-white p-5">
     <h2>Account actions</h2>
+    @if (($reseller->allows('contact') && in_array($account->status, ['active', 'ssl_pending', 'suspended'], true)) || ($reseller->allows('package') && in_array($account->status, ['active', 'ssl_pending'], true)))
+        <a class="underline" href="{{ route('reseller.accounts.edit', $account, absolute: false) }}">Edit Account</a>
+    @endif
     @if ($reseller->allows('dns_view') || $reseller->allows('dns_edit'))
         <a class="mr-3 underline" href="{{ route('reseller.hosting.show', ['account' => $account, 'tab' => 'dns'], absolute: false) }}">DNS Zones</a>
     @endif
@@ -31,4 +35,5 @@
         </details>
     @endif
 </section>
+</div>
 @endsection

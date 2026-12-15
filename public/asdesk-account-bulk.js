@@ -1,5 +1,6 @@
 (() => {
     'use strict';
+    const reseller = document.body.dataset.customerRole === 'reseller';
     const toolbar = document.querySelector('[data-bulk-toolbar]');
     const dialog = document.getElementById('asdig-bulk-dialog');
     if (!toolbar || !dialog || typeof dialog.showModal !== 'function') return;
@@ -30,7 +31,7 @@
     function clear() { for (const b of boxes()) b.checked = false; update(); }
     function validURL(value) {
         const target = new URL(value, location.href);
-        if (target.origin !== location.origin || !target.pathname.startsWith('/admin/')) throw new Error('Invalid bulk action URL.');
+        if (target.origin !== location.origin || !(reseller ? /^\/reseller\/accounts(?:\/bulk(?:\/preview)?|\/[1-9][0-9]*)$/.test(target.pathname) : target.pathname.startsWith('/admin/'))) throw new Error('Invalid bulk action URL.');
         return target.href;
     }
     async function request(value, data = null) {
@@ -80,8 +81,9 @@
             try {
                 const state = await request(result.progress_url);
                 if (current !== generation) return;
+                if (reseller && state.status === 'completed') state.status = 'succeeded';
                 if (state.id !== result.operation_id || !['queued','running','succeeded','failed'].includes(state.status)) throw new Error('Unexpected operation response.');
-                if (state.account_id !== null && state.account_id !== result.id) throw new Error('Account identity changed.');
+                if (!reseller && state.account_id !== null && state.account_id !== result.id) throw new Error('Account identity changed.');
                 result.status = state.status === 'succeeded' ? 'completed' : state.status;
                 result.message = state.message || state.stage;
                 result.failures = 0;
@@ -157,7 +159,7 @@
             const response = await request(toolbar.dataset.applyUrl, { ids:outcomes.map(r=>r.id), action:selectedAction, confirmation_token:token, ...(targetPhp ? {php_version: targetPhp} : {}), delete_confirmation:confirmation.value, acknowledge:acknowledgement.checked ? '1' : '0' });
             phpField.hidden = true; outcomes = response.results; token = ''; render(); title.textContent = 'Processing accounts'; message.textContent = 'Requests queued. Root-worker checks and backups run per account.';
             if (window.asdigAccountBulkProgress) {
-                window.asdigAccountBulkProgress(outcomes);
+                window.asdigAccountBulkProgress(outcomes, {reseller});
                 return;
             }
             if (outcomes.some(r=>r.status==='queued')) timer = setTimeout(poll, 2000); else finish();

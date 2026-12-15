@@ -159,6 +159,8 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
         Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
         Route::get('workspace/{section}', [ResellerPortalController::class, 'workspace'])
             ->whereIn('section', ['nameservers', 'ip', 'dns', 'ssl', 'backups', 'operations', 'profile', 'support'])->name('workspace.show');
+        Route::post('accounts/bulk/preview', [AccountOperationController::class, 'bulkPreview'])->middleware('throttle:10,1')->name('accounts.bulk-preview');
+        Route::post('accounts/bulk', [AccountOperationController::class, 'bulk'])->middleware('throttle:5,1')->name('accounts.bulk');
         Route::get('accounts', [ResellerAccountsController::class, 'index'])->name('accounts.index');
         Route::get('accounts/create', [ResellerAccountsController::class, 'create'])->name('accounts.create');
         Route::get('accounts/packages', [ResellerAccountsController::class, 'packages'])->name('accounts.packages');

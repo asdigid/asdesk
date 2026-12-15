@@ -140,7 +140,7 @@ class ResellerWorkspaceTest extends TestCase
         $this->get(route('reseller.accounts.create'))->assertOk()->assertSee('Account and domain')->assertSee('Generate password')->assertSee($approved->name)
             ->assertDontSee('name="reseller_id"', false)->assertDontSee('name="document_root"', false)->assertDontSee('name="ssh_enabled"', false);
         $this->get(route('reseller.accounts.packages'))->assertOk()->assertSee($approved->name)->assertDontSee($private->name);
-        $this->get(route('reseller.accounts.show', $account))->assertOk()->assertSee('Edit Account')->assertSee('Manage / Suspend');
+        $this->get(route('reseller.accounts.show', $account))->assertOk()->assertSee('Edit Account')->assertSee('Manage Account');
         $this->get(route('reseller.accounts.edit', $account))->assertOk()->assertSee('Save contact details')->assertSee('Assign package');
         $this->get(route('reseller.accounts.manage', $account))->assertOk()->assertSee('Suspend account');
         foreach (['show', 'edit', 'manage'] as $page) {
@@ -158,6 +158,55 @@ class ResellerWorkspaceTest extends TestCase
 
         $reseller->forceFill(['privileges' => ['package']])->save();
         $this->patch(route('reseller.accounts.update', $account), $contact)->assertForbidden();
+    }
+
+    public function test_reseller_modal_operations_return_scoped_progress(): void
+    {
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'privileges' => ['contact', 'suspend'],
+        ]);
+        $account = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $other = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+
+        $edit = $this->actingAs($login)->patchJson(route('reseller.accounts.update', $account), [
+            'contact_name' => 'Updated customer', 'contact_email' => 'changed@example.com',
+        ])->assertAccepted()->assertJsonPath('account_id', $account->id);
+        $manage = $this->postJson(route('reseller.accounts.operate', $other), ['action' => 'suspend'])
+            ->assertAccepted()->assertJsonPath('account_id', $other->id);
+
+        $operation = AccountOperation::query()->findOrFail($edit->json('operation_id'));
+        $operation->forceFill(['message' => 'Private diagnostic'])->save();
+        $this->getJson(route('reseller.accounts.show', ['account' => $account, 'operation' => $operation->id]))
+            ->assertOk()->assertJsonPath('kind', 'account-operation')->assertJsonPath('busy', true)->assertDontSee('Private diagnostic');
+        $this->getJson(route('reseller.accounts.show', ['account' => $account, 'operation' => $manage->json('operation_id')]))
+            ->assertNotFound();
+    }
+
+    public function test_reseller_bulk_actions_review_owned_accounts_and_enforce_delegated_permissions(): void
+    {
+        $this->withoutVite();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'privileges' => ['suspend'],
+        ]);
+        $accounts = HostingAccount::factory()->count(2)->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $foreign = HostingAccount::factory()->create(['status' => 'active']);
+
+        $this->actingAs($login)->get(route('reseller.accounts.index'))->assertOk()
+            ->assertSee('data-select-page', false)->assertSee('data-bulk-review', false)
+            ->assertDontSee('<option value="delete">', false);
+        $preview = route('reseller.accounts.bulk-preview');
+        $this->postJson($preview, ['ids' => [$foreign->id], 'action' => 'suspend'])->assertNotFound();
+        $this->postJson($preview, ['ids' => $accounts->modelKeys(), 'action' => 'delete'])->assertUnprocessable();
+        $this->postJson($preview, ['ids' => $accounts->modelKeys(), 'action' => 'ssl'])->assertForbidden();
+
+        $selection = ['ids' => $accounts->modelKeys(), 'action' => 'suspend'];
+        $review = $this->postJson($preview, $selection)->assertOk();
+        $result = $this->postJson(route('reseller.accounts.bulk'), $selection + ['confirmation_token' => $review->json('confirmation_token')])
+            ->assertAccepted()->assertJsonCount(2, 'results')->assertJsonPath('results.0.status', 'queued');
+        $this->getJson($result->json('results.0.progress_url'))->assertOk()->assertJsonPath('busy', true);
+        $this->assertDatabaseCount('account_operations', 2);
     }
 
     public function test_reseller_creation_limits_php_and_ssh_to_granted_options(): void

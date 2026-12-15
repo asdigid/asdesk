@@ -11,6 +11,7 @@ use App\Models\HostingAccount;
 use App\Models\HostingDomain;
 use App\Models\Reseller;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,16 +118,22 @@ class ResellerHostingController extends Controller
         return to_route('reseller.hosting.show', ['account' => $account, 'tab' => 'ssl'])->with('status', 'SSL operation queued.');
     }
 
-    public function backup(Request $request, int $account, AccountOperationController $operations): RedirectResponse
+    public function backup(Request $request, int $account, AccountOperationController $operations): RedirectResponse|JsonResponse
     {
-        DB::transaction(function () use ($request, $account, $operations): void {
+        $operation = DB::transaction(function () use ($request, $account, $operations): AccountOperation {
             $hosting = HostingAccount::query()->lockForUpdate()->findOrFail($account);
             $reseller = Reseller::forLogin($request->user(), true);
             abort_unless($hosting->reseller_id === $reseller->id, 404);
             abort_unless($reseller->allows('backup') && $hosting->clientBackupEnabled(), 403);
             $operation = $operations->enqueueDelegatedBackup($hosting, $request->user()->id);
             $reseller->record($request->user()->id, 'Backup queued for '.$hosting->username.' (#'.$operation->id.')');
+
+            return $operation;
         }, 3);
+
+        if ($request->expectsJson()) {
+            return $operations->resellerQueuedResponse($operation);
+        }
 
         return to_route('reseller.workspace.show', 'backups')->with('status', 'Backup queued.');
     }

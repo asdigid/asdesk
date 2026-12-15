@@ -55,11 +55,20 @@ class ResellerAccountsController extends Controller
         return view('reseller-page-packages', ['reseller' => $reseller, 'packages' => $this->approvedPackages($reseller)]);
     }
 
-    public function show(Request $request, int $account, CreationProgressController $progress): View|JsonResponse
+    public function show(Request $request, int $account, CreationProgressController $progress, AccountDialogController $dialogs): View|JsonResponse
     {
         $reseller = Reseller::forLogin($request->user());
         $account = $reseller->accounts()->findOrFail($account);
         if ($request->expectsJson()) {
+            if ($request->query->has('operation')) {
+                $operationId = $request->validate(['operation' => ['required', 'integer', 'min:1']])['operation'];
+                $operation = AccountOperation::query()->where('hosting_account_id', $account->id)
+                    ->where('requested_by', $request->user()->id)->whereIn('action', ['edit', 'credentials', 'suspend', 'resume', 'backup', 'ssl'])
+                    ->findOrFail($operationId);
+
+                return $dialogs->operationProgress($operation, $account);
+            }
+
             return $progress->resellerAccount($account);
         }
 
@@ -86,24 +95,27 @@ class ResellerAccountsController extends Controller
         return view('reseller-account-edit', ['reseller' => $reseller, 'account' => $account, 'packages' => $this->approvedPackages($reseller)]);
     }
 
-    public function update(Request $request, int $account, AccountOperationController $operations): RedirectResponse
+    public function update(Request $request, int $account, AccountOperationController $operations): RedirectResponse|JsonResponse
     {
         $contact = $request->validate([
             'contact_name' => ['required', 'string', 'max:120', 'not_regex:/[\x00-\x1F\x7F]/'],
             'contact_email' => ['required', 'email', 'max:254'],
         ]);
 
-        DB::transaction(function () use ($request, $account, $operations, $contact): void {
+        $operation = DB::transaction(function () use ($request, $account, $operations, $contact): AccountOperation {
             $target = HostingAccount::query()->lockForUpdate()->findOrFail($account);
             $reseller = Reseller::forLogin($request->user(), true);
             abort_unless($target->reseller_id === $reseller->id, 404);
             abort_unless($reseller->allows('contact'), 403);
 
-            $operations->enqueueDelegatedContact($target, $contact, $request->user()->id);
+            $operation = $operations->enqueueDelegatedContact($target, $contact, $request->user()->id);
             $reseller->record($request->user()->id, 'Contact update queued for '.$target->username);
+
+            return $operation;
         }, 3);
 
-        return to_route('reseller.accounts.show', $account)->with('status', 'Contact update queued.');
+        return $request->expectsJson() ? $operations->resellerQueuedResponse($operation)
+            : to_route('reseller.accounts.show', $account)->with('status', 'Contact update queued.');
     }
 
     /** @return Collection<int, HostingPackage> */

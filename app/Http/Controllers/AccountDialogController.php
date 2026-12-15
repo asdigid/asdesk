@@ -34,6 +34,11 @@ class AccountDialogController extends Controller
 
     public function setupProgress(AccountOperation $accountOperation): JsonResponse
     {
+        return $this->operationProgress($accountOperation);
+    }
+
+    public function operationProgress(AccountOperation $accountOperation, ?HostingAccount $resellerAccount = null): JsonResponse
+    {
         $steps = ['queued' => 'Queued', 'validating' => 'Validate account', 'backup' => 'Save recovery backup', 'php' => 'Apply PHP settings', 'website' => 'Update website', 'verification' => 'Verify changes', 'ssl' => 'Check SSL', 'retiring' => 'Retire account', 'cleanup' => 'Clean up resources', 'complete' => 'Complete'];
         if ($accountOperation->action !== 'delete') {
             unset($steps['retiring'], $steps['cleanup']);
@@ -86,10 +91,10 @@ class AccountDialogController extends Controller
             'restore_cancelled' => $cancelled,
             'restore_review_id' => $restoreReviewId === null ? null : (int) $restoreReviewId,
             'heading' => $cancelled ? 'Restore cancelled — account reactivated' : ($completed && $accountOperation->action === 'restore_review' ? 'Backup check complete — files not restored' : ($completed && $accountOperation->action === 'restore_files' ? 'Restoration complete' : $accountOperation->actionLabel().($completed ? ' — completed' : ($busy ? ' — in progress' : ' — stopped')))),
-            'message' => $accountOperation->message ?? 'Waiting for the root worker.',
+            'message' => $resellerAccount ? ($busy ? 'Processing account changes.' : ($completed ? 'Account operation completed.' : 'The account operation stopped. Contact Admin for details.')) : ($accountOperation->message ?? 'Waiting for the root worker.'),
             'created' => $accountOperation->created_at?->getTimestamp(), 'finished' => $accountOperation->finished_at?->getTimestamp(),
             'server_now' => now()->getTimestamp(),
-            'detail_url' => $restoreReviewId ? route('admin.backup-restore.index', ['review' => $restoreReviewId], absolute: false) : ($accountOperation->account !== null ? route('admin.hosting-accounts.show', $accountOperation->account, absolute: false) : route('admin.hosting-accounts.index', absolute: false)),
+            'detail_url' => $resellerAccount ? route('reseller.accounts.show', $resellerAccount, absolute: false) : ($restoreReviewId ? route('admin.backup-restore.index', ['review' => $restoreReviewId], absolute: false) : ($accountOperation->account !== null ? route('admin.hosting-accounts.show', $accountOperation->account, absolute: false) : route('admin.hosting-accounts.index', absolute: false))),
             'detail_label' => $restoreReviewId ? 'View Restore Review' : ($accountOperation->account !== null ? 'Back to Account Details' : 'Back to User Accounts'),
         ])->header('Cache-Control', 'no-store, private');
     }

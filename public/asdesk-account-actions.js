@@ -9,13 +9,14 @@
         return url;
     }
     function submissionURL(form, reseller = false) {
-        return local(form.getAttribute('action'), reseller ? /^\/reseller\/accounts$/ : /^\/admin\/accounts(?:\/[1-9][0-9]*(?:\/operations)?)?$/);
+        return local(form.getAttribute('action'), reseller ? /^\/reseller\/(?:accounts(?:\/[1-9][0-9]*(?:\/operate)?)?|hosting\/[1-9][0-9]*\/backup)$/ : /^\/admin\/accounts(?:\/[1-9][0-9]*(?:\/operations)?)?$/);
     }
     if (typeof module !== 'undefined' && module.exports) module.exports = {submissionURL};
     if (typeof document === 'undefined') return;
     const reseller = document.body.dataset.customerRole === 'reseller';
     const resellerCreate = '/reseller/accounts/create';
     const resellerDetails = /^\/reseller\/accounts\/[1-9][0-9]*$/;
+    const resellerAction = /^\/reseller\/accounts\/(?:create|[1-9][0-9]*\/(?:manage|edit))$/;
     const dialog = document.createElement('dialog');
     dialog.className = 'asdig-modal';
     dialog.dataset.accountActionModal = '';
@@ -33,6 +34,10 @@
         document.dispatchEvent(new CustomEvent('asdig-account-list-refresh'));
         if (result?.completed && result.detail_url === '/admin/accounts' && accountPattern.test(location.pathname)) {
             location.assign('/admin/accounts');
+            return;
+        }
+        if (reseller && result?.completed && resellerDetails.test(location.pathname)) {
+            location.reload();
             return;
         }
         const panel = document.getElementById('asdig-account-status');
@@ -57,7 +62,7 @@
         finally { clearTimeout(timeout); }
     }
     async function open(value, note = '') {
-        const url = local(value, reseller ? /^\/reseller\/accounts\/(?:create|[1-9][0-9]*)$/ : /^\/admin\/accounts\/(?:create|[1-9][0-9]*(?:\/(?:edit|manage|delete))?)$/);
+        const url = local(value, reseller ? /^\/reseller\/accounts\/(?:create|[1-9][0-9]*(?:\/(?:manage|edit))?)$/ : /^\/admin\/accounts\/(?:create|[1-9][0-9]*(?:\/(?:edit|manage|delete))?)$/);
         const creating = url.pathname === (reseller ? resellerCreate : '/admin/accounts/create');
         const managing = url.pathname.endsWith('/manage');
         const editing = url.pathname.endsWith('/edit');
@@ -187,7 +192,7 @@
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target === '_blank') return;
         const url = new URL(link.href, location.href);
         const allowed = reseller
-            ? (link.hasAttribute('data-account-list-create') && url.pathname === resellerCreate) ||
+            ? resellerAction.test(url.pathname) ||
               (link.hasAttribute('data-reseller-account-details') && resellerDetails.test(url.pathname))
             : actionPattern.test(url.pathname);
         if (url.origin !== location.origin || !allowed || url.search || url.hash) return;
@@ -317,19 +322,20 @@
         try { target = submissionURL(form, reseller); }
         catch (error) { message.textContent = error.message; return; }
         posting = true; message.textContent = 'Submitting account changes…';
+        const payload = new FormData(form, event.submitter);
         const buttons = [...form.elements].filter(control => control instanceof HTMLButtonElement), previous = buttons.map(button => button.disabled);
         buttons.forEach(button => { button.disabled = true; });
         let accepted = false;
         try {
-            const response = await request(target.href, {method: 'POST', headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, body: new FormData(form)});
+            const response = await request(target.href, {method: 'POST', headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, body: payload});
             if (response.status === 422) {
                 const data = await response.json();
                 throw Error(Object.values(data.errors || {}).flat().join(' ') || 'Check the form fields.');
             }
             if (!response.ok) throw Error('Submission could not be confirmed. Check account history before retrying.');
             let progress, account;
-            const creating = reseller || target.pathname === '/admin/accounts';
-            if (reseller) {
+            const creating = target.pathname === (reseller ? '/reseller/accounts' : '/admin/accounts');
+            if (reseller && creating) {
                 const data = await response.json();
                 if (response.redirected || response.status !== 202 || typeof data.url !== 'string') throw Error('Unexpected provisioning response. Check the account list.');
                 progress = local(data.url, resellerDetails).pathname;
@@ -339,8 +345,8 @@
             } else {
                 const data = await response.json();
                 account = Number(target.pathname.split('/')[3]);
-                if (response.status !== 202 || data.account_id !== account || !Number.isSafeInteger(data.operation_id) || data.operation_id < 1) throw Error('Unexpected operation response. Check account history.');
-                progress = '/admin/account-operations/' + data.operation_id;
+                if (response.redirected || response.status !== 202 || data.account_id !== account || !Number.isSafeInteger(data.operation_id) || data.operation_id < 1) throw Error('Unexpected operation response. Check account history.');
+                progress = reseller ? '/reseller/accounts/' + account + '?operation=' + data.operation_id : '/admin/account-operations/' + data.operation_id;
             }
             accepted = true;
             for (const field of form.querySelectorAll('[name="password"], [name="password_confirmation"]')) field.value = '';

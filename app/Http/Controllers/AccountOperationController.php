@@ -369,11 +369,32 @@ class AccountOperationController extends Controller
         return view('account-operation', ['operation' => $accountOperation->load('account')]);
     }
 
+    public function resellerQueuedResponse(AccountOperation $operation): JsonResponse
+    {
+        return response()->json(['operation_id' => $operation->id, 'account_id' => $operation->hosting_account_id], 202)
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    private function bulkReseller(BulkAccountSelectionRequest $request, bool $lock = false): ?Reseller
+    {
+        if (! $request->routeIs('reseller.accounts.bulk', 'reseller.accounts.bulk-preview')) {
+            return null;
+        }
+
+        $reseller = Reseller::forLogin($request->user(), $lock);
+        abort_unless($reseller->allows($request->validated('action') === 'ssl' ? 'ssl' : 'suspend'), 403);
+
+        return $reseller;
+    }
+
     public function bulkPreview(BulkAccountSelectionRequest $request): JsonResponse
     {
         $ids = array_map('intval', $request->validated('ids'));
         sort($ids);
-        $accounts = HostingAccount::query()->whereIn('id', $ids)->orderBy('id')->get(['id', 'username', 'status', 'php_version']);
+        $reseller = $this->bulkReseller($request);
+        $query = $reseller ? $reseller->accounts()->getQuery() : HostingAccount::query();
+        $accounts = $query->whereIn('id', $ids)->orderBy('id')->get(['id', 'username', 'status', 'php_version']);
+        abort_if($reseller && $accounts->count() !== count($ids), 404);
         $names = $accounts->pluck('username', 'id')->all();
         $version = null;
         $phpReview = [];
@@ -401,13 +422,14 @@ class AccountOperationController extends Controller
                 })->all(),
             ];
         }
-        $token = Crypt::encryptString(json_encode(['ids' => $ids, 'names' => $names, 'php_version' => $version, 'action' => $request->validated('action'), 'delete_scope' => $request->validated('action') === 'delete' ? 'account_owned_resources_v1' : null, 'actor' => $request->user()->id, 'expires' => now()->timestamp + 600], JSON_THROW_ON_ERROR));
+        $token = Crypt::encryptString(json_encode(['ids' => $ids, 'names' => $names, 'php_version' => $version, 'action' => $request->validated('action'), 'delete_scope' => $request->validated('action') === 'delete' ? 'account_owned_resources_v1' : null, 'actor' => $request->user()->id, 'reseller' => $reseller?->id, 'expires' => now()->timestamp + 600], JSON_THROW_ON_ERROR));
 
         return response()->json(['accounts' => $names, 'php_version' => $version, 'confirmation_token' => $token] + $phpReview)->header('Cache-Control', 'no-store, private');
     }
 
     public function bulk(BulkAccountOperationRequest $request): JsonResponse
     {
+        $reseller = $this->bulkReseller($request);
         $ids = array_map('intval', $request->validated('ids'));
         sort($ids);
         try {
@@ -415,7 +437,7 @@ class AccountOperationController extends Controller
         } catch (\Throwable) {
             throw ValidationException::withMessages(['confirmation_token' => 'The selection could not be verified. Review the selected accounts again.']);
         }
-        if (! is_array($confirmed) || ($confirmed['ids'] ?? null) !== $ids || ($confirmed['actor'] ?? null) !== $request->user()->id || ($confirmed['action'] ?? null) !== $request->validated('action') || ! is_array($confirmed['names'] ?? null) || ! is_int($confirmed['expires'] ?? null) || $confirmed['expires'] < now()->timestamp) {
+        if (! is_array($confirmed) || ($confirmed['ids'] ?? null) !== $ids || ($confirmed['actor'] ?? null) !== $request->user()->id || ($confirmed['reseller'] ?? null) !== $reseller?->id || ($confirmed['action'] ?? null) !== $request->validated('action') || ! is_array($confirmed['names'] ?? null) || ! is_int($confirmed['expires'] ?? null) || $confirmed['expires'] < now()->timestamp) {
             throw ValidationException::withMessages(['confirmation_token' => 'The account selection changed or expired. Review it again.']);
         }
         if ($request->validated('action') === 'delete' && ($confirmed['delete_scope'] ?? null) !== 'account_owned_resources_v1') {
@@ -430,7 +452,7 @@ class AccountOperationController extends Controller
         }
         $results = [];
         foreach ($ids as $id) {
-            $account = HostingAccount::query()->find($id);
+            $account = ($reseller ? $reseller->accounts()->getQuery() : HostingAccount::query())->find($id);
             if ($account === null || ($confirmed['names'][$id] ?? null) !== $account->username) {
                 $results[] = ['id' => $id, 'username' => $confirmed['names'][$id] ?? 'Account #'.$id, 'status' => 'skipped', 'message' => 'Account no longer exists or its identity changed.'];
 
@@ -446,14 +468,16 @@ class AccountOperationController extends Controller
             if ($action === 'php-default') {
                 $changes = ['php_version' => $version];
             }
-            if ($action === 'ssl' && ! $account->ssl_requested) {
+            if (! $reseller && $action === 'ssl' && ! $account->ssl_requested) {
                 $action = 'edit';
                 $changes = $account->only(['contact_name', 'contact_email', 'php_version', 'ssh_enabled', 'hosting_package_id', 'reseller_id']);
                 $changes['ssl_requested'] = true;
             }
             try {
-                $operation = $this->enqueue($account, $action, $changes, $action === 'delete' ? $account->username : '', $request->user()->id);
-                $results[] = ['id' => $id, 'username' => $account->username, 'status' => 'queued', 'operation_id' => $operation->id, 'progress_url' => route('admin.account-dialog.operation', $operation, absolute: false)];
+                $operation = $reseller
+                    ? $this->enqueueResellerBulk($request, $account)
+                    : $this->enqueue($account, $action, $changes, $action === 'delete' ? $account->username : '', $request->user()->id);
+                $results[] = ['id' => $id, 'username' => $account->username, 'status' => 'queued', 'operation_id' => $operation->id, 'progress_url' => $reseller ? route('reseller.accounts.show', ['account' => $id, 'operation' => $operation->id], absolute: false) : route('admin.account-dialog.operation', $operation, absolute: false)];
             } catch (ValidationException $error) {
                 $results[] = ['id' => $id, 'username' => $account->username, 'status' => 'skipped', 'message' => collect($error->errors())->flatten()->implode(' ')];
             } catch (\Throwable $error) {
@@ -463,6 +487,26 @@ class AccountOperationController extends Controller
         }
 
         return response()->json(['results' => $results], 202)->header('Cache-Control', 'no-store, private');
+    }
+
+    private function enqueueResellerBulk(BulkAccountOperationRequest $request, HostingAccount $account): AccountOperation
+    {
+        return DB::transaction(function () use ($request, $account): AccountOperation {
+            $target = HostingAccount::query()->lockForUpdate()->find($account->id);
+            $reseller = $this->bulkReseller($request, lock: true);
+            if (! $target || $target->reseller_id !== $reseller->id || $target->username !== $account->username) {
+                throw ValidationException::withMessages(['ids' => 'The account is no longer assigned to this reseller or its identity changed.']);
+            }
+
+            $actor = $request->user()->id;
+            $action = $request->validated('action');
+            $operation = $action === 'ssl'
+                ? $this->enqueueDelegatedSsl($target, $actor)
+                : $this->enqueueDelegatedOperation($target, $action, null, $actor);
+            $reseller->record($actor, ucfirst($action).' queued for '.$target->username);
+
+            return $operation;
+        }, 3);
     }
 
     private function phpVersionSkipReason(HostingAccount $account, string $version): ?string

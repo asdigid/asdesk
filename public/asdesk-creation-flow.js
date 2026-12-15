@@ -14,8 +14,13 @@
         const candidate = new URL(value, location.href);
         const resellerAccount = /^\/reseller\/accounts\/([1-9][0-9]*)$/.exec(candidate.pathname);
         if (resellerAccount) {
-            checkedURL(value, /^\/reseller\/accounts\/[1-9][0-9]*$/);
-            return {kind: 'account', id: Number(resellerAccount[1]), reseller: true};
+            const operation = /^\?operation=([1-9][0-9]*)$/.exec(candidate.search);
+            const accountURL = new URL(candidate.href);
+            if (operation) accountURL.search = '';
+            checkedURL(accountURL.href, /^\/reseller\/accounts\/[1-9][0-9]*$/);
+            const account = Number(resellerAccount[1]);
+            return operation ? {kind: 'account-operation', id: Number(operation[1]), reseller: true, account, endpoint: candidate.pathname + candidate.search}
+                : {kind: 'account', id: account, reseller: true, endpoint: candidate.pathname};
         }
         const url=checkedURL(value,/^\/admin\/(?:email\/operations\/[1-9][0-9]*|accounts\/[1-9][0-9]*|domains\/[1-9][0-9]*|sql\/operations\/[1-9][0-9]*|dns\/operations\/[1-9][0-9]*|server-operations\/[1-9][0-9]*|account-operations\/[1-9][0-9]*|domain-operations\/[1-9][0-9]*)$/);return {kind:url.pathname.includes('/email/operations/')?'mail-operation':url.pathname.includes('/dns/operations/')?'dns-operation':url.pathname.includes('/server-operations/')?'server-operation':url.pathname.includes('/account-operations/')?'account-operation':url.pathname.includes('/domain-operations/')?'domain-operation':url.pathname.includes('/sql/')?'sql':url.pathname.includes('/accounts/')?'account':'domain',id:Number(url.pathname.split('/').pop())};}
     function format(seconds){const value=Math.max(0,Math.floor(seconds));return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
@@ -145,7 +150,7 @@
         document.getElementById('asdig-creation-title').textContent=typeof body.heading==='string'?body.heading:body.completed?'Setup completed successfully':body.attention?'Website ready — needs attention':body.failed?'Setup stopped':body.kind==='account'?'Creating your account':body.kind==='domain'?'Creating your website':'Processing SQL operation';
         find('resource').textContent=body.name;
         if(body.kind==='account-operation'){
-            find('detail').href=accountDetailURL(body.detail_url,body.id,body.restore_review_id??body.id).href;
+            find('detail').href=job.reseller ? checkedURL(body.detail_url,new RegExp('^/reseller/accounts/'+job.account+'$')).href : accountDetailURL(body.detail_url,body.id,body.restore_review_id??body.id).href;
             find('detail').textContent=body.detail_label||'Back to Account Details';
         }else if(body.kind==='account'){
             find('detail').href=checkedURL(body.detail_url,job.reseller ? new RegExp('^/reseller/accounts/'+job.id+'$') : /^\/admin\/accounts\/[1-9][0-9]*$/).href;
@@ -196,12 +201,12 @@
         try{if(job.kind==='account-bulk'){
             const selected=job, responses=new Map();let cursor=0;
             const pending=selected.outcomes.filter(item=>item.operation_id);
-            await Promise.all(Array.from({length:Math.min(5,pending.length)},async()=>{while(cursor<pending.length){const item=pending[cursor++];const response=await fetch('/admin/setup-progress/account-operation/'+item.operation_id,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.redirected||!response.ok)throw Error('Bulk progress could not be checked. Your tasks may still be running.');responses.set(item.operation_id,await response.json());}}));
+            await Promise.all(Array.from({length:Math.min(5,pending.length)},async()=>{while(cursor<pending.length){const item=pending[cursor++];const endpoint = selected.reseller ? '/reseller/accounts/'+item.id+'?operation='+item.operation_id : '/admin/setup-progress/account-operation/'+item.operation_id;const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.redirected||!response.ok)throw Error('Bulk progress could not be checked. Your tasks may still be running.');responses.set(item.operation_id,await response.json());}}));
             if(current!==generation)return;
             const next=accountBatchResult(selected.outcomes,responses,selected.id);
             if(selected.backup)next.heading=next.busy?'Creating account backups':next.failed?'Account backups finished — review failures':'Account backups completed';
             find('error').hidden=true;find('retry').hidden=true;render(next);return;
-        }const endpoint=job.reseller ? '/reseller/accounts/'+job.id : job.kind==='mail-operation'?'/admin/email/operations/'+job.id+'/progress':'/admin/setup-progress/'+job.kind+'/'+job.id+(job.kind==='sql-bulk'?'?'+new URLSearchParams(job.operations.map(item=>['ids[]',item.id])).toString():'');const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.redirected||[401,403,404,419].includes(response.status)){aborted=true;throw Error('Check your session and open setup details before retrying.');}if(!response.ok)throw Error('Progress could not be checked. The operation may still be running.');const raw=await response.json(),next=job.kind==='mail-operation'?mailResult(raw,job):raw;if(!valid(next,job)){aborted=true;throw Error('Unexpected progress response. Open setup details.');}if(current!==generation)return;if(job.kind==='sql-bulk')for(const step of next.steps){const item=job.operations.find(item=>String(item.id)===step.key);if(item)step.label=item.name+' · '+step.label;}find('error').hidden=true;find('retry').hidden=true;render(next);
+        }const endpoint=job.reseller ? job.endpoint : job.kind==='mail-operation'?'/admin/email/operations/'+job.id+'/progress':'/admin/setup-progress/'+job.kind+'/'+job.id+(job.kind==='sql-bulk'?'?'+new URLSearchParams(job.operations.map(item=>['ids[]',item.id])).toString():'');const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.redirected||[401,403,404,419].includes(response.status)){aborted=true;throw Error('Check your session and open setup details before retrying.');}if(!response.ok)throw Error('Progress could not be checked. The operation may still be running.');const raw=await response.json(),next=job.kind==='mail-operation'?mailResult(raw,job):raw;if(!valid(next,job)){aborted=true;throw Error('Unexpected progress response. Open setup details.');}if(current!==generation)return;if(job.kind==='sql-bulk')for(const step of next.steps){const item=job.operations.find(item=>String(item.id)===step.key);if(item)step.label=item.name+' · '+step.label;}find('error').hidden=true;find('retry').hidden=true;render(next);
         }catch(error){if(current===generation){find('error').textContent=error.name==='AbortError'?'Progress check timed out. Your task may still be running.':error.message;find('error').hidden=false;find('retry').hidden=false;find('close').hidden=false;}}
         finally{clearTimeout(timeout);polling=false;if(current===generation)schedule();else if(!aborted)poll();}
     }
@@ -224,8 +229,12 @@
         if(new Set(items.map(item=>item.id)).size!==items.length)throw Error('Duplicate bulk account identity.');
         const operations=items.filter(item=>item.operation_id).map(item=>item.operation_id);
         if(new Set(operations).size!==operations.length)throw Error('Duplicate account operation identity.');
-        if(!options.backup&&items.length===1&&items[0].operation_id){start('/admin/account-operations/'+items[0].operation_id);return;}
-        activate({kind:'account-bulk',id:items[0].id,outcomes:items,backup:options.backup===true,reloadOnClose:options.reloadOnClose!==false},new URL(options.backup?'/admin/backups':'/admin/accounts',location.href).href);
+        if(!options.backup&&items.length===1&&items[0].operation_id){
+            const item=items[0];
+            start(options.reseller ? '/reseller/accounts/'+item.id+'?operation='+item.operation_id : '/admin/account-operations/'+item.operation_id, {closeParentOnDismiss: options.reseller});
+            return;
+        }
+        activate({kind:'account-bulk',id:items[0].id,outcomes:items,reseller:options.reseller===true,backup:options.backup===true,reloadOnClose:options.reloadOnClose!==false},new URL(options.reseller?'/reseller/accounts':options.backup?'/admin/backups':'/admin/accounts',location.href).href, {closeParentOnDismiss: options.reseller});
     }
     window.asdigAccountBulkProgress=startAccountBulk;
     window.asdigSqlBulkProgress=startSqlBulk;

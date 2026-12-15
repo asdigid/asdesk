@@ -1,7 +1,8 @@
 @extends('reseller-layout')
 @section('title', 'Edit Account')
 @section('content')
-<a class="underline" href="{{ route('reseller.accounts.show', $account, absolute: false) }}">← Account details</a>
+<div data-reseller-account-modal-content class="space-y-6">
+<a class="underline" data-account-edit-back href="{{ route('reseller.accounts.show', $account, absolute: false) }}">← Account details</a>
 <div><h1>Edit Account</h1><p>{{ $account->username }} · {{ $account->primary_domain }}</p></div>
 @if ($reseller->allows('contact') && in_array($account->status, ['active', 'ssl_pending', 'suspended'], true))
     <section class="rounded-xl border bg-white p-5">
@@ -33,4 +34,6 @@
         @endif
     </section>
 @endif
+<a class="underline" href="{{ route('reseller.accounts.manage', $account, absolute: false) }}">Cancel</a>
+</div>
 @endsection

@@ -1,6 +1,7 @@
 @php
     $isResellerList = $isResellerList ?? false;
     $listRoute = $isResellerList ? 'reseller.accounts.index' : 'admin.hosting-accounts.index';
+    $showBulk = ! $isResellerList || $reseller->allows('suspend') || $reseller->allows('ssl');
     $createRoute = $isResellerList ? 'reseller.accounts.create' : 'admin.hosting-accounts.create';
 @endphp
 @extends($isResellerList ? 'reseller-layout' : 'admin-layout')
@@ -77,24 +78,24 @@
 </details>
 <p class="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-500"><span data-account-count>{{ $accounts->total() }}</span> matching accounts. Filters update automatically. SSH is blocked while suspended.</p>
 </form>
-@unless ($isResellerList)
-<div data-bulk-toolbar data-preview-url="{{ route('admin.hosting-accounts.bulk-preview', absolute: false) }}" data-apply-url="{{ route('admin.hosting-accounts.bulk', absolute: false) }}" class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-@csrf<span data-selected-count class="text-sm font-medium">0 selected</span><select data-bulk-action aria-label="Bulk action" class="rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="suspend">Suspend accounts</option><option value="resume">Reactivate accounts</option><option value="ssl">Generate / retry SSL</option><option value="php-default">Change PHP version</option><option value="delete">Delete accounts</option></select><button type="button" data-bulk-review disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Review action</button><button type="button" data-selection-clear class="text-sm text-slate-500">Clear selection</button><span class="text-xs text-slate-400">Select all applies to this page only.</span>
-@endunless
-<div class="{{ $isResellerList ? 'mb-4 justify-end' : 'ml-auto' }} flex flex-wrap items-center gap-3" data-account-table-tools>
+@if ($showBulk)
+<div data-bulk-toolbar data-preview-url="{{ route($isResellerList ? 'reseller.accounts.bulk-preview' : 'admin.hosting-accounts.bulk-preview', absolute: false) }}" data-apply-url="{{ route($isResellerList ? 'reseller.accounts.bulk' : 'admin.hosting-accounts.bulk', absolute: false) }}" class="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+@csrf<span data-selected-count class="text-sm font-medium">0 selected</span><select data-bulk-action aria-label="Bulk action" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">@if (! $isResellerList || $reseller->allows('suspend'))<option value="suspend">Suspend accounts</option><option value="resume">Reactivate accounts</option>@endif @if (! $isResellerList || $reseller->allows('ssl'))<option value="ssl">Generate / retry SSL</option>@endif @unless ($isResellerList)<option value="php-default">Change PHP version</option><option value="delete">Delete accounts</option>@endunless</select><button type="button" data-bulk-review disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Review action</button><button type="button" data-selection-clear class="text-sm text-slate-500">Clear selection</button><span class="text-xs text-slate-400">Select all applies to this page only.</span>
+@endif
+<div class="{{ $showBulk ? 'ml-auto' : 'mb-4 justify-end' }} flex flex-wrap items-center gap-3" data-account-table-tools>
 <details class="relative" data-account-columns><summary class="cursor-pointer rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Columns</summary><div class="absolute right-0 z-20 mt-2 w-60 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg"><p class="text-xs text-slate-500">Choose visible columns</p><label class="flex items-center gap-2 text-sm text-slate-400"><input type="checkbox" checked disabled>Account (always visible)</label>@foreach(['domain' => 'Domain', 'package' => 'Package', 'php' => 'PHP', 'ssh' => 'SSH', 'ssl' => 'SSL', 'status' => 'Status'] as $key => $label)<label class="flex items-center gap-2 text-sm"><input type="checkbox" data-column-toggle="{{ $key }}" checked class="rounded border-slate-300 text-blue-600">{{ $label }}</label>@endforeach<button type="button" data-columns-reset class="text-sm font-medium text-blue-600">Reset columns</button></div></details>
 @unless ($isResellerList)
 <button type="submit" form="asdig-account-filters" formaction="{{ route('admin.hosting-accounts.export', absolute: false) }}" title="Export all matching accounts and their standard columns" class="rounded-lg border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700">Export CSV</button>
 @endunless
 </div>
-@unless ($isResellerList)</div>@endunless
+@if ($showBulk)</div>@endif
 <p data-account-list-message role="status" aria-live="polite" class="mb-3 text-sm text-slate-500"></p>
 <div id="asdig-account-results" data-total="{{ $accounts->total() }}" data-pending="{{ $pendingCount }}">
 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
     <div role="region" aria-label="Hosting accounts table" tabindex="0" style="max-height: 65vh; overflow: auto;" >
         <table class="w-full text-left text-sm">
             <caption class="sr-only">Hosting accounts in the selected sort order</caption>
-            <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr>@unless ($isResellerList)<th class="px-4 py-4"><input type="checkbox" data-select-page aria-label="Select all accounts on this page" class="rounded border-slate-300 text-blue-600"></th>@endunless @foreach(['username' => 'Account', 'domain' => 'Domain', 'package' => 'Package', 'php' => 'PHP', 'ssh' => 'SSH', 'ssl' => 'SSL', 'status' => 'Status'] as $key => $heading)
+            <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500"><tr>@if ($showBulk)<th class="px-4 py-4"><input type="checkbox" data-select-page aria-label="Select all accounts on this page" class="rounded border-slate-300 text-blue-600"></th>@endif @foreach(['username' => 'Account', 'domain' => 'Domain', 'package' => 'Package', 'php' => 'PHP', 'ssh' => 'SSH', 'ssl' => 'SSL', 'status' => 'Status'] as $key => $heading)
 @php($activeSort = ($filters['sort'] ?? 'id') === $key)
 @php($nextDirection = $activeSort && ($filters['direction'] ?? 'asc') === 'asc' ? 'desc' : 'asc')
 <th data-account-column="{{ $key }}" scope="col" aria-sort="{{ $activeSort ? (($filters['direction'] ?? 'asc') === 'asc' ? 'ascending' : 'descending') : 'none' }}" class="px-4 py-4"><a data-account-sort href="{{ route($listRoute, array_merge($filters, ['sort' => $key, 'direction' => $nextDirection, 'page' => 1]), absolute: false) }}" class="inline-flex items-center gap-2 hover:text-blue-700">{{ $heading }}<span aria-hidden="true">{{ $activeSort ? (($filters['direction'] ?? 'asc') === 'asc' ? '↑' : '↓') : '↕' }}</span></a></th>
@@ -103,6 +104,7 @@
                 @forelse ($accounts as $account)
                     @if ($isResellerList)
                     <tr data-reseller-account-row tabindex="0" aria-label="View account {{ $account->username }}" class="cursor-pointer hover:bg-blue-50/50 focus-visible:outline-2 focus-visible:outline-blue-600">
+@if ($showBulk)<td class="px-4 py-5"><input type="checkbox" data-select-account value="{{ $account->id }}" aria-label="Select {{ $account->username }}" class="rounded border-slate-300 text-blue-600"></td>@endif
 <td data-account-column="username" class="px-4 py-5 font-semibold"><a data-reseller-account-details aria-haspopup="dialog" href="{{ route('reseller.accounts.show', $account, absolute: false) }}">{{ $account->username }}</a></td>
                     @else
                     <tr data-account-row="{{ $account->id }}" data-dialog-url="{{ route('admin.account-dialog.show', $account, absolute: false) }}" tabindex="0" aria-label="View account {{ $account->username }}" class="cursor-pointer hover:bg-blue-50/50 focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -115,7 +117,7 @@
 <td data-account-column="status" data-account-row-status class="px-4 py-5"><span class="asdig-status" data-account-state="{{ $account->status }}">{{ $account->statusLabel() }}</span></td>
 </tr>
                 @empty
-                    <tr><td colspan="{{ $isResellerList ? 7 : 8 }}" class="px-6 py-16 text-center"><p class="font-semibold text-slate-800">{{ $isResellerList ? 'No matching accounts' : 'No account requests yet' }}</p>@unless ($isResellerList)<p class="mt-2 text-slate-500">Create your first request to get started.</p>@endunless</td></tr>
+                    <tr><td colspan="{{ $showBulk ? 8 : 7 }}" class="px-6 py-16 text-center"><p class="font-semibold text-slate-800">{{ $isResellerList ? 'No matching accounts' : 'No account requests yet' }}</p>@unless ($isResellerList)<p class="mt-2 text-slate-500">Create your first request to get started.</p>@endunless</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -133,9 +135,13 @@
 @unless ($isResellerList)
 <script src="/asdesk-account-workspace-navigation.js?v=account-more-filters-1" defer></script>
 <script src="{{ asset('asdesk-account-columns.js') }}?v=2" defer></script>
+@endunless
+@if ($showBulk)
 <dialog id="asdig-bulk-dialog" closedby="none" aria-labelledby="bulk-title" class="asdig-modal asdig-modal--bulk">
 <header class="flex items-center justify-between gap-4 border-b border-slate-200 p-5"><h2 id="bulk-title" data-bulk-title class="text-lg font-semibold">Review bulk action</h2><button type="button" data-bulk-close class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Close</button></header><div class="space-y-5 p-5"><p data-bulk-message role="status" aria-live="polite" class="text-sm text-blue-700"></p><label data-bulk-php-field hidden class="text-sm">Target PHP version <select data-bulk-php class="rounded-lg border border-slate-300 px-3 py-2"></select></label><ul data-bulk-results class="max-h-72 space-y-3 overflow-y-auto text-sm"></ul><div data-bulk-delete hidden class="rounded-xl border border-red-200 bg-red-50 p-4"><p class="text-sm leading-6 text-red-800">Deletion removes these accounts, website files, hosted domains, owned databases, SQL users, mailboxes and aliases after creating verified private recovery backups. Shared resources are preserved. Protected or unverified resources can block deletion.</p><label class="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" data-bulk-ack class="mt-1">I reviewed the selected usernames and understand the deletion.</label><label class="mt-4 block text-sm">Type DELETE to confirm<input data-bulk-confirm autocomplete="off" class="mt-2 block rounded-lg border border-red-300 px-3 py-2"></label></div><button type="button" data-bulk-apply disabled class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Confirm and queue action</button></div></dialog>
-<script src="{{ asset('asdesk-account-bulk.js') }}?v=php-picker-1" defer></script>
+@endif
+@unless ($isResellerList)
+<script src="{{ asset('asdesk-account-bulk.js') }}?v={{ hash_file('sha256', public_path('asdesk-account-bulk.js')) }}" defer></script>
 <dialog id="asdig-account-dialog" closedby="none" aria-labelledby="asdig-dialog-title" class="asdig-modal">
 <header class="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-7"><h2 id="asdig-dialog-title" class="text-lg font-semibold">Account details</h2><button type="button" data-dialog-close aria-label="Close account details" class="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">Close</button></header>
 <div data-dialog-message role="status" aria-live="polite" class="px-5 pt-4 text-sm text-blue-700 sm:px-7"></div>
@@ -149,8 +155,6 @@
 @if ($isResellerList)
     @push('head')
         <style>
-            {!! file_get_contents(public_path('asdesk-account-workspace.css')) !!}
-            {!! file_get_contents(public_path('asdesk-creation-flow.css')) !!}
 #customer-content [data-account-column] .asdig-status {
     display: inline-flex;
     align-items: center;
@@ -176,17 +180,15 @@
 #customer-content [data-account-column] .asdig-status:is([data-tone="warning"], [data-account-state="pending"], [data-account-state="ssl_pending"]) { background: var(--color-warning-bg); color: var(--color-warning); }
 #customer-content [data-account-column] .asdig-status:is([data-tone="info"], [data-account-state="provisioning"]) { background: var(--asdig-accent-soft); color: var(--asdig-accent); }
 #customer-content [data-account-column] .asdig-status:is([data-tone="danger"], [data-account-state="failed"], [data-account-state="suspended"]) { background: var(--color-danger-bg); color: var(--color-danger); }
-            html[data-client-theme="dark"] [data-account-action-modal] :is(.bg-white,.bg-slate-50) { background-color: var(--color-surface); }
-            html[data-client-theme="dark"] [data-account-action-modal] :is(.text-slate-500,.text-slate-600,.text-slate-700) { color: var(--color-text-secondary); }
         </style>
     @endpush
     @push('scripts')
         <script>
-            {!! file_get_contents(public_path('asdesk-password-fields.js')) !!}
-            {!! file_get_contents(public_path('asdesk-creation-flow.js')) !!}
-            {!! file_get_contents(public_path('asdesk-account-actions.js')) !!}
             {!! file_get_contents(public_path('asdesk-account-workspace-navigation.js')) !!}
             {!! file_get_contents(public_path('asdesk-account-columns.js')) !!}
+            @if ($showBulk)
+                {!! file_get_contents(public_path('asdesk-account-bulk.js')) !!}
+            @endif
         </script>
     @endpush
 @endif

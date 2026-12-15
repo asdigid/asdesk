@@ -11,6 +11,7 @@ use App\ResellerUsage;
 use App\Support\ResellerTicketQueue;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -135,7 +136,7 @@ class ResellerPortalController extends Controller
         return to_route('reseller.workspace.show', 'profile')->with('status', 'Password updated.');
     }
 
-    public function operate(Request $request, int $account, AccountOperationController $operations): RedirectResponse
+    public function operate(Request $request, int $account, AccountOperationController $operations): RedirectResponse|JsonResponse
     {
         Reseller::forLogin($request->user());
         $data = $request->validate([
@@ -143,7 +144,7 @@ class ResellerPortalController extends Controller
             'hosting_package_id' => ['exclude_unless:action,package', 'required', 'integer', Rule::exists('hosting_packages', 'id')->where('is_active', true)],
             'password' => ['exclude_unless:action,credentials', 'required', 'string', 'min:12', 'max:128', 'confirmed', 'not_regex:/[\x00-\x1F\x7F]/'],
         ]);
-        DB::transaction(function () use ($request, $account, $operations, $data): void {
+        $operation = DB::transaction(function () use ($request, $account, $operations, $data): AccountOperation {
             $target = HostingAccount::query()->whereKey($account)->lockForUpdate()->firstOrFail();
             $reseller = Reseller::forLogin($request->user(), true);
             abort_unless($target->reseller_id === $reseller->id, 404);
@@ -153,12 +154,18 @@ class ResellerPortalController extends Controller
             if ($privilege === 'package') {
                 $package = (int) $data['hosting_package_id'];
                 abort_unless(in_array($package, $reseller->approved_packages ?? [], true), 403);
-                $operations->enqueueDelegatedPackage($target, $package, $actor);
+                $operation = $operations->enqueueDelegatedPackage($target, $package, $actor);
             } else {
-                $operations->enqueueDelegatedOperation($target, $data['action'], $data['password'] ?? null, $actor);
+                $operation = $operations->enqueueDelegatedOperation($target, $data['action'], $data['password'] ?? null, $actor);
             }
             $reseller->record($actor, ucfirst($data['action']).' queued for '.$target->username);
+
+            return $operation;
         }, 3);
+
+        if ($request->expectsJson()) {
+            return $operations->resellerQueuedResponse($operation);
+        }
 
         return to_route($data['action'] === 'package' ? 'reseller.accounts.show' : 'reseller.accounts.manage', $account)
             ->with('status', 'Account operation queued.');
