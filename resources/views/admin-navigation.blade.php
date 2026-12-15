@@ -60,7 +60,28 @@
                                 ? route($childRoute, $childGroup['parameters'] ?? [], absolute: false)
                                 : route('admin.planned-workspace', ['workspace' => $childKey], absolute: false);
                         @endphp
+                        @if (!empty($childGroup['sidebar_items']))
+                            <li>
+                                <details class="asdig-sidebar-group" data-sidebar-child="{{ $childKey }}" data-menu-label="{{ $childLabel }}" data-menu-search-terms="{{ $childSearch }}" @if ($childActive) open @endif>
+                                    <summary class="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm {{ $childActive ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50' }}">
+                                        @include('admin-menu-icon', ['iconLabel' => $childLabel])
+                                        <span class="flex-1">{{ $childLabel }}</span>
+                                        <svg class="asdig-sidebar-chevron h-3 w-3 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+                                    </summary>
+                                    <ul class="asdig-sidebar-children ml-3 space-y-1 border-l border-slate-200 pl-2">
+                                        @foreach ($childGroup['items'] as $item)
+                                            @php
+                                                $itemLabel = \App\AdminAppearance::text($item['label']);
+                                                $itemActive = request()->routeIs(...$item['matches']);
+                                            @endphp
+                                            <li><a data-sidebar-child="{{ $item['route'] }}" data-menu-search-terms="{{ $itemLabel }} {{ $item['label'] }}" href="{{ route($item['route'], $item['parameters'] ?? [], absolute: false) }}" @if ($itemActive) aria-current="page" @endif class="block rounded-lg px-3 py-2 text-sm {{ $itemActive ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50' }}">{{ $itemLabel }}</a></li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                            </li>
+                        @else
                         <li><a data-sidebar-child="{{ $childKey }}" @if (isset($childGroup['email_group'])) data-email-group="{{ $childGroup['email_group'] }}" @endif href="{{ $childUrl }}" @if ($childActive) aria-current="page" @endif class="block rounded-lg px-3 py-2 text-sm {{ $childActive ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50' }}" data-menu-search-terms="{{ $childSearch }}">@include('admin-menu-icon', ['iconLabel' => $childLabel])<span>{{ $childLabel }}</span>@if (!empty($childGroup['planned'])) <span class="ml-1 text-xs">{{ \App\AdminAppearance::text('Planned') }}</span>@endif</a></li>
+                        @endif
                     @endforeach
                 </ul>
             </details>

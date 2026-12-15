@@ -36,12 +36,13 @@ return [
     'resellers' => [
         'sidebar_parent' => 'accounts',
         'label' => 'Resellers',
+        'sidebar_items' => true,
         'route' => 'admin.resellers.index',
         'matches' => ['admin.resellers.*', 'admin.hosting-feature-sets.*'],
         'items' => [
             ['label' => 'Reseller Center', 'route' => 'admin.resellers.index', 'matches' => ['admin.resellers.index', 'admin.resellers.show', 'admin.resellers.create', 'admin.resellers.edit', 'admin.resellers.settings']],
             ['label' => 'Feature Sets', 'route' => 'admin.hosting-feature-sets.index', 'matches' => ['admin.hosting-feature-sets.*']],
-            ['label' => 'Package', 'route' => 'admin.resellers.packages.index', 'matches' => ['admin.resellers.packages.*']],
+            ['label' => 'Packages', 'route' => 'admin.resellers.packages.index', 'matches' => ['admin.resellers.packages.*']],
             ['label' => 'Change Ownership', 'route' => 'admin.resellers.ownership', 'matches' => ['admin.resellers.ownership', 'admin.resellers.preview']],
             ['label' => 'Usage & Offboarding', 'route' => 'admin.resellers.lifecycle.index', 'matches' => ['admin.resellers.lifecycle', 'admin.resellers.lifecycle.*']],
         ],

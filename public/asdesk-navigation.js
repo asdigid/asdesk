@@ -23,7 +23,7 @@
         const search = root.querySelector('[data-menu-search]');
         const empty = root.querySelector('[data-menu-empty]');
         const links = [...root.querySelectorAll('[data-menu-item], [data-menu-dashboard]')];
-        const groups = new Map(links.filter(link => link.matches('details')).map(group => [
+        const groups = new Map([...root.querySelectorAll('details[data-menu-item], details[data-sidebar-child]')].map(group => [
             group, [...group.querySelectorAll('[data-sidebar-child]')],
         ]));
         const openBeforeSearch = new Map();
@@ -45,7 +45,7 @@
                     const label = (parent + ' ' + child.dataset.menuSearchTerms).toLocaleLowerCase();
                     return terms.every(term => label.includes(term));
                 });
-                group.open = openBeforeSearch.get(group) || (!group.hidden && childMatch);
+                group.open = openBeforeSearch.get(group) || (!group.closest('[data-menu-item]').hidden && childMatch);
             }
             if (terms.length === 0) openBeforeSearch.clear();
             empty.hidden = links.some(link => !link.hidden);

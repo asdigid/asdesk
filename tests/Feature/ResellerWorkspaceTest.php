@@ -6,6 +6,7 @@ use App\Http\Middleware\IsolateWorkspaceSession;
 use App\Models\HostingAccount;
 use App\Models\Reseller;
 use App\Models\User;
+use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,6 +19,31 @@ class ResellerWorkspaceTest extends TestCase
         parent::setUp();
 
         $this->withoutMiddleware(IsolateWorkspaceSession::class);
+    }
+
+    public function test_reseller_pages_use_the_expanded_sidebar_submenu(): void
+    {
+        $this->withoutVite();
+        $this->actingAs(User::factory()->administrator()->create());
+
+        $sections = [
+            'admin.resellers.index',
+            'admin.hosting-feature-sets.index',
+            'admin.resellers.packages.index',
+            'admin.resellers.ownership',
+            'admin.resellers.lifecycle.index',
+        ];
+
+        foreach ($sections as $section) {
+            $response = $this->get(route($section))->assertOk();
+            $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+            $sidebar = $document->querySelector('#desktop-sidebar');
+            $submenu = $sidebar?->querySelector('details[data-menu-key="accounts"][open] details[data-sidebar-child="resellers"][open]');
+            $this->assertNotNull($submenu);
+            $this->assertCount(5, $submenu->querySelectorAll('a'));
+            $this->assertSame(route($section, absolute: false), $submenu->querySelector('a[aria-current="page"]')?->getAttribute('href'));
+            $this->assertNull($document->querySelector('nav[data-workspace-tabs][aria-label="Resellers sections"]'));
+        }
     }
 
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void
