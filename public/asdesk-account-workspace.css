@@ -289,3 +289,38 @@ dialog[data-account-action-create] [data-action-message]:empty {display:none}
 [data-reseller-account-list] .asdig-status:is([data-tone="warning"], [data-account-state="pending"], [data-account-state="ssl_pending"]) { background: var(--color-warning-bg); color: var(--color-warning); }
 [data-reseller-account-list] .asdig-status:is([data-tone="info"], [data-account-state="provisioning"]) { background: var(--asdig-accent-soft); color: var(--asdig-accent); }
 [data-reseller-account-list] .asdig-status:is([data-tone="danger"], [data-account-state="failed"], [data-account-state="suspended"]) { background: var(--color-danger-bg); color: var(--color-danger); }
+
+/* Apply the compact account action spacing to reseller forms. */
+[data-customer-role="reseller"] dialog:is([data-account-action-create], [data-account-action-compact]) {
+    --account-action-inset: 1rem;
+}
+[data-customer-role="reseller"] dialog:is([data-account-action-create], [data-account-action-compact]) > header {
+    padding: .625rem var(--account-action-inset);
+    gap: .75rem;
+}
+[data-customer-role="reseller"] dialog:is([data-account-action-create], [data-account-action-compact]) [data-action-body] {
+    padding: .75rem var(--account-action-inset);
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] section {
+    padding: .875rem;
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] :is(form, section) {
+    gap: .625rem .875rem;
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] form {
+    margin-block-start: .625rem;
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] form :is(input:not([type="hidden"], [type="checkbox"]), select) {
+    display: block;
+    width: 100%;
+    min-height: 2.125rem;
+    margin-block-start: .25rem;
+    padding: .375rem .625rem;
+    border: 1px solid var(--color-border);
+    border-radius: .375rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] button {
+    padding: .375rem .625rem;
+}
