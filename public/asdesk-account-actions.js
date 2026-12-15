@@ -347,7 +347,7 @@
             confirmation?.dispatchEvent(new Event('input', {bubbles: true}));
             dirty = false;
             const returnToAccount = async result => {
-                if (result?.failed && !reseller) {
+                if (result?.failed && !creating) {
                     buttons.forEach((button, index) => { button.disabled = previous[index]; });
                     message.textContent = result.message || 'Changes could not be applied. Review the values before retrying.';
                     dirty = true;
@@ -360,7 +360,7 @@
                 await refreshContext(result);
             };
             const createURL = source;
-            if (reseller) {
+            if (creating) {
                 dialog.close();
                 body.replaceChildren();
                 footer.replaceChildren();
