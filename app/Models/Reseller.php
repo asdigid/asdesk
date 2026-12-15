@@ -87,7 +87,10 @@ class Reseller extends Model
 
     public function allows(string $privilege): bool
     {
-        return $this->featureSet?->allows($privilege) ?? in_array($privilege, $this->privileges ?? [], true);
+        $globalSetting = PanelFeatureSettings::RESELLER_PROVISIONING[$privilege] ?? null;
+        $granted = $this->featureSet?->allows($privilege) ?? in_array($privilege, $this->privileges ?? [], true);
+
+        return $granted || ($globalSetting !== null && PanelFeatureSettings::current()[$globalSetting]);
     }
 
     public function allowsOverselling(): bool

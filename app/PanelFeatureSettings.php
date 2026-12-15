@@ -9,6 +9,11 @@ final class PanelFeatureSettings
 {
     public const TABLE = 'asdig_panel_feature_settings';
 
+    public const RESELLER_PROVISIONING = [
+        'php_version' => 'reseller_php_version_enabled',
+        'ssh' => 'reseller_ssh_enabled',
+    ];
+
     public const RESELLER_NAVIGATION = [
         'dashboard' => ['Dashboard', 'Show reseller usage and the workspace overview.'],
         'accounts' => ['Accounts', 'Show the list of customer hosting accounts.'],
@@ -74,6 +79,9 @@ final class PanelFeatureSettings
             'apps_enabled' => (bool) ($settings->apps_enabled ?? true),
             'resellers_enabled' => (bool) ($settings->resellers_enabled ?? true),
         ];
+        foreach (self::RESELLER_PROVISIONING as $field) {
+            $features[$field] = (bool) ($settings->{$field} ?? false);
+        }
         foreach (self::WEBMAIL as $field) {
             $features[$field] = (bool) ($settings->{$field} ?? true);
         }

@@ -172,8 +172,19 @@ class ResellerWorkspaceTest extends TestCase
         $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => '8.3'])->assertForbidden();
         $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => 'default', 'ssh_enabled' => true])->assertForbidden();
 
+        $admin = User::factory()->administrator()->create();
+        $settings = ['navigation' => array_fill_keys(array_keys(PanelFeatureSettings::RESELLER_NAVIGATION), '1')];
+        $this->actingAs($admin)->post(route('admin.resellers.navigation.update'), $settings + [
+            'reseller_php_version_enabled' => '1', 'reseller_ssh_enabled' => '1',
+        ])->assertRedirect();
+        $this->actingAs($login)->get(route('reseller.accounts.create'))->assertOk()
+            ->assertSee('value="8.3"', false)->assertSee('name="ssh_enabled"', false);
+
+        $this->actingAs($admin)->post(route('admin.resellers.navigation.update'), $settings + [
+            'reseller_php_version_enabled' => '0', 'reseller_ssh_enabled' => '0',
+        ])->assertRedirect();
         $reseller->forceFill(['privileges' => ['create', 'php_version', 'ssh']])->save();
-        $this->get(route('reseller.accounts.create'))->assertOk()
+        $this->actingAs($login)->get(route('reseller.accounts.create'))->assertOk()
             ->assertSee('value="8.3"', false)->assertDontSee('value="8.5"', false)->assertSee('name="ssh_enabled"', false);
         $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => '8.5'])->assertUnprocessable()
             ->assertJsonValidationErrors('php_version');

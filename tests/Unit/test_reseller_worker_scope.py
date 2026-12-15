@@ -21,7 +21,7 @@ class Database:
             CREATE TABLE hosting_feature_sets (id INT, capabilities TEXT);
             CREATE TABLE resellers (id INT, login_user_id INT, hosting_account_id INT,
                 is_active INT, login_enabled INT, hosting_feature_set_id INT, privileges TEXT);
-            CREATE TABLE asdig_panel_feature_settings (id INT, resellers_enabled INT);
+            CREATE TABLE asdig_panel_feature_settings (id INT, resellers_enabled INT, reseller_ssh_enabled INT DEFAULT 0);
             INSERT INTO users VALUES (1, 1, 0, NULL), (2, 1, 0, NULL);
             INSERT INTO hosting_accounts VALUES (10, 5, NULL, 'active'), (11, 6, NULL, 'active'),
                 (12, NULL, 2, 'active');
@@ -52,7 +52,7 @@ class ResellerWorkerScopeTest(unittest.TestCase):
         """)
         self.assertFalse(scope.authorized_reseller(database, 1, 10, 'dns_edit'))
         self.assertTrue(scope.authorized_reseller(database, 1, 10, 'ssl'))
-        database.connection.execute("INSERT INTO asdig_panel_feature_settings VALUES (1, 0)")
+        database.connection.execute("INSERT INTO asdig_panel_feature_settings (id, resellers_enabled) VALUES (1, 0)")
         self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssl'))
 
     def test_contact_edits_check_ownership_and_the_current_privilege(self):
@@ -76,6 +76,15 @@ class ResellerWorkerScopeTest(unittest.TestCase):
         self.assertTrue(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
         self.assertFalse(scope.authorized_reseller(database, 2, 10, 'ssh', allow_pending=True))
         database.connection.execute("UPDATE hosting_feature_sets SET capabilities=? WHERE id=1", ('["create"]',))
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
+
+    def test_global_ssh_keeps_account_scope_and_can_be_disabled(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        database.connection.execute("INSERT INTO asdig_panel_feature_settings VALUES (1, 1, 1)")
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
+        self.assertFalse(scope.authorized_reseller(database, 2, 10, 'ssh', allow_pending=True))
+        database.connection.execute("UPDATE asdig_panel_feature_settings SET reseller_ssh_enabled=0")
         self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
 
     def test_revoked_login_or_reassigned_account_blocks_execution(self):
