@@ -52,7 +52,7 @@ class ResellerAccountsController extends Controller
         return view('reseller-page-create', [
             'reseller' => $reseller, 'packages' => $this->approvedPackages($reseller),
             'remaining' => $reseller->account_limit ? max(0, $reseller->account_limit - $reseller->reservedAccountCount()) : null,
-            'phpDefault' => WebsitePhpDefault::version(),
+            'websitePhpDefault' => WebsitePhpDefault::version(),
         ]);
     }
 

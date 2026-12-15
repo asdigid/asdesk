@@ -116,13 +116,18 @@ class ResellerWorkspaceTest extends TestCase
         $account = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
         $foreign = HostingAccount::factory()->create(['status' => 'active']);
 
+        $this->actingAs(User::factory()->administrator()->create())->get(route('admin.hosting-accounts.create'))
+            ->assertOk()->assertSee('Account and domain')->assertSee('Generate password')
+            ->assertSee('name="reseller_id"', false)->assertSee('name="document_root"', false);
+
         $dashboard = $this->actingAs($login)->get(route('reseller.dashboard'))->assertOk()
             ->assertSee('Needs attention')->assertDontSee($account->primary_domain);
         $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
         $this->assertCount(2, $document->querySelectorAll('#customer-content > section'));
         $this->get(route('reseller.accounts.index'))->assertOk()
             ->assertSee($account->primary_domain)->assertDontSee($foreign->primary_domain);
-        $this->get(route('reseller.accounts.create'))->assertOk()->assertSee('Queue provisioning')->assertSee($approved->name);
+        $this->get(route('reseller.accounts.create'))->assertOk()->assertSee('Account and domain')->assertSee('Generate password')->assertSee($approved->name)
+            ->assertDontSee('name="reseller_id"', false)->assertDontSee('name="document_root"', false)->assertDontSee('name="ssh_enabled"', false);
         $this->get(route('reseller.accounts.packages'))->assertOk()->assertSee($approved->name)->assertDontSee($private->name);
         $this->get(route('reseller.accounts.show', $account))->assertOk()->assertSee('Edit Account')->assertSee('Manage / Suspend');
         $this->get(route('reseller.accounts.edit', $account))->assertOk()->assertSee('Save contact details')->assertSee('Assign package');

@@ -21,5 +21,6 @@
         @yield('content')
     </main>
     @include('customer-workspace-script')
+    @stack('scripts')
 </body>
 </html>
