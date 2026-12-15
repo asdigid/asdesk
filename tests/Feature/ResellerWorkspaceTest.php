@@ -38,9 +38,11 @@ class ResellerWorkspaceTest extends TestCase
             $response = $this->get(route($section))->assertOk();
             $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
             $sidebar = $document->querySelector('#desktop-sidebar');
-            $submenu = $sidebar?->querySelector('details[data-menu-key="accounts"][open] details[data-sidebar-child="resellers"][open]');
+            $submenu = $sidebar?->querySelector('details[data-menu-key="accounts"] + details[data-menu-key="resellers"][open]');
             $this->assertNotNull($submenu);
             $this->assertCount(5, $submenu->querySelectorAll('a'));
+            $this->assertNull($sidebar->querySelector('[data-menu-key="accounts"] [data-sidebar-child="resellers"]'));
+            $this->assertStringContainsString('Reseller Packages', $submenu->textContent);
             $this->assertSame(route($section, absolute: false), $submenu->querySelector('a[aria-current="page"]')?->getAttribute('href'));
             $this->assertNull($document->querySelector('nav[data-workspace-tabs][aria-label="Resellers sections"]'));
         }

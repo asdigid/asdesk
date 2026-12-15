@@ -69,7 +69,7 @@
         [data-menu-item][hidden], [data-menu-dashboard][hidden] { display: none; }
         .asdig-sidebar-group > summary { list-style: none; }
         .asdig-sidebar-group > summary::-webkit-details-marker { display: none; }
-        .asdig-sidebar-group[open] > summary .asdig-sidebar-chevron { transform: rotate(90deg); }
+        .asdig-sidebar-group[open] .asdig-sidebar-chevron { transform: rotate(90deg); }
         @media (min-width: 1024px) {
             html[data-sidebar="collapsed"] .asdig-sidebar .asdig-sidebar-children { display: none; }
         }
@@ -146,7 +146,7 @@
         <main id="main-content" class="w-full flex-1 px-5 py-8 sm:px-8 xl:px-10 xl:py-10">
             @php
                 $showWorkspaceSections = count($workspaceSections) > 1 && empty($menuGroups[$sidebarKey]['sidebar_children']);
-                $showWorkspaceTabs = !empty($workspace['items']) && empty($workspace['sidebar_items'])
+                $showWorkspaceTabs = !empty($workspace['items'])
                     && !request()->routeIs('admin.web-server.index', 'admin.sql.index')
                     && !$__env->hasSection('account-workspace-navigation');
                 $workspaceHeading = $showWorkspaceSections ? $menuGroups[$sidebarKey] : $workspace;
