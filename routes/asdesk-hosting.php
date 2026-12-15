@@ -19,6 +19,7 @@ use App\Http\Controllers\ResellerLifecycleController;
 use App\Http\Controllers\ResellerPackageController;
 use App\Http\Controllers\ResellerPortalController;
 use App\Http\Controllers\ResellerSettingsController;
+use App\Http\Middleware\RequireResellerWorkspace;
 use App\Http\Middleware\RespectPanelMaintenance;
 use App\Models\HostingAccount;
 use App\Models\User;
@@ -91,23 +92,25 @@ Route::prefix('admin')->name('admin.')
         Route::patch('packages/{hosting_package}', [HostingPackageController::class, 'update'])->whereNumber('hosting_package')->name('hosting-packages.update');
         Route::delete('packages/{hosting_package}', [HostingPackageController::class, 'destroy'])->whereNumber('hosting_package')->name('hosting-packages.destroy');
 
-        Route::get('resellers/ownership', [ResellerController::class, 'ownership'])->name('resellers.ownership');
-        Route::post('resellers/ownership', [ResellerController::class, 'transfer'])->middleware('throttle:5,1')->name('resellers.transfer');
-        Route::get('resellers/export', [ResellerController::class, 'export'])->middleware('throttle:10,1')->name('resellers.export');
-        Route::post('resellers/bulk', [ResellerController::class, 'bulk'])->middleware('throttle:10,1')->name('resellers.bulk');
-        Route::post('resellers/ownership/preview', [ResellerController::class, 'previewTransfer'])->middleware('throttle:10,1')->name('resellers.preview');
-        Route::get('resellers/{reseller}/settings', [ResellerSettingsController::class, 'edit'])->whereNumber('reseller')->name('resellers.settings');
-        Route::post('resellers/{reseller}/settings', [ResellerSettingsController::class, 'save'])->whereNumber('reseller')->middleware('throttle:10,1')->name('resellers.settings.save');
-        Route::get('resellers/packages', [ResellerPackageController::class, 'index'])->name('resellers.packages.index');
-        Route::post('resellers/packages', [ResellerPackageController::class, 'store'])->middleware('throttle:10,1')->name('resellers.packages.store');
-        Route::patch('resellers/packages/{package}', [ResellerPackageController::class, 'update'])->whereNumber('package')->middleware('throttle:10,1')->name('resellers.packages.update');
-        Route::get('resellers/lifecycle', [ResellerLifecycleController::class, 'index'])->name('resellers.lifecycle.index');
-        Route::get('resellers/{reseller}/lifecycle', [ResellerLifecycleController::class, 'manage'])->whereNumber('reseller')->name('resellers.lifecycle');
-        Route::post('resellers/{reseller}/lifecycle', [ResellerLifecycleController::class, 'save'])->whereNumber('reseller')->middleware('throttle:10,1')->name('resellers.lifecycle.save');
-        Route::get('resellers/packages/{package}/assignment', [ResellerLifecycleController::class, 'package'])->whereNumber('package')->name('resellers.packages.assignment');
-        Route::post('resellers/packages/{package}/assignment/preview', [ResellerLifecycleController::class, 'previewPackage'])->whereNumber('package')->middleware('throttle:10,1')->name('resellers.packages.assignment.preview');
-        Route::post('resellers/packages/{package}/assignment', [ResellerLifecycleController::class, 'applyPackage'])->whereNumber('package')->middleware('throttle:5,1')->name('resellers.packages.assignment.apply');
-        Route::resource('resellers', ResellerController::class)->except(['destroy']);
+        Route::middleware(RequireResellerWorkspace::class)->group(function (): void {
+            Route::get('resellers/ownership', [ResellerController::class, 'ownership'])->name('resellers.ownership');
+            Route::post('resellers/ownership', [ResellerController::class, 'transfer'])->middleware('throttle:5,1')->name('resellers.transfer');
+            Route::get('resellers/export', [ResellerController::class, 'export'])->middleware('throttle:10,1')->name('resellers.export');
+            Route::post('resellers/bulk', [ResellerController::class, 'bulk'])->middleware('throttle:10,1')->name('resellers.bulk');
+            Route::post('resellers/ownership/preview', [ResellerController::class, 'previewTransfer'])->middleware('throttle:10,1')->name('resellers.preview');
+            Route::get('resellers/{reseller}/settings', [ResellerSettingsController::class, 'edit'])->whereNumber('reseller')->name('resellers.settings');
+            Route::post('resellers/{reseller}/settings', [ResellerSettingsController::class, 'save'])->whereNumber('reseller')->middleware('throttle:10,1')->name('resellers.settings.save');
+            Route::get('resellers/packages', [ResellerPackageController::class, 'index'])->name('resellers.packages.index');
+            Route::post('resellers/packages', [ResellerPackageController::class, 'store'])->middleware('throttle:10,1')->name('resellers.packages.store');
+            Route::patch('resellers/packages/{package}', [ResellerPackageController::class, 'update'])->whereNumber('package')->middleware('throttle:10,1')->name('resellers.packages.update');
+            Route::get('resellers/lifecycle', [ResellerLifecycleController::class, 'index'])->name('resellers.lifecycle.index');
+            Route::get('resellers/{reseller}/lifecycle', [ResellerLifecycleController::class, 'manage'])->whereNumber('reseller')->name('resellers.lifecycle');
+            Route::post('resellers/{reseller}/lifecycle', [ResellerLifecycleController::class, 'save'])->whereNumber('reseller')->middleware('throttle:10,1')->name('resellers.lifecycle.save');
+            Route::get('resellers/packages/{package}/assignment', [ResellerLifecycleController::class, 'package'])->whereNumber('package')->name('resellers.packages.assignment');
+            Route::post('resellers/packages/{package}/assignment/preview', [ResellerLifecycleController::class, 'previewPackage'])->whereNumber('package')->middleware('throttle:10,1')->name('resellers.packages.assignment.preview');
+            Route::post('resellers/packages/{package}/assignment', [ResellerLifecycleController::class, 'applyPackage'])->whereNumber('package')->middleware('throttle:5,1')->name('resellers.packages.assignment.apply');
+            Route::resource('resellers', ResellerController::class)->except(['destroy']);
+        });
 
         Route::redirect('hosting-accounts', '/admin/accounts', 301);
         Route::redirect('hosting-accounts/create', '/admin/accounts/create', 301);
@@ -120,14 +123,14 @@ Route::prefix('admin')->name('admin.')
 
 require __DIR__.'/asdesk-domains.php';
 
-Route::prefix('reseller')->name('reseller.')->middleware(RespectPanelMaintenance::class)->group(function (): void {
+Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenance::class, RequireResellerWorkspace::class])->group(function (): void {
     Route::get('login', [AdminSessionController::class, 'create'])->name('login');
     Route::post('login', [AdminSessionController::class, 'store'])->name('login.store');
     Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/', [ResellerPortalController::class, 'index'])->name('dashboard');
         Route::post('appearance', [ClientSettingsController::class, 'updateResellerAppearance'])->middleware('throttle:10,1')->name('appearance.update');
         Route::post('password', [ResellerPortalController::class, 'changePassword'])->middleware('throttle:5,1')->name('password.update');
-        Route::post('logout', [AdminSessionController::class, 'destroy'])->name('logout');
+        Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
         Route::post('accounts', [HostingAccountController::class, 'store'])->middleware('throttle:5,1')->name('accounts.store');
         Route::post('accounts/{account}/operate', [ResellerPortalController::class, 'operate'])->whereNumber('account')->middleware('throttle:10,1')->name('accounts.operate');
     });

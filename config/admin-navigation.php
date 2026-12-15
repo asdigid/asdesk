@@ -159,12 +159,6 @@ return [
         'matches' => ['admin.directory-cleanup.*'],
         'icon' => 'M3 7h7l2 2h9v12H3z',
     ],
-    'email' => [
-        'label' => 'Email', 'sidebar_children' => true, 'sidebar_self' => false,
-        'route' => 'admin.email.index',
-        'icon' => 'M4 5h16v14H4zM4 6l8 6 8-6',
-        'matches' => ['admin.email.*'],
-    ],
     'sql' => [
         'label' => 'Database Management', 'sidebar_label' => 'Databases', 'sidebar_children' => true, 'sidebar_self' => false,
         'sidebar_order' => ['database-server', 'sql-mysql', 'sql-postgresql', 'sql-mongodb', 'phpmyadmin'],
@@ -183,6 +177,12 @@ return [
         'label' => 'Database Server',
         'route' => 'admin.database-server.index',
         'matches' => ['admin.database-server.*'],
+    ],
+    'email' => [
+        'label' => 'Email', 'sidebar_children' => true, 'sidebar_self' => false,
+        'route' => 'admin.email.index',
+        'icon' => 'M4 5h16v14H4zM4 6l8 6 8-6',
+        'matches' => ['admin.email.*'],
     ],
     'files' => [
         'label' => 'File Management', 'section_label' => 'File Manager', 'sidebar_children' => true,

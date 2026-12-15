@@ -2,6 +2,7 @@
     $headerIsReseller = request()->routeIs('reseller.*');
     $headerWorkspace = $headerIsReseller ? 'reseller' : 'client';
     $otherWorkspace = $headerIsReseller ? 'client' : 'reseller';
+    $showWorkspaceSwitcher = \App\PanelFeatureSettings::current()['resellers_enabled'];
     $canOpenOtherWorkspace = $headerIsReseller
         ? ($canOpenClient ?? auth()->user()->canAccessWorkspace('client'))
         : ($canOpenReseller ?? auth()->user()->canAccessWorkspace('reseller'));
@@ -60,21 +61,23 @@ body[data-customer-role] .customer-topbar{position:sticky;top:0;z-index:20;displ
             @include('client-appearance-controls', ['quick' => true])
         @endif
         <div class="customer-topbar-user"><strong>{{ $headerIsReseller ? $reseller->name : auth()->user()->name }}</strong></div>
-        <details class="customer-header-switch">
-            <summary aria-label="{{ 'Workspace: '.ucfirst($headerWorkspace) }}">
-                {{ ucfirst($headerWorkspace) }}
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-            </summary>
-            <nav class="customer-header-switch-menu" aria-label="Workspaces">
-                @foreach (['client', 'reseller'] as $workspace)
-                    @if ($workspace === $headerWorkspace)
-                        <span aria-current="page">{{ ucfirst($workspace) }}</span>
-                    @else
-                        <a href="{{ route($otherWorkspace.($canOpenOtherWorkspace ? '.dashboard' : '.login'), absolute: false) }}">{{ ucfirst($workspace) }}{{ $canOpenOtherWorkspace ? '' : ' sign-in' }}</a>
-                    @endif
-                @endforeach
-            </nav>
-        </details>
+        @if ($showWorkspaceSwitcher)
+            <details class="customer-header-switch">
+                <summary aria-label="{{ 'Workspace: '.ucfirst($headerWorkspace) }}">
+                    {{ ucfirst($headerWorkspace) }}
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                </summary>
+                <nav class="customer-header-switch-menu" aria-label="Workspaces">
+                    @foreach (['client', 'reseller'] as $workspace)
+                        @if ($workspace === $headerWorkspace)
+                            <span aria-current="page">{{ ucfirst($workspace) }}</span>
+                        @else
+                            <a href="{{ route($otherWorkspace.($canOpenOtherWorkspace ? '.dashboard' : '.login'), absolute: false) }}">{{ ucfirst($workspace) }}{{ $canOpenOtherWorkspace ? '' : ' sign-in' }}</a>
+                        @endif
+                    @endforeach
+                </nav>
+            </details>
+        @endif
         <form method="POST" action="{{ route($headerWorkspace.'.logout', absolute: false) }}">@csrf<button type="submit">{{ \App\AdminAppearance::text('Sign out') }}</button></form>
     </div>
 </header>

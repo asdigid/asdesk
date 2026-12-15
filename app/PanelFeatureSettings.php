@@ -38,6 +38,7 @@ final class PanelFeatureSettings
         $features = [
             'mailing_lists_enabled' => (bool) ($settings->mailing_lists_enabled ?? true),
             'apps_enabled' => (bool) ($settings->apps_enabled ?? true),
+            'resellers_enabled' => (bool) ($settings->resellers_enabled ?? true),
         ];
         foreach (self::WEBMAIL as $field) {
             $features[$field] = (bool) ($settings->{$field} ?? true);
@@ -68,6 +69,11 @@ final class PanelFeatureSettings
     {
         $groups = config('admin-navigation');
         $features = self::current();
+        if (! $features['resellers_enabled']) {
+            $groups = array_filter($groups, fn (array $group, string $key): bool => $key !== 'resellers'
+                && ($group['sidebar_parent'] ?? null) !== 'resellers', ARRAY_FILTER_USE_BOTH);
+        }
+
         foreach (self::NEXT_PHASE as $workspace => $setting) {
             if (! $features[$setting]) {
                 unset($groups[$workspace]);

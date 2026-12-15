@@ -31,7 +31,7 @@ class PanelFeatureSettingsController extends Controller
 
     public function storeGeneral(Request $request, AsdigSettingsController $generalSettings): RedirectResponse
     {
-        if (! $request->hasAny(['mailing_lists_enabled', 'apps_enabled', ...array_values(PanelFeatureSettings::WEBMAIL), ...array_values(PanelFeatureSettings::NEXT_PHASE)])) {
+        if (! $request->hasAny(['mailing_lists_enabled', 'apps_enabled', 'resellers_enabled', ...array_values(PanelFeatureSettings::WEBMAIL), ...array_values(PanelFeatureSettings::NEXT_PHASE)])) {
             return $generalSettings->saveGeneral($request);
         }
 
@@ -52,7 +52,11 @@ class PanelFeatureSettingsController extends Controller
             'mailing_lists_enabled' => ['required', 'boolean'],
             'apps_enabled' => ['required', 'boolean'],
         ];
-        $webmailFields = array_intersect(PanelFeatureSettings::WEBMAIL, Schema::getColumnListing(PanelFeatureSettings::TABLE));
+        $columns = Schema::getColumnListing(PanelFeatureSettings::TABLE);
+        $webmailFields = array_intersect(PanelFeatureSettings::WEBMAIL, $columns);
+        if (in_array('resellers_enabled', $columns, true)) {
+            $rules['resellers_enabled'] = ['sometimes', 'required', 'boolean'];
+        }
         foreach ([...$webmailFields, ...PanelFeatureSettings::availableNextPhaseFields()] as $field) {
             $rules[$field] = ['sometimes', 'required', 'boolean'];
         }

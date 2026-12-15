@@ -17,15 +17,17 @@
                 <h1 id="login-heading">Choose your login</h1>
                 <p>Welcome back. Select the workspace you want to open.</p>
             </div>
-            <div class="asdesk-login-options grid gap-4 sm:grid-cols-2">
+            <div @class(['asdesk-login-options grid gap-4', 'sm:grid-cols-2' => $resellerLoginUrl])>
                 <a data-client-login href="{{ $clientLoginUrl }}" class="block rounded-xl border border-teal-700 bg-teal-700 px-5 text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700">
                     <span class="text-lg font-semibold">Client sign in <span aria-hidden="true">→</span></span>
                     <span class="mt-2 block text-sm leading-6">Manage your websites, mail, files and databases.</span>
                 </a>
-                <a href="{{ $resellerLoginUrl }}" class="block rounded-xl border border-blue-700 bg-blue-600 px-5 text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
-                    <span class="text-lg font-semibold">Reseller sign in <span aria-hidden="true">→</span></span>
-                    <span class="mt-2 block text-sm leading-6">Manage your assigned hosting accounts and packages.</span>
-                </a>
+                @if ($resellerLoginUrl)
+                    <a href="{{ $resellerLoginUrl }}" class="block rounded-xl border border-blue-700 bg-blue-600 px-5 text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
+                        <span class="text-lg font-semibold">Reseller sign in <span aria-hidden="true">→</span></span>
+                        <span class="mt-2 block text-sm leading-6">Manage your assigned hosting accounts and packages.</span>
+                    </a>
+                @endif
             </div>
             <div class="asdesk-login-chooser-footer flex flex-wrap items-center justify-between border-t border-slate-100">
                 <div class="text-sm text-slate-600">

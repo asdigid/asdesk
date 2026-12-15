@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\DatabaseEngineSettings;
 use App\Http\Middleware\IsolateWorkspaceSession;
+use App\Models\HostingAccount;
+use App\Models\Reseller;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -90,6 +92,49 @@ class PanelFeatureSettingsTest extends TestCase
         ]);
         $this->getJson($progress)->assertOk()->assertJsonPath('busy', false)->assertJsonPath('failed', true)
             ->assertJsonPath('enabled_engines', ['mysql', 'mongodb']);
+    }
+
+    public function test_disabling_resellers_hides_navigation_and_preserves_access_data(): void
+    {
+        $this->withoutVite()->withoutMiddleware(IsolateWorkspaceSession::class);
+        $admin = User::factory()->administrator()->create();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $hosting = HostingAccount::factory()->create(['login_user_id' => $login->id, 'status' => 'active']);
+        $reseller = Reseller::factory()->create([
+            'hosting_account_id' => $hosting->id,
+            'login_user_id' => $login->id,
+            'is_active' => true,
+            'login_enabled' => true,
+        ]);
+        $assignedAccount = HostingAccount::factory()->create(['reseller_id' => $reseller->id]);
+        $settings = ['administrator_email' => null, 'mailing_lists_enabled' => 1, 'apps_enabled' => 1];
+
+        $this->actingAs($admin)->get('/admin/asdig-settings/general')->assertOk()
+            ->assertSee('name="resellers_enabled"', false)
+            ->assertSeeInOrder(['data-menu-key="sql"', 'data-menu-key="email"'], false);
+        $this->get('/admin/resellers')->assertOk();
+        $this->post('/admin/asdig-settings/general', [...$settings, 'resellers_enabled' => 0])->assertRedirect();
+        $this->get('/admin/asdig-settings/general')->assertOk()->assertDontSee('data-menu-key="resellers"', false);
+        $this->get('/admin/resellers')->assertNotFound();
+        $this->get('/admin/hosting-feature-sets')->assertNotFound();
+        $this->get('/')->assertOk()->assertDontSee('Reseller sign in');
+        $this->get('/reseller/login')->assertNotFound();
+        $this->post('/reseller/login')->assertNotFound();
+        $this->actingAs($login)->get('/client')->assertOk()
+            ->assertDontSee('class="customer-header-switch"', false)
+            ->assertDontSee('href="/reseller"', false);
+        $this->get('/reseller')->assertNotFound();
+        $this->post('/reseller/logout')->assertRedirect(route('client.login'));
+        $this->assertDatabaseHas('resellers', [
+            'id' => $reseller->id, 'login_user_id' => $login->id, 'hosting_account_id' => $hosting->id, 'login_enabled' => true,
+        ]);
+        $this->assertDatabaseHas('hosting_accounts', ['id' => $assignedAccount->id, 'reseller_id' => $reseller->id]);
+
+        $this->actingAs($admin)->post('/admin/asdig-settings/general', [...$settings, 'resellers_enabled' => 1])->assertRedirect();
+        $this->get('/admin/resellers')->assertOk();
+        $this->get('/')->assertOk()->assertSee('Reseller sign in');
+        $this->actingAs($login)->get('/client')->assertOk()->assertSee('class="customer-header-switch"', false);
+        $this->get('/reseller')->assertOk();
     }
 
     public function test_administrator_can_choose_each_webmail_provider_independently(): void

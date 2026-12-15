@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\PanelFeatureSettings;
 use App\Support\LinuxClientLogin;
 use App\Support\PanelSecondFactor;
 use Illuminate\Contracts\View\View;
@@ -129,7 +130,7 @@ class AdminSessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route(match (true) {
-            $request->routeIs('reseller.logout') => 'reseller.login',
+            $request->routeIs('reseller.logout') => PanelFeatureSettings::current()['resellers_enabled'] ? 'reseller.login' : 'client.login',
             $request->routeIs('client.logout') => 'client.login',
             default => 'login',
         });

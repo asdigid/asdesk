@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\PanelFeatureSettings;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -33,7 +34,7 @@ class User extends Authenticatable
         }
 
         return match ($area) {
-            'reseller' => Reseller::query()->accessibleBy($this)->exists(),
+            'reseller' => PanelFeatureSettings::current()['resellers_enabled'] && Reseller::query()->accessibleBy($this)->exists(),
             'client' => $this->clientAccounts()->exists(),
             default => false,
         };

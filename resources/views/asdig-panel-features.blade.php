@@ -1,6 +1,7 @@
 @php
     $features = \App\PanelFeatureSettings::current();
     $availableNextPhaseFields = \App\PanelFeatureSettings::availableNextPhaseFields();
+    $resellerSwitchAvailable = \Illuminate\Support\Facades\Schema::hasColumn(\App\PanelFeatureSettings::TABLE, 'resellers_enabled');
     $available = \Illuminate\Support\Facades\Schema::hasTable(\App\PanelFeatureSettings::TABLE);
 @endphp
 <fieldset @disabled(! $available) class="border-t border-slate-100 px-5 py-4 text-sm">
@@ -16,8 +17,10 @@
                 'sogo_enabled' => ['SOGo', 'Allow browser access to SOGo.'],
                 'webmail_lite_enabled' => ['WebMail Lite', 'Allow browser access to WebMail Lite.'],
                 'snappymail_enabled' => ['SnappyMail', 'Allow browser access to SnappyMail.'],
+                'resellers_enabled' => ['Reseller workspace', 'Allow reseller access and show reseller navigation. Turning this off preserves existing resellers, linked logins, and assigned accounts.'],
                 'apps_enabled' => ['Apps & Plugins overview', 'Show the Apps & Plugins overview in Admin. The switches below control each feature independently.'],
             ] as $name => [$label, $description])
+                @continue($name === 'resellers_enabled' && ! $resellerSwitchAvailable)
                 <div>
                     <input type="hidden" name="{{ $name }}" value="0">
                     <label class="flex items-center gap-2 font-medium text-slate-700">
