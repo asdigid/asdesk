@@ -482,3 +482,17 @@ body:is(.asdig-admin-panel, [data-customer-role="client"])
     .asdesk-status-badge[data-tone="warning"]{--badge-text:var(--color-warning);--badge-background:var(--color-warning-bg)}
     .asdesk-status-badge[data-tone="danger"]{--badge-text:var(--color-danger);--badge-background:var(--color-danger-bg)}
     .asdesk-status-badge[data-tone="running"]{--badge-text:var(--color-info);--badge-background:var(--color-info-bg)}
+
+.asdesk-account-password-confirm { position: relative; }
+[data-password-fields] .asdesk-account-password-confirm > input[name="password_confirmation"][autocomplete="new-password"] { padding-inline-end: 2.5rem; }
+.asdesk-account-password-confirm [data-account-password-mark] {
+    position: absolute;
+    inset-inline-end: .875rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-weight: 700;
+    pointer-events: none;
+}
+.asdesk-account-password-confirm [data-match="true"] { color: var(--color-text-green); }
+.asdesk-account-password-confirm [data-match="false"] { color: var(--color-danger); }
+[data-password-fields] .asdesk-account-password-confirm > input[name="password_confirmation"][aria-invalid="true"] { border-color: var(--color-danger); }

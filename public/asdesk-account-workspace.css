@@ -163,17 +163,3 @@ dialog[data-account-action-compact] > [data-action-footer]:not([hidden]) {
     grid-column: 1 / -1;
     min-height: 0;
 }
-
-.asdesk-account-password-confirm { position: relative; }
-.asdesk-account-password-confirm input { padding-inline-end: 2.5rem; }
-.asdesk-account-password-confirm [data-account-password-mark] {
-    position: absolute;
-    inset-inline-end: .875rem;
-    top: 50%;
-    transform: translateY(-50%);
-    font-weight: 700;
-    pointer-events: none;
-}
-.asdesk-account-password-confirm [data-match="true"] { color: var(--color-text-green); }
-.asdesk-account-password-confirm [data-match="false"] { color: var(--color-danger); }
-.asdesk-account-password-confirm input[aria-invalid="true"] { border-color: var(--color-danger); }
