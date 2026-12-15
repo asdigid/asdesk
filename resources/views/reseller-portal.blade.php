@@ -67,10 +67,11 @@
         </table></div>
         <div class="mt-3">{{ $accounts->links() }}</div>
     </section>
-    @if($reseller->allows('create'))
         <section id="create-account" class="rounded-xl border bg-white p-5">
             <h2 class="font-semibold">Create hosting account</h2>
-            @if ($remaining === 0)
+            @if (! $reseller->allows('create'))
+                <p>Ask Admin to enable hosting account creation for this reseller.</p>
+            @elseif ($remaining === 0)
                 <p>All account slots are in use.</p>
             @else
             <form method="post" action="{{ route('reseller.accounts.store') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
@@ -96,7 +97,6 @@
             </form>
             @endif
         </section>
-    @endif
     <section id="approved-packages">
         <h2>Approved Packages</h2>
         @forelse ($packages as $package)
@@ -124,18 +124,43 @@
         <p>Shared provisioning IP · {{ $reseller->shared_ip ?? $sharedIp ?? 'Unavailable' }}</p>
         <p class="mt-2">Contact Admin for a dedicated IP or changes to an existing account IP.</p>
     </section>
-    @if ($backups !== null)
-        <section id="backups">
-            <h2>Backups &amp; Restore</h2>
+    @foreach (['dns' => 'DNS', 'ssl' => 'SSL'] as $tab => $label)
+        <section id="{{ $tab }}">
+            <h2>{{ $label }}</h2>
+            @if (! ($tab === 'dns' ? $reseller->allows('dns_view') || $reseller->allows('dns_edit') : $reseller->allows('ssl')))
+                <p>Ask Admin to enable {{ $label }} access for this reseller.</p>
+            @elseif ($accounts->isEmpty())
+                <p>No assigned accounts.</p>
+            @else
+                <ul class="space-y-2">
+                    @foreach ($accounts as $account)
+                        <li><a class="underline" href="{{ route('reseller.hosting.show', ['account' => $account, 'tab' => $tab], absolute: false) }}">{{ $account->username }} · {{ $account->primary_domain }}</a></li>
+                    @endforeach
+                </ul>
+                <div>{{ $accounts->fragment($tab)->links() }}</div>
+            @endif
+        </section>
+    @endforeach
+    <section id="backups">
+        <h2>Backups &amp; Restore</h2>
+        @if ($backups === null)
+            <p>Ask Admin to enable backups for this reseller.</p>
+        @else
             <p class="mb-3">Run a backup from the account list and review its progress here. Contact Admin to request a restore.</p>
             @forelse ($backups as $backup)
                 <p>{{ $backup->account_username }} · {{ ucfirst($backup->status) }} · {{ $backup->created_at }} UTC</p>
             @empty
                 <p>No backups found.</p>
             @endforelse
-            {{ $backups->links() }}
+            {{ $backups->fragment('backups')->links() }}
+        @endif
+    </section>
+    @unless ($reseller->allows('support'))
+        <section id="support">
+            <h2>Support</h2>
+            <p>Ask Admin to enable access to customer support tickets.</p>
         </section>
-    @endif
+    @endunless
     <section id="operations" class="rounded-xl border bg-white p-5">
         <h2 class="font-semibold">My account operations</h2>
         <div class="overflow-x-auto"><table class="mt-3 w-full text-left text-sm">

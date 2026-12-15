@@ -124,6 +124,12 @@ return [
         'route' => 'admin.resellers.lifecycle.index',
         'matches' => ['admin.resellers.lifecycle', 'admin.resellers.lifecycle.*'],
     ],
+    'reseller-navigation' => [
+        'sidebar_parent' => 'resellers',
+        'label' => 'Settings',
+        'route' => 'admin.resellers.navigation.edit',
+        'matches' => ['admin.resellers.navigation.*'],
+    ],
     'email-all-users' => [
         'sidebar_parent' => 'accounts',
         'label' => 'Email All Users',

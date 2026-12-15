@@ -6,6 +6,7 @@ use App\Http\Middleware\IsolateWorkspaceSession;
 use App\Models\HostingAccount;
 use App\Models\Reseller;
 use App\Models\User;
+use App\PanelFeatureSettings;
 use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -32,6 +33,7 @@ class ResellerWorkspaceTest extends TestCase
             'admin.resellers.packages.index',
             'admin.resellers.ownership',
             'admin.resellers.lifecycle.index',
+            'admin.resellers.navigation.edit',
         ];
 
         foreach ($sections as $section) {
@@ -40,12 +42,35 @@ class ResellerWorkspaceTest extends TestCase
             $sidebar = $document->querySelector('#desktop-sidebar');
             $submenu = $sidebar?->querySelector('details[data-menu-key="accounts"] + details[data-menu-key="resellers"][open]');
             $this->assertNotNull($submenu);
-            $this->assertCount(5, $submenu->querySelectorAll('a'));
+            $this->assertCount(6, $submenu->querySelectorAll('a'));
             $this->assertNull($sidebar->querySelector('[data-menu-key="accounts"] [data-sidebar-child="resellers"]'));
             $this->assertStringContainsString('Reseller Packages', $submenu->textContent);
             $this->assertSame(route($section, absolute: false), $submenu->querySelector('a[aria-current="page"]')?->getAttribute('href'));
             $this->assertNull($document->querySelector('nav[data-workspace-tabs][aria-label="Resellers sections"]'));
         }
+    }
+
+    public function test_administrator_can_hide_reseller_navigation_without_revoking_permissions(): void
+    {
+        $this->withoutVite();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id,
+            'login_enabled' => true,
+            'privileges' => ['support'],
+        ]);
+        $navigation = array_fill_keys(array_keys(PanelFeatureSettings::RESELLER_NAVIGATION), '0');
+
+        $this->actingAs($login)->post(route('admin.resellers.navigation.update'), ['navigation' => $navigation])->assertForbidden();
+        $this->actingAs(User::factory()->administrator()->create())
+            ->post(route('admin.resellers.navigation.update'), ['navigation' => $navigation])
+            ->assertRedirect(route('admin.resellers.navigation.edit'));
+
+        $response = $this->actingAs($login)->get(route('reseller.dashboard'))->assertOk();
+        $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+        $this->assertCount(0, $document->querySelectorAll('#customer-sidebar nav a'));
+        $this->assertTrue($reseller->fresh()->allows('support'));
+        $this->get(route('reseller.support.index'))->assertOk();
     }
 
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void
@@ -72,7 +97,13 @@ class ResellerWorkspaceTest extends TestCase
         $this->get('/reseller')->assertOk()->assertSee('Linked reseller')
             ->assertSee('aria-label="Workspace: Reseller"', false)
             ->assertSee('href="/client/login">Client sign-in', false)
-            ->assertSee('action="/reseller/appearance"', false);
+            ->assertSee('action="/reseller/appearance"', false)
+            ->assertSee('href="#create-account"', false)
+            ->assertSee('href="/reseller#dns"', false)
+            ->assertSee('href="/reseller#ssl"', false)
+            ->assertSee('href="/reseller#backups"', false)
+            ->assertSee('href="/reseller#support"', false)
+            ->assertDontSee('action="'.route('reseller.accounts.store').'"', false);
         $this->postJson(route('reseller.appearance.update'), ['client_theme' => 'dark', 'client_language' => 'id'])
             ->assertOk();
         $this->assertDatabaseHas('users', ['id' => $login->id, 'client_theme' => 'dark', 'client_language' => 'id']);
@@ -106,7 +137,7 @@ class ResellerWorkspaceTest extends TestCase
     {
         $this->withoutVite();
         $this->actingAs(User::factory()->administrator()->create());
-        $login = User::factory()->create();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
         $reseller = Reseller::factory()->create(['login_user_id' => $login->id, 'login_enabled' => true]);
         $assigned = HostingAccount::factory()->create(['reseller_id' => $reseller->id]);
         $first = HostingAccount::factory()->create(['status' => 'active']);

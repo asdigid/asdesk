@@ -9,6 +9,34 @@ final class PanelFeatureSettings
 {
     public const TABLE = 'asdig_panel_feature_settings';
 
+    public const RESELLER_NAVIGATION = [
+        'dashboard' => ['Dashboard', 'Show reseller usage and the workspace overview.'],
+        'accounts' => ['Accounts', 'Show the list of customer hosting accounts.'],
+        'create' => ['Create Account', 'Show the shortcut to request hosting account provisioning.'],
+        'packages' => ['Approved Packages', 'Show hosting packages Admin has approved.'],
+        'nameservers' => ['Nameservers', 'Show default nameserver settings.'],
+        'ip' => ['IP Assignment', 'Show hosting IP information.'],
+        'dns' => ['DNS', 'Show the shortcut to customer DNS zones.'],
+        'ssl' => ['SSL', 'Show the shortcut to website certificates.'],
+        'backups' => ['Backups & Restore', 'Show the shortcut to backup history and restore information.'],
+        'support' => ['Support', 'Show the shortcut to customer tickets.'],
+        'operations' => ['Operation History', 'Show the shortcut to recent reseller operations.'],
+        'profile' => ['Account Settings', 'Show the shortcut to password settings.'],
+    ];
+
+    /** @return array<string, bool> */
+    public static function resellerNavigation(): array
+    {
+        $defaults = array_fill_keys(array_keys(self::RESELLER_NAVIGATION), true);
+        if (! Schema::hasColumn(self::TABLE, 'reseller_navigation')) {
+            return $defaults;
+        }
+
+        $saved = json_decode(DB::table(self::TABLE)->where('id', 1)->value('reseller_navigation') ?? '{}', true);
+
+        return array_replace($defaults, array_intersect_key($saved ?? [], $defaults));
+    }
+
     public const WEBMAIL = [
         'sogo' => 'sogo_enabled',
         'webmail_lite' => 'webmail_lite_enabled',

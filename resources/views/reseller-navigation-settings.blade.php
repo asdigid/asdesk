@@ -1,0 +1,35 @@
+@extends('admin-layout')
+@section('title', 'Reseller Settings')
+@section('content')
+@include('panel-feature-switch-style')
+
+<h1 class="text-2xl font-semibold">Reseller Settings</h1>
+<p class="mb-5 mt-2 text-sm text-slate-600">Choose which sidebar shortcuts appear in the Reseller Workspace. Use each reseller’s privileges to control access to account actions.</p>
+
+<form method="POST" action="{{ route('admin.resellers.navigation.update', absolute: false) }}" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    @csrf
+    @foreach (\App\PanelFeatureSettings::RESELLER_NAVIGATION as $key => [$label, $description])
+        <div class="grid gap-1 border-t border-slate-100 px-5 py-2 text-sm sm:grid-cols-3 sm:gap-4">
+            <label for="reseller-menu-{{ $key }}" class="font-medium text-slate-700 sm:pt-1">{{ $label }}</label>
+            <div class="sm:col-span-2">
+                <input type="hidden" name="navigation[{{ $key }}]" value="0">
+                <label class="asdesk-feature-switch">
+                    <input id="reseller-menu-{{ $key }}" class="sr-only" type="checkbox" role="switch"
+                        name="navigation[{{ $key }}]" value="1" aria-describedby="reseller-menu-help-{{ $key }}"
+                        @checked(old('navigation.'.$key, $navigation[$key]))>
+                    <span class="asdesk-feature-track" aria-hidden="true"></span>
+                    <span class="asdesk-feature-on" aria-hidden="true">Enabled</span>
+                    <span class="asdesk-feature-off" aria-hidden="true">Disabled</span>
+                </label>
+                <p id="reseller-menu-help-{{ $key }}" class="text-slate-500">{{ $description }}</p>
+            </div>
+        </div>
+    @endforeach
+    @foreach ($errors->all() as $error)
+        <p role="alert" class="px-5 text-sm text-red-700">{{ $error }}</p>
+    @endforeach
+    <footer class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-2">
+        <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Save changes</button>
+    </footer>
+</form>
+@endsection

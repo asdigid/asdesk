@@ -17,6 +17,7 @@ use App\Http\Controllers\NativeRecoveryController;
 use App\Http\Controllers\ResellerController;
 use App\Http\Controllers\ResellerHostingController;
 use App\Http\Controllers\ResellerLifecycleController;
+use App\Http\Controllers\ResellerNavigationController;
 use App\Http\Controllers\ResellerPackageController;
 use App\Http\Controllers\ResellerPortalController;
 use App\Http\Controllers\ResellerSettingsController;
@@ -95,6 +96,9 @@ Route::prefix('admin')->name('admin.')
         Route::delete('packages/{hosting_package}', [HostingPackageController::class, 'destroy'])->whereNumber('hosting_package')->name('hosting-packages.destroy');
 
         Route::middleware(RequireResellerWorkspace::class)->group(function (): void {
+            Route::get('resellers/settings', [ResellerNavigationController::class, 'edit'])->name('resellers.navigation.edit');
+            Route::post('resellers/settings', [ResellerNavigationController::class, 'update'])
+                ->middleware('throttle:10,1')->name('resellers.navigation.update');
             Route::get('resellers/ownership', [ResellerController::class, 'ownership'])->name('resellers.ownership');
             Route::post('resellers/ownership', [ResellerController::class, 'transfer'])->middleware('throttle:5,1')->name('resellers.transfer');
             Route::get('resellers/export', [ResellerController::class, 'export'])->middleware('throttle:10,1')->name('resellers.export');
