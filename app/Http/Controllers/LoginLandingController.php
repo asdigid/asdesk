@@ -15,6 +15,7 @@ class LoginLandingController extends Controller
 
         return response()->view('login-landing', [
             'clientLoginUrl' => 'https://'.$host.':2083'.route('client.login', absolute: false),
+            'resellerLoginUrl' => 'https://'.$host.':2083'.route('reseller.login', absolute: false),
             'adminLoginUrl' => 'https://'.$host.':2087'.route('login', absolute: false),
         ])->header('Cache-Control', 'no-store, private')->header('Referrer-Policy', 'no-referrer');
     }

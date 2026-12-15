@@ -22,17 +22,22 @@
                     <span class="text-lg font-semibold">Client sign in <span aria-hidden="true">→</span></span>
                     <span class="mt-2 block text-sm leading-6">Manage your websites, mail, files and databases.</span>
                 </a>
-                <a data-admin-login href="{{ $adminLoginUrl }}" class="block rounded-xl border border-blue-700 bg-blue-600 px-5 text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
-                    <span class="text-lg font-semibold">Administrator sign in <span aria-hidden="true">→</span></span>
-                    <span class="mt-2 block text-sm leading-6">Manage hosting accounts and server settings.</span>
+                <a href="{{ $resellerLoginUrl }}" class="block rounded-xl border border-blue-700 bg-blue-600 px-5 text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
+                    <span class="text-lg font-semibold">Reseller sign in <span aria-hidden="true">→</span></span>
+                    <span class="mt-2 block text-sm leading-6">Manage your assigned hosting accounts and packages.</span>
                 </a>
             </div>
             <div class="asdesk-login-chooser-footer flex flex-wrap items-center justify-between border-t border-slate-100">
-                <p data-landing-countdown class="text-sm text-slate-500">Opening Client sign in in <span data-landing-seconds class="font-semibold text-slate-700">15</span> seconds.</p>
-                <button data-landing-stay type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">Stay here</button>
-                <p data-landing-status role="status" class="w-full text-sm text-slate-600"></p>
+                <div class="text-sm text-slate-600">
+                    <p data-landing-countdown>Opening Client sign in in <span data-landing-seconds class="font-semibold text-slate-700">15</span> seconds.</p>
+                    <p data-landing-status role="status"></p>
+                </div>
+                <button data-landing-toggle type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">Pause</button>
             </div>
-            <noscript><p class="mt-4 text-sm text-slate-600">Automatic forwarding needs JavaScript. Choose either login above to continue.</p></noscript>
+            <p class="mt-4 text-center text-sm">
+                <a data-admin-login href="{{ $adminLoginUrl }}" class="font-medium text-slate-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Administrator sign in</a>
+            </p>
+            <noscript><p class="mt-4 text-sm text-slate-600">Choose a login above to continue.</p></noscript>
         </section>
     </main>
     <script>

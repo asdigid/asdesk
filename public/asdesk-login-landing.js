@@ -3,34 +3,62 @@
     const root = document.querySelector('[data-login-landing]');
     if (!root) return;
     const client = root.querySelector('[data-client-login]');
-    const admin = root.querySelector('[data-admin-login]');
-    const stay = root.querySelector('[data-landing-stay]');
+    const toggle = root.querySelector('[data-landing-toggle]');
     const countdown = root.querySelector('[data-landing-countdown]');
     const seconds = root.querySelector('[data-landing-seconds]');
     const status = root.querySelector('[data-landing-status]');
-    const deadline = Date.now() + 15000;
-    let stopped = false;
+    let remaining = 15000;
+    let deadline;
     let timer;
-    function stop(message = '') {
-        stopped = true;
+
+    function pause() {
+        if (timer === undefined) return;
+        remaining = Math.max(0, deadline - Date.now());
         clearInterval(timer);
+        timer = undefined;
         countdown.hidden = true;
-        status.textContent = message;
+        status.textContent = 'Automatic redirect paused.';
+        toggle.textContent = 'Resume';
     }
-    timer = setInterval(() => {
-        if (stopped) return;
-        const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-        seconds.textContent = String(remaining);
-        if (remaining === 0) {
-            stop('Opening Client sign in…');
+
+    function updateCountdown() {
+        const timeLeft = Math.max(0, deadline - Date.now());
+        seconds.textContent = String(Math.ceil(timeLeft / 1000));
+        if (timeLeft === 0) {
+            clearInterval(timer);
+            timer = undefined;
+            remaining = 0;
+            countdown.hidden = true;
+            status.textContent = 'Opening Client sign in…';
+            toggle.disabled = true;
             window.location.assign(client.href);
         }
-    }, 250);
-    stay.addEventListener('click', () => {
-        stop('Automatic redirect paused. Choose a login whenever you are ready.');
-        stay.disabled = true;
+    }
+
+    function resume() {
+        deadline = Date.now() + remaining;
+        countdown.hidden = false;
+        status.textContent = '';
+        toggle.textContent = 'Pause';
+        timer = setInterval(updateCountdown, 250);
+        updateCountdown();
+    }
+
+    toggle.addEventListener('click', () => {
+        if (timer === undefined) {
+            resume();
+        } else {
+            pause();
+        }
     });
-    client.addEventListener('click', () => stop());
-    admin.addEventListener('click', () => stop());
-    window.addEventListener('pagehide', () => stop('Automatic redirect paused. Choose a login whenever you are ready.'), {once: true});
+    window.addEventListener('pagehide', pause);
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && remaining === 0) {
+            remaining = 15000;
+            status.textContent = 'Automatic redirect paused.';
+            toggle.textContent = 'Resume';
+            toggle.disabled = false;
+        }
+    });
+    resume();
 })();

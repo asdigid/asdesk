@@ -20,7 +20,9 @@ class LoginLandingTest extends TestCase
                 ->assertViewIs('login-landing')
                 ->assertViewHas('clientLoginUrl', 'https://manage.xkar.web.id:2083/client/login')
                 ->assertViewHas('adminLoginUrl', 'https://manage.xkar.web.id:2087/admin/login')
-                ->assertSee('Stay here')
+                ->assertViewHas('resellerLoginUrl', 'https://manage.xkar.web.id:2083/reseller/login')
+                ->assertSee('Reseller sign in')
+                ->assertSee('>Pause</button>', false)
                 ->assertSee('Client sign in')
                 ->assertSee('Administrator sign in')
                 ->assertSee('src="data:image/svg+xml;base64,', false)
@@ -29,7 +31,7 @@ class LoginLandingTest extends TestCase
                 ->assertDontSee('href="/asdesk-login.css', false)
                 ->assertSee('data-landing-seconds', false)
                 ->assertSee('width: min(100%, 594px)', false)
-                ->assertSee('Date.now() + 15000', false)
+                ->assertSee('data-landing-toggle', false)
                 ->assertDontSee('src="/asdesk-login-landing.js', false);
         }
     }
@@ -44,6 +46,7 @@ class LoginLandingTest extends TestCase
             ->get('https://manage.xkar.web.id:2083/login')
             ->assertOk()
             ->assertViewHas('clientLoginUrl', 'https://manage.kerja.site:2083/client/login')
+            ->assertViewHas('resellerLoginUrl', 'https://manage.kerja.site:2083/reseller/login')
             ->assertViewHas('adminLoginUrl', 'https://manage.kerja.site:2087/admin/login');
     }
 
