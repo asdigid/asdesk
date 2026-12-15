@@ -3,8 +3,8 @@
 @section('content')
 <div class="flex flex-wrap items-center justify-between gap-3">
     <div><h1 class="text-xl font-semibold">Packages</h1><p class="mt-1">Manage reusable hosting limits for customer accounts.</p></div>
-    @if ($reseller->canManageHostingPackages())
-        <a class="customer-primary rounded-lg px-3 py-2 font-semibold" data-package-editor href="{{ route('reseller.accounts.packages', ['create' => 1], absolute: false) }}">Create Package</a>
+    @if ($reseller->allows('package_management'))
+        <a class="customer-primary rounded-lg px-3 py-2 font-semibold" data-package-editor href="{{ route('reseller.accounts.packages', ['create' => 1], absolute: false) }}">Add Package</a>
     @endif
 </div>
 <form method="get" action="{{ route('reseller.accounts.packages', absolute: false) }}" data-package-filter>
@@ -28,7 +28,7 @@
                                         <div><dt>{{ $label }}</dt><dd class="font-semibold">{{ $package->$limit ? number_format($package->$limit) : 'Unlimited' }}</dd></div>
                                     @endforeach
                                 </dl>
-                                @if ((int) $package->owner_reseller_id === $reseller->id && $reseller->canManageHostingPackages())
+                                @if ((int) $package->owner_reseller_id === $reseller->id && $reseller->allows('package_management'))
                                     <a class="customer-primary mt-4 inline-block rounded-lg px-3 py-2" data-package-editor href="{{ route('reseller.accounts.packages', ['edit' => $package->id], absolute: false) }}">Edit Package</a>
                                 @endif
                             </template>

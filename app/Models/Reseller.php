@@ -29,6 +29,7 @@ class Reseller extends Model
         'ssh' => 'Enable SSH and SFTP for new hosting accounts',
         'backup' => 'Offer account backups',
         'package' => 'Assign approved hosting packages',
+        'package_management' => 'Add and edit hosting packages',
         'contact' => 'Edit hosting account contact details',
         'credentials' => 'Reset hosting passwords',
         'suspend' => 'Suspend and reactivate accounts',
@@ -91,11 +92,6 @@ class Reseller extends Model
         $granted = $this->featureSet?->allows($privilege) ?? in_array($privilege, $this->privileges ?? [], true);
 
         return $granted || ($globalSetting !== null && PanelFeatureSettings::current()[$globalSetting]);
-    }
-
-    public function canManageHostingPackages(): bool
-    {
-        return $this->allows('package') || PanelFeatureSettings::current()['reseller_package_management_enabled'];
     }
 
     public function allowsOverselling(): bool

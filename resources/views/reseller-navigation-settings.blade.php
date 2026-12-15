@@ -14,7 +14,7 @@
         @foreach ([
             'reseller_php_version_enabled' => ['Allow PHP version selection for all resellers', 'Offer installed, active PHP versions to every reseller who can create accounts.'],
             'reseller_ssh_enabled' => ['Allow SSH/SFTP during account creation for all resellers', 'Offer the SSH checkbox to every reseller who can create accounts. The checkbox starts off for each new account.'],
-            'reseller_package_management_enabled' => ['Create and edit hosting packages', 'Let every active reseller create packages and edit their own packages. Package assignment still follows the reseller’s assigned privileges.'],
+            'reseller_package_management_enabled' => ['Add and edit hosting packages', 'Show Add Package for every active reseller and allow them to edit their own packages. Assigning approved packages requires the separate assignment privilege.'],
         ] as $field => [$label, $description])
             <div class="grid gap-1 border-t border-slate-100 px-5 py-2 text-sm sm:grid-cols-3 sm:gap-4">
                 <label id="{{ $field }}-label" for="{{ $field }}" class="font-medium text-slate-700 sm:pt-1">{{ $label }}</label>

@@ -219,7 +219,9 @@ class ResellerWorkspaceTest extends TestCase
             'approved_packages' => [$approved->id],
         ]);
         $payload = HostingPackage::factory()->make(['name' => 'Customer Advanced'])->getAttributes();
-        $this->actingAs($login)->get(route('reseller.accounts.packages', ['create' => 1]))->assertOk()->assertSee('data-package-form', false);
+        $this->actingAs($login)->get(route('reseller.accounts.packages', ['create' => 1]))->assertForbidden();
+        $reseller->forceFill(['privileges' => ['package_management']])->save();
+        $this->get(route('reseller.accounts.packages', ['create' => 1]))->assertOk()->assertSee('data-package-form', false);
         $this->postJson(route('reseller.accounts.packages.store'), $payload)->assertCreated();
         $owned = HostingPackage::query()->where('name', 'Customer Advanced')->sole();
         $this->assertEquals($reseller->id, $owned->owner_reseller_id);
@@ -237,7 +239,7 @@ class ResellerWorkspaceTest extends TestCase
         $this->actingAs($admin)->post(route('admin.resellers.navigation.update'), [
             'navigation' => $navigation, 'reseller_package_management_enabled' => '1',
         ])->assertRedirect();
-        $this->actingAs($login)->get(route('reseller.accounts.packages'))->assertOk()->assertSee('Create Package');
+        $this->actingAs($login)->get(route('reseller.accounts.packages'))->assertOk()->assertSee('Add Package');
         $this->postJson(route('reseller.accounts.packages.store'), [...$payload, 'name' => 'Global Package'])->assertCreated();
         $this->patchJson(route('reseller.accounts.packages.update', ['edit' => $owned->id]), [...$payload, 'name' => 'Global Revision'])->assertOk();
         $this->assertFalse($reseller->fresh()->allows('package'));

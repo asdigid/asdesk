@@ -22,7 +22,7 @@ class HostingPackageController extends Controller
     public function create(Request $request): View
     {
         $reseller = $request->routeIs('reseller.accounts.packages') ? Reseller::forLogin($request->user()) : null;
-        abort_if($reseller && ! $reseller->canManageHostingPackages(), 403);
+        abort_if($reseller && ! $reseller->allows('package_management'), 403);
 
         return view('hosting-packages-form', ['reseller' => $reseller, 'package' => new HostingPackage([
             'is_active' => true, 'process_limit' => 40, 'php_max_children' => 3, 'request_timeout' => 120,
@@ -37,7 +37,7 @@ class HostingPackageController extends Controller
         if ($request->routeIs('reseller.accounts.packages.store')) {
             DB::transaction(function () use ($request): void {
                 $reseller = Reseller::forLogin($request->user(), true);
-                abort_unless($reseller->canManageHostingPackages(), 403);
+                abort_unless($reseller->allows('package_management'), 403);
                 $approved = $reseller->approved_packages ?? [];
                 if (count($approved) >= 100) {
                     throw ValidationException::withMessages(['name' => 'The reseller has reached the 100-package limit.']);
@@ -69,7 +69,7 @@ class HostingPackageController extends Controller
         $reseller = $request->routeIs('reseller.accounts.packages') ? Reseller::forLogin($request->user()) : null;
         if ($reseller) {
             abort_unless((int) $hostingPackage->owner_reseller_id === $reseller->id, 404);
-            abort_unless($reseller->canManageHostingPackages(), 403);
+            abort_unless($reseller->allows('package_management'), 403);
             $hostingPackage->loadCount(['accounts' => fn ($accounts) => $accounts->where('reseller_id', $reseller->id)]);
         } else {
             $hostingPackage->loadCount('accounts');
@@ -90,7 +90,7 @@ class HostingPackageController extends Controller
             $current = HostingPackage::query()->whereKey($hostingPackage->id)->lockForUpdate()->firstOrFail();
             if ($reseller) {
                 abort_unless((int) $current->owner_reseller_id === $reseller->id, 404);
-                abort_unless($reseller->canManageHostingPackages(), 403);
+                abort_unless($reseller->allows('package_management'), 403);
             }
             $current->fill($request->validated());
             $current->revision++;

@@ -18,7 +18,7 @@ class SaveHostingPackageRequest extends FormRequest
             $package = $this->routeIs('reseller.accounts.packages.update') ? $this->resellerPackage() : null;
             abort_if($package && (int) $package->owner_reseller_id !== $reseller->id, 404);
 
-            return $reseller->canManageHostingPackages();
+            return $reseller->allows('package_management');
         }
 
         return $this->user() !== null && Gate::allows('accessAdmin', User::class);
