@@ -9,6 +9,7 @@ use App\Models\User;
 use App\PanelFeatureSettings;
 use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ResellerWorkspaceTest extends TestCase
@@ -72,6 +73,32 @@ class ResellerWorkspaceTest extends TestCase
         $this->assertCount(0, $document->querySelectorAll('#customer-sidebar nav a'));
         $this->assertTrue($reseller->fresh()->allows('support'));
         $this->get(route('reseller.support.index'))->assertOk();
+    }
+
+    public function test_dashboard_cards_distinguish_partial_and_missing_measurements(): void
+    {
+        $this->withoutVite();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'account_limit' => 5,
+            'disk_quota_mb' => 100, 'bandwidth_limit_gb' => 50,
+        ]);
+        $measured = HostingAccount::factory()->create(['reseller_id' => $reseller->id]);
+        HostingAccount::factory()->create(['reseller_id' => $reseller->id]);
+        DB::table('reseller_usage_samples')->insert([
+            'hosting_account_id' => $measured->id, 'metric' => 'disk', 'period' => 'current',
+            'bytes' => 80 * 1048576, 'measured_at' => now(),
+        ]);
+
+        $response = $this->actingAs($login)->get(route('reseller.dashboard'))->assertOk();
+        $document = HTMLDocument::createFromString($response->getContent(), LIBXML_NOERROR);
+        $cards = $document->querySelectorAll('#usage .customer-stat');
+        $this->assertCount(3, $cards);
+        $this->assertStringContainsString('3 slots available', $cards[0]->textContent);
+        $this->assertStringContainsString('80.00', $cards[1]->textContent);
+        $this->assertStringContainsString('1 of 2 accounts measured', $cards[1]->textContent);
+        $this->assertStringContainsString('Not measured', $cards[2]->textContent);
+        $this->assertStringContainsString('50 GiB', $cards[2]->textContent);
     }
 
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void

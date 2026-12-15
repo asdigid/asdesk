@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Reseller;
 use App\OutboundMail;
+use App\Support\ResellerTicketQueue;
 use App\Support\SupportSettings;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -60,6 +61,10 @@ class SupportTicketController extends Controller
 
         $query = $this->scopedTickets($request, $staff, $reseller);
         $selected = $request->route('ticket');
+        $awaitingReply = $reseller !== null && ! $selected && $request->boolean('awaiting_reply');
+        if ($awaitingReply) {
+            $query = ResellerTicketQueue::for($reseller);
+        }
         $ticket = $selected ? (clone $query)->where('id', $selected)->first() : null;
         abort_if($selected && ! $ticket, 404);
 
@@ -68,7 +73,7 @@ class SupportTicketController extends Controller
             'latest_message' => $this->messages($staff, $reseller)->select('body')
                 ->whereColumn('support_ticket_id', 'support_tickets.id')->latest('id')->limit(1),
         ])->when($staff, fn (Builder $query) => $query->orderByRaw('CASE WHEN escalated_at IS NOT NULL AND status <> ? THEN 0 ELSE 1 END', ['closed']))
-            ->latest('updated_at')->latest('id')->paginate(20);
+            ->latest('updated_at')->latest('id')->paginate(20)->withQueryString();
         $accountIds = $tickets?->pluck('hosting_account_id')->filter()->unique() ?? collect([$ticket?->hosting_account_id])->filter();
         $ticketAccounts = $staff || $reseller
             ? DB::table('hosting_accounts')->whereIn('id', $accountIds)->get(['id', 'username', 'primary_domain'])->keyBy('id')
@@ -76,6 +81,7 @@ class SupportTicketController extends Controller
 
         return response()->view($staff ? 'admin-support-inbox' : ($reseller ? 'reseller-support' : 'client-support'), [
             'staff' => $staff,
+            'awaitingReply' => $awaitingReply,
             'reseller' => $reseller,
             'tickets' => $tickets,
             'ticketAccounts' => $ticketAccounts,

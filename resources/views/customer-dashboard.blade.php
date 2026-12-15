@@ -56,10 +56,10 @@
         ],
     ];
 @endphp
+@include('customer-stat-styles')
 <style>
 .customer-dashboard-title{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.customer-dashboard-title h1{margin:0}.customer-dashboard-title p{margin:5px 0 0;color:var(--customer-muted);font-size:13px}
 .customer-dashboard-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.customer-dashboard-filters label{display:grid;gap:4px}.customer-dashboard-filters select{min-width:180px}
-.customer-stat-groups{display:grid;gap:18px;margin-top:20px}.customer-content .customer-stat-group{padding:0;margin:0;border:0;background:transparent;box-shadow:none}.customer-stat-group h2{margin:0 0 8px;font-size:14px;font-weight:600}.customer-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}.customer-stat{padding:16px;background:var(--color-surface);border-radius:8px;min-width:0;border:1px solid var(--customer-border)}.customer-stat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--customer-accent);font-size:10px;letter-spacing:.04em;text-transform:uppercase}.customer-stat svg{width:20px;height:20px;opacity:.65;flex-shrink:0}.customer-stat-value{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;margin-top:8px;color:var(--customer-accent)}.customer-stat-value strong{font-size:23px;line-height:1.2}.customer-stat-value strong.customer-value-missing{font-size:14px}.customer-stat-allowance{margin:6px 0 0;font-size:12px;color:var(--customer-muted)}.customer-stat-allowance strong{color:inherit}.customer-stat-note{margin:10px 0 0;font-size:10px;color:var(--customer-muted)}
 .customer-dashboard-panels{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:start;gap:20px}.customer-dashboard-panels section{min-width:0;margin:0}.customer-content .customer-bandwidth{margin-top:18px;padding:0}.customer-bandwidth summary{padding:16px 20px;border-bottom:1px solid var(--customer-border);font-weight:600;cursor:pointer;color:inherit}.customer-bandwidth-reading{min-height:210px;display:grid;place-content:center;text-align:center;padding:24px;color:var(--customer-muted)}.customer-bandwidth-reading strong{font-size:18px;color:inherit}.customer-bandwidth-reading p{font-size:12px;max-width:480px;margin:8px auto 0}.customer-bandwidth-empty{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:14px 20px}.customer-bandwidth-empty h2,.customer-bandwidth-empty p{margin:0;font-size:13px}.customer-bandwidth-empty p{color:var(--customer-muted)}.customer-dashboard-note{font-size:12px;color:var(--customer-muted)}
 .customer-information{margin:0}.customer-information>div{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--customer-border);font-size:12px}.customer-information dt{color:var(--customer-muted)}.customer-information dd{margin:0;text-align:right;overflow-wrap:anywhere;max-width:65%}.customer-disk-details{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.customer-disk-ring{width:112px;height:112px;border:16px solid var(--color-border);border-radius:50%;display:grid;place-content:center;text-align:center;font-size:12px;flex-shrink:0}.customer-disk-ring small{color:var(--customer-muted)}.customer-disk-legend{flex:1;min-width:110px}.customer-disk-legend p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:7px 0;border-bottom:1px solid var(--customer-border);font-size:12px}
 @media(max-width:1400px){.customer-dashboard-panels{grid-template-columns:1fr 1fr}.customer-dashboard-panels section:last-child{grid-column:1/-1}}
@@ -128,13 +128,7 @@ html[data-client-theme=dark] .customer-expiry[data-tone=danger]{color:var(--colo
                 <h2>{{ $category }}</h2>
                 <div class="customer-stats">
                     @foreach($cards as [$label, $value, $limit, $icon])
-                        <div class="customer-stat"><div class="customer-stat-heading"><span>{{ $label }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $icon }}"/></svg></div>
-                            <div class="customer-stat-value"><strong @class(['customer-value-missing' => $value === null])>{{ $value === null ? 'Not measured' : number_format($value, is_float($value) ? 2 : 0) }}</strong></div>
-                            <p class="customer-stat-allowance">Package allowance <strong>{{ $limit }}</strong></p>
-                            @if(isset($notes[$label]))
-                                <p class="customer-stat-note">{{ $notes[$label] }}</p>
-                            @endif
-                        </div>
+                        @include('customer-stat-card', ['allowanceLabel' => 'Package allowance', 'note' => $notes[$label] ?? null, 'warning' => null])
                     @endforeach
                 </div>
             </section>

@@ -105,9 +105,12 @@
             </section>
         @endif
         <section class="space-y-3 rounded-lg border border-slate-200 p-4">
-            <h2 class="font-semibold">{{ $staff || $delegated ? 'Customer tickets' : 'My tickets' }}</h2>
+            <h2 class="font-semibold">{{ ($awaitingReply ?? false) ? 'Awaiting a reply' : ($staff || $delegated ? 'Customer tickets' : 'My tickets') }}</h2>
+            @if ($awaitingReply ?? false)
+                <a class="text-sm underline" href="{{ route($area.'.index', absolute: false) }}">Show all tickets</a>
+            @endif
             @if ($tickets->isEmpty())
-                <p>No tickets yet.</p>
+                <p>{{ ($awaitingReply ?? false) ? 'No tickets awaiting a reply.' : 'No tickets yet.' }}</p>
             @else
                 <div class="asdig-ticket-list">
                     @foreach ($tickets as $item)

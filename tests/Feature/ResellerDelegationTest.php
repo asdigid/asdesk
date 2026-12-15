@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\IsolateWorkspaceSession;
+use App\Models\AccountOperation;
 use App\Models\DnsZone;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
@@ -21,6 +22,54 @@ class ResellerDelegationTest extends TestCase
     {
         parent::setUp();
         $this->withoutVite()->withoutMiddleware([IsolateWorkspaceSession::class, ThrottleRequests::class]);
+    }
+
+    public function test_dashboard_attention_uses_reseller_scope_and_links_to_filtered_work(): void
+    {
+        $login = User::factory()->create(['is_active' => true, 'is_admin' => false]);
+        $customer = User::factory()->create();
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'privileges' => ['ssl', 'support'],
+        ]);
+        $account = HostingAccount::factory()->create([
+            'reseller_id' => $reseller->id, 'status' => 'ssl_pending',
+            'ssl_requested' => true, 'ssl_status' => 'pending',
+        ]);
+        $foreign = HostingAccount::factory()->create(['status' => 'ssl_pending', 'ssl_requested' => true, 'ssl_status' => 'pending']);
+
+        foreach ([[$account, now()], [$account, now()->subDays(8)], [$foreign, now()]] as [$target, $created]) {
+            AccountOperation::query()->forceCreate([
+                'hosting_account_id' => $target->id, 'account_username' => $target->username,
+                'requested_by' => $login->id, 'action' => 'backup', 'status' => 'failed',
+                'payload' => [], 'created_at' => $created,
+            ]);
+        }
+        foreach ([
+            [$account, 'Awaiting reseller', 'open', null],
+            [$account, 'Escalated already', 'open', now()],
+            [$account, 'Awaiting customer', 'waiting_client', null],
+            [$foreign, 'Foreign ticket', 'open', null],
+        ] as [$target, $subject, $status, $escalated]) {
+            DB::table('support_tickets')->insert([
+                'hosting_account_id' => $target->id, 'user_id' => $customer->id, 'subject' => $subject,
+                'status' => $status, 'escalated_at' => $escalated, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($login)->get(route('reseller.dashboard'))->assertOk()
+            ->assertSee('1 failed operation')->assertSee('1 SSL issue')->assertSee('1 ticket awaiting a reply')
+            ->assertSee(route('reseller.hosting.show', ['account' => $account, 'tab' => 'ssl'], absolute: false))
+            ->assertDontSee($foreign->primary_domain);
+        $this->get(route('reseller.dashboard', ['failed_operations' => 1]))->assertOk()
+            ->assertViewHas('operations', fn ($operations) => $operations->total() === 1);
+        $this->get(route('reseller.support.index', ['awaiting_reply' => 1]))->assertOk()
+            ->assertSee('Awaiting reseller')->assertDontSee('Escalated already')
+            ->assertDontSee('Awaiting customer')->assertDontSee('Foreign ticket');
+
+        $reseller->forceFill(['privileges' => []])->save();
+        $this->get(route('reseller.dashboard'))->assertOk()->assertSee('1 failed operation')
+            ->assertDontSee('1 SSL issue')->assertDontSee('1 ticket awaiting a reply');
+        $this->get(route('reseller.support.index', ['awaiting_reply' => 1]))->assertForbidden();
     }
 
     public function test_dns_and_ssl_actions_require_current_ownership_and_delegated_permissions(): void

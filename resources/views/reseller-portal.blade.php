@@ -7,6 +7,7 @@
     <title>Reseller workspace · ASDesk</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 @include('customer-workspace-assets')
+@include('customer-stat-styles')
 </head>
 <body class="bg-slate-50 text-slate-900" data-customer-role="reseller">
 @include('customer-workspace-sidebar', ['workspaceRole' => 'reseller'])
@@ -14,7 +15,8 @@
     @include('customer-client-header')
     @if(session('status'))<p role="status" class="text-green-800">{{ session('status') }}</p>@endif
     @if($errors->any())<ul role="alert" class="text-red-800">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>@endif
-    <div id="usage">@include('reseller-usage-report')</div>
+    @include('reseller-dashboard-cards')
+    @include('reseller-dashboard-attention')
     <section id="assigned-accounts" class="rounded-xl border bg-white p-5">
         <h2 class="font-semibold">{{ \App\AdminAppearance::text('Assigned accounts') }}</h2>
         <p class="mt-2 text-sm">{{ $accounts->total() }} assigned · {{ $remaining === null ? 'Unlimited slots' : $remaining.' slots remaining' }}</p>
@@ -196,6 +198,9 @@
     @endunless
     <section id="operations" class="rounded-xl border bg-white p-5">
         <h2 class="font-semibold">{{ \App\AdminAppearance::text('My account operations') }}</h2>
+        @if ($showFailedOperations)
+            <p class="mt-2 text-sm">Failed operations from the last 7 days · <a class="underline" href="{{ route('reseller.dashboard', absolute: false) }}#operations">Show all operations</a></p>
+        @endif
         <div class="overflow-x-auto"><table class="mt-3 w-full text-left text-sm">
             <thead><tr><th class="p-2">Account</th><th class="p-2">Action</th><th class="p-2">Status</th><th class="p-2">Requested (UTC)</th></tr></thead>
             <tbody class="divide-y">
