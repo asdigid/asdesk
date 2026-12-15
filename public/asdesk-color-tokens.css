@@ -431,7 +431,7 @@ body[data-customer-role="client"] .customer-main-footer a {
     color: var(--color-text-secondary);
 }
 
-body:is(.asdig-admin-panel, [data-customer-role="client"])
+body:is(.asdig-admin-panel, [data-customer-role="client"], [data-customer-role="reseller"])
 :is([data-asdig-navigation], .customer-sidebar) nav :is(a, summary):is([aria-current="page"], [aria-current="true"], [aria-current="location"], summary.bg-blue-50) {
     background-color: var(--color-active-bg) !important;
     color: var(--color-link) !important;

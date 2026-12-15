@@ -7,6 +7,11 @@
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
 </button>
 <style>
+    :is(.customer-sidebar, .customer-menu-toggle, .customer-sidebar-collapse) {
+        --customer-accent: var(--color-link);
+        --customer-soft: var(--color-active-bg);
+    }
+
     .customer-menu-toggle[data-client-menu-icon] {
         box-sizing: border-box;
         width: 40px;
