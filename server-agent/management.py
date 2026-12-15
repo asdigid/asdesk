@@ -735,8 +735,13 @@ class Manager:
             from mail_scope import authorized_reseller
             if not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'contact', allow_suspended=True):
                 raise ValueError('Reseller contact-edit authorization changed.')
-        if not administrator and not any((client_data_action, delegated_ssl, delegated_ip, delegated_contact)):
-            privilege = {'credentials': 'credentials', 'suspend': 'suspend', 'resume': 'suspend', 'edit': 'package'}.get(action)
+        delegated_package = not administrator and action == 'edit' and not delegated_ssl and not delegated_contact
+        if delegated_package:
+            from mail_scope import authorized_reseller
+            if not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'package', allow_suspended=True):
+                raise ValueError('Reseller package assignment authorization changed.')
+        if not administrator and not any((client_data_action, delegated_ssl, delegated_ip, delegated_contact, delegated_package)):
+            privilege = {'credentials': 'credentials', 'suspend': 'suspend', 'resume': 'suspend'}.get(action)
             if not privilege or self.agent.sql(
                 'SELECT COUNT(*) FROM resellers r JOIN users u ON u.id=r.login_user_id '
                 'JOIN hosting_accounts h ON h.reseller_id=r.id WHERE u.is_admin=0 AND u.is_active=1 AND r.is_active=1 '

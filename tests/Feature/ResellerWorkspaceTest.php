@@ -243,6 +243,14 @@ class ResellerWorkspaceTest extends TestCase
         $this->postJson(route('reseller.accounts.packages.store'), [...$payload, 'name' => 'Global Package'])->assertCreated();
         $this->patchJson(route('reseller.accounts.packages.update', ['edit' => $owned->id]), [...$payload, 'name' => 'Global Revision'])->assertOk();
         $this->assertFalse($reseller->fresh()->allows('package'));
+        $this->actingAs($admin)->post(route('admin.resellers.navigation.update'), [
+            'navigation' => $navigation, 'reseller_package_assignment_enabled' => '1',
+        ])->assertRedirect();
+        $this->assertTrue($reseller->fresh()->allows('package'));
+        $account = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $this->actingAs($login)->postJson(route('reseller.accounts.operate', $account), [
+            'action' => 'package', 'hosting_package_id' => $approved->id,
+        ])->assertAccepted();
 
     }
 

@@ -13,6 +13,7 @@ final class PanelFeatureSettings
         'php_version' => 'reseller_php_version_enabled',
         'ssh' => 'reseller_ssh_enabled',
         'package_management' => 'reseller_package_management_enabled',
+        'package' => 'reseller_package_assignment_enabled',
     ];
 
     public const RESELLER_NAVIGATION = [

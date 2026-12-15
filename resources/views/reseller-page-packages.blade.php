@@ -1,10 +1,10 @@
 @extends('reseller-layout')
 @section('title', 'Packages')
 @section('content')
-<div class="flex flex-wrap items-center justify-between gap-3">
+<div data-reseller-account-heading class="flex flex-wrap items-center justify-between gap-3">
     <div><h1 class="text-xl font-semibold">Packages</h1><p class="mt-1">Manage reusable hosting limits for customer accounts.</p></div>
     @if ($reseller->allows('package_management'))
-        <a class="customer-primary rounded-lg px-3 py-2 font-semibold" data-package-editor href="{{ route('reseller.accounts.packages', ['create' => 1], absolute: false) }}">Add Package</a>
+        <a class="rounded-lg bg-blue-600 text-sm font-semibold text-white" data-account-list-create data-package-editor href="{{ route('reseller.accounts.packages', ['create' => 1], absolute: false) }}">Add Package</a>
     @endif
 </div>
 <form method="get" action="{{ route('reseller.accounts.packages', absolute: false) }}" data-package-filter>

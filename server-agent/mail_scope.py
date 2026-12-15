@@ -20,9 +20,10 @@ def authorized_reseller(agent, actor, account_id, capability, *, allow_suspended
             or type(account_id) is not int or not 1 <= account_id < 10**18
             or capability not in ('dns_edit', 'ssl', 'backup', 'dedicated_ip', 'contact', 'create', 'package', 'ssh')):
         return False
-    global_ssh = (
-        " OR COALESCE((SELECT reseller_ssh_enabled FROM asdig_panel_feature_settings WHERE id=1),0)=1"
-        if capability == 'ssh' else ""
+    global_setting = {'ssh': 'reseller_ssh_enabled', 'package': 'reseller_package_assignment_enabled'}.get(capability)
+    global_grant = (
+        " OR COALESCE((SELECT " + global_setting + " FROM asdig_panel_feature_settings WHERE id=1),0)=1"
+        if global_setting else ""
     )
     query = (
         "SELECT COUNT(*) FROM hosting_accounts a JOIN resellers r ON r.id=a.reseller_id"
@@ -37,7 +38,7 @@ def authorized_reseller(agent, actor, account_id, capability, *, allow_suspended
         " WHERE h.id=rr.hosting_account_id AND h.login_user_id=u.id)))"
         " ORDER BY (rr.login_user_id IS NULL),rr.id LIMIT 1)"
         " AND (JSON_CONTAINS(CASE WHEN f.id IS NULL THEN r.privileges ELSE f.capabilities END,"
-        + agent.sql_text(json.dumps(capability)) + ")=1" + global_ssh + ")"
+        + agent.sql_text(json.dumps(capability)) + ")=1" + global_grant + ")"
     )
     return agent.sql(query) == '1'
 

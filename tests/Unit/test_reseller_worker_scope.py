@@ -21,7 +21,8 @@ class Database:
             CREATE TABLE hosting_feature_sets (id INT, capabilities TEXT);
             CREATE TABLE resellers (id INT, login_user_id INT, hosting_account_id INT,
                 is_active INT, login_enabled INT, hosting_feature_set_id INT, privileges TEXT);
-            CREATE TABLE asdig_panel_feature_settings (id INT, resellers_enabled INT, reseller_ssh_enabled INT DEFAULT 0);
+            CREATE TABLE asdig_panel_feature_settings (id INT, resellers_enabled INT, reseller_ssh_enabled INT DEFAULT 0,
+                reseller_package_assignment_enabled INT DEFAULT 0);
             INSERT INTO users VALUES (1, 1, 0, NULL), (2, 1, 0, NULL);
             INSERT INTO hosting_accounts VALUES (10, 5, NULL, 'active'), (11, 6, NULL, 'active'),
                 (12, NULL, 2, 'active');
@@ -81,11 +82,22 @@ class ResellerWorkerScopeTest(unittest.TestCase):
     def test_global_ssh_keeps_account_scope_and_can_be_disabled(self):
         database = Database()
         self.addCleanup(database.connection.close)
-        database.connection.execute("INSERT INTO asdig_panel_feature_settings VALUES (1, 1, 1)")
+        database.connection.execute("INSERT INTO asdig_panel_feature_settings (id, resellers_enabled, reseller_ssh_enabled) VALUES (1, 1, 1)")
         self.assertTrue(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
         self.assertFalse(scope.authorized_reseller(database, 2, 10, 'ssh', allow_pending=True))
         database.connection.execute("UPDATE asdig_panel_feature_settings SET reseller_ssh_enabled=0")
         self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
+
+    def test_global_package_assignment_keeps_account_scope(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'package'))
+        database.connection.execute(
+            "INSERT INTO asdig_panel_feature_settings (id, resellers_enabled, reseller_package_assignment_enabled) VALUES (1, 1, 1)")
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'package'))
+        self.assertFalse(scope.authorized_reseller(database, 2, 10, 'package'))
+        database.connection.execute("UPDATE asdig_panel_feature_settings SET reseller_package_assignment_enabled=0")
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'package'))
 
     def test_revoked_login_or_reassigned_account_blocks_execution(self):
         database = Database()
