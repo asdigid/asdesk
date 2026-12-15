@@ -26,6 +26,15 @@
                     <td class="p-2">{{ $usageReport['disk']['samples']->has($account->id) ? number_format($usageReport['disk']['samples'][$account->id] / 1048576, 2) : 'Unavailable' }}</td>
                     <td class="p-2">{{ $usageReport['bandwidth']['samples']->has($account->id) ? number_format($usageReport['bandwidth']['samples'][$account->id] / 1073741824, 2) : 'Unavailable' }}</td>
                     <td class="space-y-2 p-2">
+                        @if ($reseller->allows('dns_view') || $reseller->allows('dns_edit'))
+                            <a class="mr-2 underline" href="{{ route('reseller.hosting.show', ['account' => $account, 'tab' => 'dns']) }}">DNS Zones</a>
+                        @endif
+                        @if ($reseller->allows('ssl'))
+                            <a class="mr-2 underline" href="{{ route('reseller.hosting.show', ['account' => $account, 'tab' => 'ssl']) }}">SSL / TLS</a>
+                        @endif
+                        @if ($reseller->allows('backup') && $account->clientBackupEnabled() && in_array($account->status, ['active', 'ssl_pending'], true))
+                            <form method="POST" action="{{ route('reseller.hosting.backup.store', $account) }}">@csrf<button>Run backup</button></form>
+                        @endif
                         @if($reseller->allows('suspend') && in_array($account->status, ['active', 'ssl_pending', 'suspended'], true))
                             <form method="post" action="{{ route('reseller.accounts.operate', $account->id) }}">
                                 @csrf<button class="text-blue-700 underline" name="action" value="{{ $account->status === 'suspended' ? 'resume' : 'suspend' }}">{{ $account->status === 'suspended' ? 'Reactivate' : 'Suspend' }}</button>
@@ -58,9 +67,12 @@
         </table></div>
         <div class="mt-3">{{ $accounts->links() }}</div>
     </section>
-    @if($reseller->allows('create') && $remaining !== 0)
+    @if($reseller->allows('create'))
         <section id="create-account" class="rounded-xl border bg-white p-5">
             <h2 class="font-semibold">Create hosting account</h2>
+            @if ($remaining === 0)
+                <p>All account slots are in use.</p>
+            @else
             <form method="post" action="{{ route('reseller.accounts.store') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
                 @csrf
                 @foreach(['contact_name' => 'Contact name', 'contact_email' => 'Contact email', 'username' => 'Username', 'primary_domain' => 'Primary domain'] as $name => $label)
@@ -82,6 +94,46 @@
                 <label><input type="checkbox" name="ssl_requested" value="1" @checked(old('ssl_requested'))> Request SSL</label>
                 <div><button class="rounded-lg bg-blue-600 px-4 py-2 text-white">Queue provisioning</button></div>
             </form>
+            @endif
+        </section>
+    @endif
+    <section id="approved-packages">
+        <h2>Approved Packages</h2>
+        @forelse ($packages as $package)
+            <p class="mb-2"><strong>{{ $package->name }}</strong> · Disk {{ $package->disk_space_mb ? $package->disk_space_mb.' MiB' : 'Unlimited' }} · Bandwidth {{ $package->bandwidth_gb ? $package->bandwidth_gb.' GiB' : 'Unlimited' }}</p>
+        @empty
+            <p>No hosting packages have been approved.</p>
+        @endforelse
+    </section>
+    <section id="nameservers">
+        <h2>Nameservers</h2>
+        <p class="mb-3">Defaults for new accounts. Register glue records at your registrar if the nameserver is inside the domain it serves.</p>
+        @if ($reseller->allows('nameservers'))
+            <form method="POST" action="{{ route('reseller.nameservers.save') }}" class="flex flex-wrap items-end gap-3">
+                @csrf
+                <label>Primary <input class="block" name="ns1" maxlength="253" value="{{ old('ns1', $reseller->nameservers[0] ?? '') }}"></label>
+                <label>Secondary <input class="block" name="ns2" maxlength="253" value="{{ old('ns2', $reseller->nameservers[1] ?? '') }}"></label>
+                <button>Save nameservers</button>
+            </form>
+        @else
+            <p>{{ $reseller->nameservers ? implode(' · ', $reseller->nameservers) : 'Server defaults' }}</p>
+        @endif
+    </section>
+    <section id="ip-assignment">
+        <h2>IP Assignment</h2>
+        <p>Shared provisioning IP · {{ $reseller->shared_ip ?? $sharedIp ?? 'Unavailable' }}</p>
+        <p class="mt-2">Contact Admin for a dedicated IP or changes to an existing account IP.</p>
+    </section>
+    @if ($backups !== null)
+        <section id="backups">
+            <h2>Backups &amp; Restore</h2>
+            <p class="mb-3">Run a backup from the account list and review its progress here. Contact Admin to request a restore.</p>
+            @forelse ($backups as $backup)
+                <p>{{ $backup->account_username }} · {{ ucfirst($backup->status) }} · {{ $backup->created_at }} UTC</p>
+            @empty
+                <p>No backups found.</p>
+            @endforelse
+            {{ $backups->links() }}
         </section>
     @endif
     <section id="operations" class="rounded-xl border bg-white p-5">
@@ -99,7 +151,9 @@
         {{ $operations->links() }}
     </section>
     <section id="profile" class="rounded-xl border bg-white p-5">
-        <h2 class="font-semibold">Change panel password</h2>
+        <h2 class="font-semibold">Account Settings</h2>
+        <p class="mb-3 text-sm">Panel sign-in email · {{ request()->user()->email }}</p>
+        <h3 class="font-semibold">Change panel password</h3>
         <form method="post" action="{{ route('reseller.password.update') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
             @csrf
             <label>Current password<input type="password" name="current_password" autocomplete="current-password" required class="block w-full rounded border p-2"></label>

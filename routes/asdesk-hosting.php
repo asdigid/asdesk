@@ -15,10 +15,12 @@ use App\Http\Controllers\HostingPackageController;
 use App\Http\Controllers\MongoBrowserController;
 use App\Http\Controllers\NativeRecoveryController;
 use App\Http\Controllers\ResellerController;
+use App\Http\Controllers\ResellerHostingController;
 use App\Http\Controllers\ResellerLifecycleController;
 use App\Http\Controllers\ResellerPackageController;
 use App\Http\Controllers\ResellerPortalController;
 use App\Http\Controllers\ResellerSettingsController;
+use App\Http\Controllers\SupportTicketController;
 use App\Http\Middleware\RequireResellerWorkspace;
 use App\Http\Middleware\RespectPanelMaintenance;
 use App\Models\HostingAccount;
@@ -129,6 +131,18 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
     Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/', [ResellerPortalController::class, 'index'])->name('dashboard');
         Route::post('appearance', [ClientSettingsController::class, 'updateResellerAppearance'])->middleware('throttle:10,1')->name('appearance.update');
+        Route::get('hosting/{account}', [ResellerHostingController::class, 'show'])->whereNumber('account')->name('hosting.show');
+        Route::post('hosting/{account}/dns/{zone}', [ResellerHostingController::class, 'dnsRecord'])
+            ->whereNumber(['account', 'zone'])->middleware('throttle:20,1')->name('hosting.dns.store');
+        Route::post('hosting/{account}/ssl', [ResellerHostingController::class, 'ssl'])
+            ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.ssl.store');
+        Route::post('hosting/{account}/backup', [ResellerHostingController::class, 'backup'])
+            ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.backup.store');
+        Route::post('nameservers', [ResellerHostingController::class, 'nameservers'])->name('nameservers.save');
+        Route::get('support', [SupportTicketController::class, 'index'])->name('support.index');
+        Route::get('support/{ticket}', [SupportTicketController::class, 'index'])->whereNumber('ticket')->name('support.show');
+        Route::post('support/{ticket}', [SupportTicketController::class, 'update'])
+            ->whereNumber('ticket')->middleware('throttle:30,1')->name('support.update');
         Route::post('password', [ResellerPortalController::class, 'changePassword'])->middleware('throttle:5,1')->name('password.update');
         Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
         Route::post('accounts', [HostingAccountController::class, 'store'])->middleware('throttle:5,1')->name('accounts.store');

@@ -1314,6 +1314,30 @@ class Worker:
             elif self.operation['action'] == 'client_ssl_inventory':
                 if type(actor) is not int or actor<1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=0 AND is_active=1')!='1':
                     raise ValueError('Requesting client is no longer authorized.')
+            elif self.operation['action'] == 'ssl_website_renew':
+                candidate = self.operation['payload']
+                candidate = json.loads(candidate) if isinstance(candidate, str) else candidate
+                if not isinstance(candidate, dict):
+                    raise ValueError('Invalid renewal request.')
+                if 'reseller_account' in candidate:
+                    scope_path = ROOT / 'mail_scope.py'
+                    self.a.trusted_chain(scope_path)
+                    loader = importlib.util.spec_from_file_location('asdesk_ssl_reseller_scope', scope_path)
+                    scope = importlib.util.module_from_spec(loader)
+                    loader.loader.exec_module(scope)
+                    account = candidate['reseller_account']
+                    target = re.fullmatch(r'(account|site)-([1-9][0-9]{0,17})', str(candidate.get('target', '')))
+                    if not target or not scope.authorized_reseller(self.a, actor, account, 'ssl'):
+                        raise ValueError('Reseller certificate authorization changed.')
+                    kind, identifier = target.groups()
+                    if ((kind == 'account' and int(identifier) != account) or
+                            (kind == 'site' and self.a.sql("SELECT COUNT(*) FROM hosting_domains WHERE id="
+                             + identifier + " AND hosting_account_id=" + str(account)
+                             + " AND kind IN ('addon','subdomain') AND status='active'") != '1')):
+                        raise ValueError('Certificate target is outside the assigned account.')
+                    self.operation['payload'] = {k: v for k, v in candidate.items() if k != 'reseller_account'}
+                elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':
+                    raise ValueError('Requesting administrator is no longer authorized.')
             elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':
                 raise ValueError('Requesting administrator is no longer authorized.')
             payload = self.operation['payload']

@@ -15,6 +15,11 @@ class HostingFeatureSet extends Model
     use HasFactory;
 
     public const CAPABILITIES = [
+        'dns_view' => 'View customer DNS zones',
+        'dns_edit' => 'Edit customer DNS records',
+        'ssl' => 'Manage customer SSL certificates',
+        'support' => 'Handle and escalate customer support tickets',
+        'nameservers' => 'Manage default nameservers',
         'create' => 'Create hosting accounts',
         'backup' => 'Offer account backups',
         'credentials' => 'Reset hosting passwords',

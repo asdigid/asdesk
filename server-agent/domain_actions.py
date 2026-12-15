@@ -71,7 +71,13 @@ class DomainActions:
         if op['action'] not in ('ssl','edit_root','delete') or op['status']!='queued':raise ValueError('Invalid queued operation.')
         data=payload(op['payload']);row=self.w.record(self.m.identifier(op['hosting_domain_id']))
         if row['status'] not in ('active','ssl_pending','dns_pending') or row['kind'] not in ('subdomain','addon','alias'):raise ValueError('Domain is not ready for management.')
-        p,parent=self.w.validate(row,actor=actor,removing_alias=row['kind']=='alias' and op['action']=='delete')
+        if op['action']=='ssl' and set(data['changes'])=={'reseller_account'}:
+            if self.m.identifier(data['changes']['reseller_account']) != row['hosting_account_id']:
+                raise ValueError('Reseller certificate account changed.')
+            p,parent=self.w.validate(row,actor=actor,reseller_ssl=True)
+            data=dict(data,changes={})
+        else:
+            p,parent=self.w.validate(row,actor=actor,removing_alias=row['kind']=='alias' and op['action']=='delete')
         before={key:row[key] for key in ('id','hosting_account_id','name','kind','document_root','php_version','ssl_requested','parent_domain')}
         before['ssl_requested']=bool(before['ssl_requested'])
         # Queued pre-upgrade primary-parent requests did not carry parent_domain.

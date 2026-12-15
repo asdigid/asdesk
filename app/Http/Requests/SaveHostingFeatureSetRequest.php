@@ -20,7 +20,7 @@ class SaveHostingFeatureSetRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:80', Rule::unique('hosting_feature_sets', 'name')->ignore($this->route('hosting_feature_set'))],
-            'capabilities' => ['sometimes', 'array', 'list', 'max:4'],
+            'capabilities' => ['sometimes', 'array', 'list', 'max:'.count(HostingFeatureSet::CAPABILITIES)],
             'capabilities.*' => ['required', 'string', 'distinct', Rule::in(array_keys(HostingFeatureSet::CAPABILITIES))],
         ];
     }

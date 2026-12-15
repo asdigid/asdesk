@@ -26,8 +26,12 @@ class ResellerPortalController extends Controller
         return view('reseller-portal', [
             'reseller' => $reseller,
             'canOpenClient' => $request->user()->canAccessWorkspace('client'),
+            'sharedIp' => (json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true)['primary_ip'] ?? null),
+            'backups' => $reseller->allows('backup') ? AccountOperation::query()->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
+                ->where('action', 'backup')->latest('id')->paginate(15, ['id', 'account_username', 'status', 'created_at'], 'backups')->withQueryString() : null,
             'usageReport' => ResellerUsage::report($reseller),
             'operations' => AccountOperation::query()->where('requested_by', $request->user()->id)
+                ->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
                 ->latest('id')->paginate(15, ['id', 'account_username', 'action', 'status', 'created_at'], 'operations')->withQueryString(),
             'accounts' => $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString(),
             'packages' => HostingPackage::query()->whereIn('id', $reseller->approved_packages ?? [])

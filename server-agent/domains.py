@@ -210,10 +210,15 @@ class Domains:
         temporary=path.parent/('.domain-'+os.urandom(8).hex())
         self.a.create_file(temporary,json.dumps(data,indent=2)+'\n',0o600);os.replace(str(temporary),str(path))
 
-    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False):
+    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False,reseller_ssl=False):
         actor=identifier(row['created_by'] if actor is None else actor)
         owner_id=identifier(row['hosting_account_id'])
-        if not authorized_actor(self.a,actor,owner_id):
+        if reseller_ssl:
+            scope = load('asdig_domain_reseller_scope', ROOT/'mail_scope.py')
+            allowed = row['kind'] in ('addon', 'subdomain') and scope.authorized_reseller(self.a, actor, owner_id, 'ssl')
+        else:
+            allowed = authorized_actor(self.a,actor,owner_id)
+        if not allowed:
             raise ValueError('The requester is not authorized for this hosting account.')
         account=self.manager.row(owner_id)
         if account['status'] not in ('active','ssl_pending'):raise ValueError('Owning account is not active.')
@@ -233,7 +238,7 @@ class Domains:
             raw=self.a.sql("SELECT id FROM hosting_domains WHERE kind='addon' AND status IN ('active','ssl_pending','dns_pending') AND hosting_account_id="+str(parent.account_id)+" AND CAST(name AS BINARY)=0x"+row['parent_domain'].encode().hex())
             if not re.fullmatch(r'[1-9][0-9]*',raw):raise ValueError('Selected addon parent is not ready or does not belong to this account.')
             parent_row=self.record(int(raw))
-            parent_plan,_=self.validate(parent_row,actor=actor,restore_operation=restore_operation)
+            parent_plan,_=self.validate(parent_row,actor=actor,restore_operation=restore_operation,reseller_ssl=reseller_ssl)
             state_path=self.state/(raw+'.json');self.a.root_owned(state_path,True)
             parent_journal=json.loads(state_path.read_text())
             parent_tls=parent_journal.get('stage')=='active' and parent_plan['ssl_requested']

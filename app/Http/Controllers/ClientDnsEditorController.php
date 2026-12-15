@@ -7,18 +7,36 @@ use App\Models\DnsOperation;
 use App\Models\DnsZone;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
+use App\Models\Reseller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ClientDnsEditorController extends Controller
 {
-    public function ownedZone(Request $request, int $id): DnsZone
+    private function accountIds(Request $request, bool $write = false): Collection
+    {
+        if ($request->routeIs('reseller.hosting.*')) {
+            $reseller = Reseller::forLogin($request->user(), $write);
+            abort_unless($reseller->allows('dns_view') || $reseller->allows('dns_edit'), 403);
+            abort_if($write && ! $reseller->allows('dns_edit'), 403);
+
+            return $reseller->accounts()->whereKey((int) $request->route('account'))
+                ->whereIn('status', ['active', 'ssl_pending'])->pluck('id');
+        }
+
+        return $request->user()->clientAccounts()->whereIn('status', ['active', 'ssl_pending'])->pluck('id');
+    }
+
+    public function ownedZone(Request $request, int $id, bool $write = false): DnsZone
     {
         abort_unless($request->user()?->is_active && ! $request->user()->is_admin, 403);
-        $ids = $request->user()->clientAccounts()->whereIn('status', ['active', 'ssl_pending'])->pluck('id');
-        $names = HostingAccount::whereIn('id', $ids)->pluck('primary_domain')->merge(HostingDomain::whereIn('hosting_account_id', $ids)->whereIn('kind', ['addon', 'subdomain', 'alias'])->whereIn('status', ['active', 'ssl_pending', 'dns_pending'])->pluck('name'));
+        $ids = $this->accountIds($request, $write);
+        $names = HostingAccount::whereIn('id', $ids)->pluck('primary_domain')->merge(HostingDomain::whereIn('hosting_account_id', $ids)->whereIn('kind', $request->routeIs('reseller.hosting.dns.*') ? ['addon', 'subdomain'] : ['addon', 'subdomain', 'alias'])->whereIn('status', ['active', 'ssl_pending', 'dns_pending'])->pluck('name'));
 
         return DnsZone::whereIn('name', $names)->where('message', '<>', 'Zone deleted from this server.')->findOrFail($id);
     }
@@ -28,7 +46,16 @@ class ClientDnsEditorController extends Controller
         if (! $zone->editable || ! preg_match('/\A[a-f0-9]{64}\z/', $zone->revision ?? '')) {
             return false;
         }
-        $ids = $request->user()->clientAccounts()->whereIn('status', ['active', 'ssl_pending'])->pluck('id');
+
+        return $this->zoneIsExclusive($request, $zone);
+    }
+
+    public function zoneIsExclusive(Request $request, DnsZone $zone): bool
+    {
+        $ids = $this->accountIds($request);
+        if ($ids->isEmpty()) {
+            return false;
+        }
         $others = HostingAccount::whereNotIn('id', $ids)->pluck('primary_domain')->merge(HostingDomain::whereNotIn('hosting_account_id', $ids)->pluck('name'));
         foreach ($others as $name) {
             $name = strtolower(rtrim($name, '.'));
@@ -40,11 +67,12 @@ class ClientDnsEditorController extends Controller
         return true;
     }
 
-    public function store(Request $request, int $zone)
+    public function store(Request $request, int $zone): JsonResponse|RedirectResponse
     {
         $this->ownedZone($request, $zone);
+        $delegated = $request->routeIs('reseller.hosting.dns.*');
         $input = $request->validate([
-            'action' => ['required', Rule::in(['add', 'edit', 'delete', 'multi_add', 'bulk_delete', 'text_edit'])],
+            'action' => ['required', Rule::in($delegated ? ['add', 'edit', 'delete'] : ['add', 'edit', 'delete', 'multi_add', 'bulk_delete', 'text_edit'])],
             'revision' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'record_id' => ['required_if:action,edit,delete', 'nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'name' => ['required_if:action,add,edit', 'nullable', 'string', 'max:254', 'not_regex:/[\x00-\x20\x7f]/'],
@@ -58,9 +86,12 @@ class ClientDnsEditorController extends Controller
             'acknowledge' => ['accepted_if:action,bulk_delete,text_edit'],
             'confirmation' => ['required_if:action,delete,bulk_delete', 'nullable', Rule::in(['DELETE'])],
         ]);
-        $operation = DB::transaction(function () use ($request, $zone, $input) {
+        $operation = DB::transaction(function () use ($request, $zone, $input, $delegated) {
+            if ($delegated) {
+                HostingAccount::query()->whereKey((int) $request->route('account'))->lockForUpdate()->firstOrFail();
+            }
+            $this->ownedZone($request, $zone, $delegated);
             $current = DnsZone::lockForUpdate()->findOrFail($zone);
-            $this->ownedZone($request, $zone);
             abort_unless($this->canEdit($request, $current), 403);
             if (! hash_equals($current->revision, $input['revision'])) {
                 throw ValidationException::withMessages(['revision' => 'DNS records changed. Refresh and review again.']);
@@ -91,8 +122,19 @@ class ClientDnsEditorController extends Controller
             };
             WorkerWake::afterCommit('dns');
 
-            return DnsOperation::create(['dns_zone_id' => $zone, 'zone_name' => $current->name, 'requested_by' => $request->user()->id, 'action' => $input['action'], 'status' => 'queued', 'stage' => 'queued', 'message' => 'Waiting for DNS worker.', 'payload' => ['revision' => $current->revision, 'record_id' => in_array($input['action'], ['edit', 'delete'], true) ? $input['record_id'] : null, 'record' => $record]]);
+            $operation = DnsOperation::create(['dns_zone_id' => $zone, 'zone_name' => $current->name, 'requested_by' => $request->user()->id, 'action' => $input['action'], 'status' => 'queued', 'stage' => 'queued', 'message' => 'Waiting for DNS worker.', 'payload' => ['revision' => $current->revision, 'record_id' => in_array($input['action'], ['edit', 'delete'], true) ? $input['record_id'] : null, 'record' => $record, ...($delegated ? ['reseller_account' => (int) $request->route('account')] : [])]]);
+            if ($delegated) {
+                Reseller::forLogin($request->user())->record($request->user()->id,
+                    'DNS '.$input['action'].' queued for '.$current->name.' (#'.$operation->id.')');
+            }
+
+            return $operation;
         });
+
+        if ($delegated) {
+            return to_route('reseller.hosting.show', ['account' => $request->route('account'), 'tab' => 'dns'])
+                ->with('status', 'DNS change queued as operation #'.$operation->id.'.');
+        }
 
         return response()->json(['progress_url' => route('client.dns-editor.progress', $operation->id, absolute: false)], 202)->header('Cache-Control', 'no-store, private');
     }

@@ -37,7 +37,7 @@ class ZoneManager:
         self.a.sql('UPDATE '+table+' SET '+','.join(k+'='+self.sql_value(v) for k,v in values.items())+',updated_at=UTC_TIMESTAMP() WHERE id='+str(row_id))
 
 
-    def authorize_client(self, op):
+    def authorize_client(self, op, reseller_account=None):
         if op['action'] not in ('add','edit','delete','multi_add','bulk_delete','text_edit'):
             raise ValueError('Client DNS action is not permitted.')
         self.h.hostname(op['zone_name'])
@@ -49,6 +49,12 @@ class ZoneManager:
                "(u.linux_hosting_account_id IS NULL AND (a.login_user_id=u.id OR "
                "(a.login_user_id IS NULL AND EXISTS (SELECT 1 FROM resellers r WHERE r.hosting_account_id=a.id AND r.login_user_id=u.id AND r.is_active=1)))))")
         owned = "SELECT a.id FROM hosting_accounts a JOIN users u ON u.id="+str(actor)+" WHERE "+own
+        if reseller_account is not None:
+            scope = load('asdig_dns_reseller_scope', ROOT/'mail_scope.py')
+            if (op['action'] not in ('add', 'edit', 'delete')
+                    or not scope.authorized_reseller(self.a, actor, reseller_account, 'dns_edit')):
+                raise ValueError('Reseller DNS authorization changed.')
+            owned = 'SELECT id FROM hosting_accounts WHERE id=' + str(reseller_account)
         exact = "SELECT COUNT(*) FROM (SELECT CONVERT(a.primary_domain USING utf8mb4) COLLATE utf8mb4_unicode_ci AS name FROM hosting_accounts a WHERE a.id IN ("+owned+") UNION ALL SELECT CONVERT(d.name USING utf8mb4) COLLATE utf8mb4_unicode_ci FROM hosting_domains d WHERE d.hosting_account_id IN ("+owned+") AND d.kind IN ('addon','subdomain') AND d.status IN ('active','ssl_pending','dns_pending')) x WHERE x.name="+zone
         if int(self.a.sql(exact)) < 1:
             raise ValueError('DNS zone ownership changed or the client is inactive.')
@@ -637,11 +643,20 @@ class ZoneManager:
         identifier=op['id'];zone=op['zone_name']
         if type(identifier)is not int or identifier<1 or type(op['requested_by'])is not int or op['requested_by']<1:raise ValueError('Invalid operation identity.')
         administrator = self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(op['requested_by'])+' AND is_admin=1 AND is_active=1') == '1'
-        if not administrator:
-            self.authorize_client(op)
-        if op['status']!='queued' or op['action'] not in ('add','edit','delete','multi_add','bulk_delete','text_edit','create_zone','restore_preview','restore_zone','delete_zone'):raise ValueError('Invalid DNS action.')
         data=op['payload']
         if isinstance(data,str):data=json.loads(data)
+        reseller_account = None
+        if isinstance(data, dict) and 'reseller_account' in data:
+            data = dict(data)
+            reseller_account = data.pop('reseller_account')
+            if administrator or type(reseller_account) is not int:
+                raise ValueError('Invalid reseller DNS scope.')
+        if not administrator:
+            if reseller_account is None:
+                self.authorize_client(op)
+            else:
+                self.authorize_client(op, reseller_account)
+        if op['status']!='queued' or op['action'] not in ('add','edit','delete','multi_add','bulk_delete','text_edit','create_zone','restore_preview','restore_zone','delete_zone'):raise ValueError('Invalid DNS action.')
         if op['action']=='create_zone':
             self.create_zone(identifier,zone,data)
             return
@@ -678,7 +693,10 @@ class ZoneManager:
                         message='DNS restore preview validated.', finished_at=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime()))
             return
         if not administrator:
-            self.authorize_client(op)
+            if reseller_account is None:
+                self.authorize_client(op)
+            else:
+                self.authorize_client(op, reseller_account)
         journal=self.state/str(identifier);journal.mkdir(mode=0o700)
         self.a.create_file(journal/'before.zone',path.read_text(),0o600)
         self.a.create_file(journal/'before-canonical.zone',text,0o600)

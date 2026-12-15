@@ -508,6 +508,23 @@ class AccountOperationController extends Controller
         return $this->enqueue($account, $action, $changes, '', $actor);
     }
 
+    public function enqueueDelegatedBackup(HostingAccount $account, int $actor): AccountOperation
+    {
+        return $this->enqueue($account, 'backup', ['reseller_backup' => true], '', $actor);
+    }
+
+    public function enqueueDelegatedSsl(HostingAccount $account, int $actor): AccountOperation
+    {
+        if ($account->ssl_requested) {
+            return $this->enqueue($account, 'ssl', [], '', $actor);
+        }
+
+        return $this->enqueue($account, 'edit', array_replace($this->currentEditableSettings($account), [
+            'ssl_requested' => true,
+            'reseller_ssl' => true,
+        ]), '', $actor);
+    }
+
     public function enqueueScheduledBackup(HostingAccount $account, int $administratorId): AccountOperation
     {
         return $this->enqueue($account, 'backup', ['scheduled' => true], '', $administratorId);

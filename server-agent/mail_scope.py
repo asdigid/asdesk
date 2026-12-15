@@ -1,4 +1,7 @@
 """Database actor ownership checks shared by the client gateway and SQL queue."""
+import json
+
+
 def authorized_actor(agent, actor, account_id, *, client_only=False):
     if type(actor) is not int or not 1 <= actor < 10**18 or type(account_id) is not int or not 1 <= account_id < 10**18:
         return False
@@ -10,6 +13,29 @@ def authorized_actor(agent, actor, account_id, *, client_only=False):
         + "(u.linux_hosting_account_id IS NULL AND (a.login_user_id=u.id OR "
         + "(a.login_user_id IS NULL AND EXISTS (SELECT 1 FROM resellers r WHERE r.hosting_account_id=a.id AND r.login_user_id=u.id AND r.is_active=1)))))))")
     return agent.sql(query) == '1'
+
+def authorized_reseller(agent, actor, account_id, capability):
+    """Check current reseller delegation before a privileged queue action."""
+    if (type(actor) is not int or not 1 <= actor < 10**18
+            or type(account_id) is not int or not 1 <= account_id < 10**18
+            or capability not in ('dns_edit', 'ssl', 'backup')):
+        return False
+    query = (
+        "SELECT COUNT(*) FROM hosting_accounts a JOIN resellers r ON r.id=a.reseller_id"
+        " JOIN users u ON u.id=" + str(actor) +
+        " LEFT JOIN hosting_feature_sets f ON f.id=r.hosting_feature_set_id"
+        " WHERE a.id=" + str(account_id) + " AND a.status IN ('active','ssl_pending')"
+        " AND u.is_active=1 AND u.is_admin=0 AND u.linux_hosting_account_id IS NULL"
+        " AND COALESCE((SELECT resellers_enabled FROM asdig_panel_feature_settings WHERE id=1),1)=1"
+        " AND r.id=(SELECT rr.id FROM resellers rr WHERE rr.is_active=1 AND rr.login_enabled=1"
+        " AND (rr.login_user_id=u.id OR (rr.login_user_id IS NULL AND EXISTS (SELECT 1 FROM hosting_accounts h"
+        " WHERE h.id=rr.hosting_account_id AND h.login_user_id=u.id)))"
+        " ORDER BY (rr.login_user_id IS NULL),rr.id LIMIT 1)"
+        " AND JSON_CONTAINS(CASE WHEN f.id IS NULL THEN r.privileges ELSE f.capabilities END,"
+        + agent.sql_text(json.dumps(capability)) + ")=1"
+    )
+    return agent.sql(query) == '1'
+
 
 CLIENT_ACTIONS = frozenset(['check', 'rdns_check', 'domain_create', 'domain_route', 'domain_delete', 'dkim_prepare', 'dns_check', 'mailbox_create', 'mailbox_password', 'mailbox_quota', 'mailbox_suspend', 'mailbox_resume', 'mailbox_delete', 'mailbox_delegate_update', 'mailbox_delegate_revoke', 'alias_create', 'alias_update', 'alias_delete', 'mailbox_auto_forward', 'mailbox_autoresponder', 'mailbox_explore', 'mailbox_sending_limit'])
 

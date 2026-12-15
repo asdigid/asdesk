@@ -46,7 +46,7 @@ class ResellerSettingsController extends Controller
             'account_limit' => 'required_if:mode,profile|nullable|integer|min:0|max:1000000',
             'disk_quota_mb' => 'required_if:mode,profile|nullable|integer|min:0|max:2147483647',
             'bandwidth_limit_gb' => 'required_if:mode,profile|nullable|integer|min:0|max:2147483647',
-            'privileges' => 'sometimes|array|list|max:4',
+            'privileges' => ['sometimes', 'array', 'list', 'max:'.count(Reseller::PRIVILEGES)],
             'privileges.*' => ['required', 'distinct', Rule::in(array_keys(Reseller::PRIVILEGES))],
             'approved_packages' => 'sometimes|array|list|max:100',
             'approved_packages.*' => ['required', 'integer', 'distinct', Rule::exists('hosting_packages', 'id')->where('is_active', true)],

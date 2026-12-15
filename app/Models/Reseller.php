@@ -17,6 +17,11 @@ use Illuminate\Validation\ValidationException;
 class Reseller extends Model
 {
     public const PRIVILEGES = [
+        'dns_view' => 'View customer DNS zones',
+        'dns_edit' => 'Edit customer DNS records',
+        'ssl' => 'Manage customer SSL certificates',
+        'support' => 'Handle and escalate customer support tickets',
+        'nameservers' => 'Manage default nameservers',
         'create' => 'Create hosting accounts',
         'backup' => 'Offer account backups',
         'package' => 'Assign approved hosting packages',

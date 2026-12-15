@@ -1,0 +1,68 @@
+import importlib.util
+import json
+from pathlib import Path
+import sqlite3
+import unittest
+
+scope_path = Path(__file__).resolve().parents[2] / 'server-agent' / 'mail_scope.py'
+spec = importlib.util.spec_from_file_location('reseller_worker_scope', scope_path)
+scope = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(scope)
+
+
+class Database:
+    def __init__(self):
+        self.connection = sqlite3.connect(':memory:')
+        self.connection.create_function('JSON_CONTAINS', 2, lambda values, value: int(
+            values is not None and json.loads(value) in json.loads(values)))
+        self.connection.executescript("""
+            CREATE TABLE users (id INT, is_active INT, is_admin INT, linux_hosting_account_id INT);
+            CREATE TABLE hosting_accounts (id INT, reseller_id INT, login_user_id INT, status TEXT);
+            CREATE TABLE hosting_feature_sets (id INT, capabilities TEXT);
+            CREATE TABLE resellers (id INT, login_user_id INT, hosting_account_id INT,
+                is_active INT, login_enabled INT, hosting_feature_set_id INT, privileges TEXT);
+            CREATE TABLE asdig_panel_feature_settings (id INT, resellers_enabled INT);
+            INSERT INTO users VALUES (1, 1, 0, NULL), (2, 1, 0, NULL);
+            INSERT INTO hosting_accounts VALUES (10, 5, NULL, 'active'), (11, 6, NULL, 'active'),
+                (12, NULL, 2, 'active');
+            INSERT INTO resellers VALUES (5, 1, NULL, 1, 1, NULL, '["dns_edit","ssl","backup"]'),
+                (6, NULL, 12, 1, 1, NULL, '["ssl"]');
+        """)
+
+    def sql(self, query):
+        return str(self.connection.execute(query).fetchone()[0])
+
+    @staticmethod
+    def sql_text(value):
+        return "'" + value.replace("'", "''") + "'"
+
+
+class ResellerWorkerScopeTest(unittest.TestCase):
+    def test_scope_follows_ownership_feature_sets_and_the_global_switch(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'dns_edit'))
+        self.assertFalse(scope.authorized_reseller(database, 1, 11, 'ssl'))
+        self.assertTrue(scope.authorized_reseller(database, 2, 11, 'ssl'))
+        self.assertFalse(scope.authorized_reseller(database, 2, 11, 'dns_edit'))
+
+        database.connection.executescript("""
+            INSERT INTO hosting_feature_sets VALUES (1, '["ssl"]');
+            UPDATE resellers SET hosting_feature_set_id=1 WHERE id=5;
+        """)
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'dns_edit'))
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'ssl'))
+        database.connection.execute("INSERT INTO asdig_panel_feature_settings VALUES (1, 0)")
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssl'))
+
+    def test_revoked_login_or_reassigned_account_blocks_execution(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'backup'))
+        database.connection.execute("UPDATE resellers SET login_enabled=0 WHERE id=5")
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'backup'))
+        database.connection.executescript("""
+            UPDATE resellers SET login_enabled=1 WHERE id=5;
+            UPDATE hosting_accounts SET reseller_id=6 WHERE id=10;
+        """)
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'backup'))

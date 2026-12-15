@@ -94,11 +94,27 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
     @endif
     <nav aria-label="{{ $workspaceName }}">
         @if($isReseller)
-            <a href="#usage" title="Overview & usage" aria-label="Overview & usage">@include('customer-menu-icon', ['menuIconLabel' => 'Overview & usage'])<span class="customer-menu-label">Overview & usage</span></a>
-            <a href="#assigned-accounts" title="Hosting Accounts" aria-label="Hosting Accounts">@include('customer-menu-icon', ['menuIconLabel' => 'Hosting Accounts'])<span class="customer-menu-label">Hosting Accounts</span></a>
-            @if($reseller->allows('create') && $remaining !== 0)<a href="#create-account" title="Create Account" aria-label="Create Account">@include('customer-menu-icon', ['menuIconLabel' => 'Create Account'])<span class="customer-menu-label">Create Account</span></a>@endif
-            <a href="#operations" title="Operation History" aria-label="Operation History">@include('customer-menu-icon', ['menuIconLabel' => 'Operation History'])<span class="customer-menu-label">Operation History</span></a>
-            <a href="#profile" title="Account Settings" aria-label="Account Settings">@include('customer-menu-icon', ['menuIconLabel' => 'Account Settings'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Account Settings') }}</span></a>
+            @php($resellerHome = route('reseller.dashboard', absolute: false))
+            <a href="{{ $resellerHome }}" data-client-dashboard title="Dashboard">@include('customer-menu-icon', ['menuIconLabel' => 'Dashboard'])<span class="customer-menu-label">Dashboard</span></a>
+            <details class="customer-menu-group" @if(request()->routeIs('reseller.hosting.*')) open @endif>
+                <summary title="Hosting Accounts">@include('customer-menu-icon', ['menuIconLabel' => 'Hosting Accounts'])<span class="customer-menu-label">Hosting Accounts</span></summary>
+                <div class="customer-menu-children">
+                    <a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#assigned-accounts">Accounts</a>
+                    @if($reseller->allows('create'))<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#create-account">Create Account</a>@endif
+                    <a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#approved-packages">Approved Packages</a>
+                </div>
+            </details>
+            <details class="customer-menu-group">
+                <summary title="Hosting Settings">@include('customer-menu-icon', ['menuIconLabel' => 'Account Settings'])<span class="customer-menu-label">Hosting Settings</span></summary>
+                <div class="customer-menu-children">
+                    <a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#nameservers">Nameservers</a>
+                    <a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#ip-assignment">IP Assignment</a>
+                </div>
+            </details>
+            @if ($reseller->allows('backup'))<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#backups">@include('customer-menu-icon', ['menuIconLabel' => 'Backup & Restore'])<span class="customer-menu-label">Backups &amp; Restore</span></a>@endif
+            @if ($reseller->allows('support'))<a href="{{ route('reseller.support.index') }}" @if(request()->routeIs('reseller.support.*')) aria-current="page" @endif>@include('customer-menu-icon', ['menuIconLabel' => 'Help & Support'])<span class="customer-menu-label">Support</span></a>@endif
+            <a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#operations">@include('customer-menu-icon', ['menuIconLabel' => 'Operation History'])<span class="customer-menu-label">Operation History</span></a>
+            <a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#profile">@include('customer-menu-icon', ['menuIconLabel' => 'Account Settings'])<span class="customer-menu-label">Account Settings</span></a>
         @else
             <a href="{{ route('client.dashboard') }}" data-client-dashboard title="Dashboard" aria-label="Dashboard">@include('customer-menu-icon', ['menuIconLabel' => 'Dashboard'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Dashboard') }}</span></a>
             <details class="customer-menu-group" @if(request()->routeIs('client.domains.*')) open @endif><summary title="Domains &amp; DNS" aria-label="Domains &amp; DNS">@include('customer-menu-icon', ['menuIconLabel' => 'Domains & DNS'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Domains & DNS') }}</span></summary><div class="customer-menu-children">

@@ -710,7 +710,22 @@ class Manager:
         # ASDIG CLIENT MANAGEMENT V1
         from client_management import validate_backup_client
         client_data_action = validate_backup_client(self.agent, operation) if not administrator else False
-        if not administrator and not client_data_action:
+        delegated_ssl = not administrator and (action == 'ssl' or (action == 'edit' and payload['changes'].get('reseller_ssl') is True))
+        if delegated_ssl:
+            from mail_scope import authorized_reseller
+            if not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'ssl'):
+                raise ValueError('Reseller certificate authorization changed.')
+        if action == 'backup' and payload['changes'] == {'reseller_backup': True}:
+            from mail_scope import authorized_reseller
+            if administrator or not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'backup'):
+                raise ValueError('Reseller backup authorization changed.')
+            raw = self.agent.sql('SELECT package_snapshot FROM hosting_accounts WHERE id='+str(operation['hosting_account_id']))
+            package = json.loads(raw) if raw and raw != 'NULL' else {}
+            if not (package.get('backup_enabled', True) and package.get('reseller_backup_enabled', True)):
+                raise ValueError('Backups are disabled for this account.')
+            payload['changes'] = {}
+            client_data_action = True
+        if not administrator and not client_data_action and not delegated_ssl:
             privilege = {'credentials': 'credentials', 'suspend': 'suspend', 'resume': 'suspend', 'edit': 'package'}.get(action)
             if not privilege or self.agent.sql(
                 'SELECT COUNT(*) FROM resellers r JOIN users u ON u.id=r.login_user_id '
@@ -757,7 +772,17 @@ class Manager:
             changes = payload['changes']
             if changes.get('ssh_enabled') != bool(row['ssh_enabled']) or not changes.get('password_hash'):
                 raise ValueError('Delegated password resets must preserve SSH access.')
-        if not administrator and action == 'edit':
+        if delegated_ssl and action == 'edit':
+            changes = payload['changes']
+            changes.pop('reseller_ssl')
+            preserved = ('contact_name', 'contact_email', 'php_version', 'document_root', 'ssh_enabled',
+                         'hosting_package_id', 'reseller_id', 'package_snapshot', 'php_max_children',
+                         'request_timeout', 'open_files')
+            if (changes.get('ssl_requested') is not True or bool(row['ssl_requested'])
+                    or any(changes.get(field) != row.get(field) for field in preserved)
+                    or self.agent.validate_php_ini(changes.get('php_ini')) != self.agent.validate_php_ini(row.get('php_ini'))):
+                raise ValueError('Delegated certificate setup may only enable SSL.')
+        if not administrator and action == 'edit' and not delegated_ssl:
             changes = payload['changes']
             package = operation_id(changes.get('hosting_package_id'))
             for field in ('contact_name', 'contact_email', 'php_version', 'document_root',
