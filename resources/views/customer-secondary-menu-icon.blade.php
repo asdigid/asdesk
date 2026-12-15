@@ -25,7 +25,7 @@
     $secondaryKey = match (true) {
         $secondaryName === 'accounts' => 'users',
         $secondaryName === 'create account' => 'user-add',
-        $secondaryName === 'approved packages' => 'package',
+        $secondaryName === 'packages' => 'package',
         $secondaryName === 'nameservers' => 'globe',
         $secondaryName === 'ip assignment' => 'tree',
         preg_match('~database users|reseller|^manage$~', $secondaryName) === 1 => 'users',

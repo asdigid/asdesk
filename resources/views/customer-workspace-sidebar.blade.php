@@ -110,8 +110,8 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
                         Create Account
                     </a>@endif
                     @if ($resellerNavigation['packages'])<a href="{{ request()->routeIs('reseller.dashboard') ? '' : $resellerHome }}#approved-packages">
-                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Approved Packages'])
-                        Approved Packages
+                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Packages'])
+                        Packages
                     </a>@endif
                 </div>
             </details>

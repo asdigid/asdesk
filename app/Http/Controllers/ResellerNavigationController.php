@@ -13,7 +13,10 @@ class ResellerNavigationController extends Controller
 {
     public function edit(): View
     {
-        return view('reseller-navigation-settings', ['navigation' => PanelFeatureSettings::resellerNavigation()]);
+        return view('reseller-navigation-settings', [
+            'navigation' => PanelFeatureSettings::resellerNavigation(),
+            'overselling' => PanelFeatureSettings::resellerOversellingEnabled(),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -24,16 +27,23 @@ class ResellerNavigationController extends Controller
             $rules['navigation.'.$key] = ['required', 'boolean'];
         }
 
-        $navigation = array_map(fn ($enabled): bool => (bool) $enabled, $request->validate($rules)['navigation']);
+        $rules['overselling'] = ['sometimes', 'required', 'boolean'];
+        $data = $request->validate($rules);
+        $navigation = array_map(fn ($enabled): bool => (bool) $enabled, $data['navigation']);
+        $settings = ['reseller_navigation' => json_encode($navigation, JSON_THROW_ON_ERROR)];
+        if (array_key_exists('overselling', $data)) {
+            abort_unless(Schema::hasColumn(PanelFeatureSettings::TABLE, 'reseller_overselling_enabled'), 503);
+            $settings['reseller_overselling_enabled'] = (bool) $data['overselling'];
+        }
         DB::table(PanelFeatureSettings::TABLE)->upsert([
             [
                 'id' => 1,
                 'mailing_lists_enabled' => true,
                 'apps_enabled' => true,
-                'reseller_navigation' => json_encode($navigation, JSON_THROW_ON_ERROR),
+                ...$settings,
             ],
-        ], ['id'], ['reseller_navigation']);
+        ], ['id'], array_keys($settings));
 
-        return to_route('admin.resellers.navigation.edit')->with('panel_features_status', 'Reseller navigation saved.');
+        return to_route('admin.resellers.navigation.edit')->with('panel_features_status', 'Reseller settings saved.');
     }
 }

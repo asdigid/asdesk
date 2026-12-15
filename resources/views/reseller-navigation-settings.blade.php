@@ -8,6 +8,20 @@
 
 <form method="POST" action="{{ route('admin.resellers.navigation.update', absolute: false) }}" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
     @csrf
+    <div class="grid gap-1 border-b border-slate-200 px-5 py-2 text-sm sm:grid-cols-3 sm:gap-4">
+        <label for="reseller-overselling" class="font-medium text-slate-700 sm:pt-1">Allow overselling</label>
+        <div class="sm:col-span-2">
+            <input type="hidden" name="overselling" value="0">
+            <label class="asdesk-feature-switch">
+                <input id="reseller-overselling" class="sr-only" type="checkbox" role="switch" name="overselling" value="1"
+                    aria-describedby="reseller-overselling-help" @checked(old('overselling', $overselling))>
+                <span class="asdesk-feature-track" aria-hidden="true"></span>
+                <span class="asdesk-feature-on" aria-hidden="true">Enabled</span>
+                <span class="asdesk-feature-off" aria-hidden="true">Disabled</span>
+            </label>
+            <p id="reseller-overselling-help" class="text-slate-500">Allow assigned hosting packages to exceed a reseller’s total disk or monthly bandwidth allowance. Existing accounts, account limits, and measured usage rules stay in effect.</p>
+        </div>
+    </div>
     @foreach (\App\PanelFeatureSettings::RESELLER_NAVIGATION as $key => [$label, $description])
         <div class="grid gap-1 border-t border-slate-100 px-5 py-2 text-sm sm:grid-cols-3 sm:gap-4">
             <label for="reseller-menu-{{ $key }}" class="font-medium text-slate-700 sm:pt-1">{{ $label }}</label>

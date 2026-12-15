@@ -8,6 +8,7 @@ use App\Http\Requests\StoreHostingAccountRequest;
 use App\Models\HostingAccount;
 use App\Models\HostingPackage;
 use App\Models\Reseller;
+use App\ResellerUsage;
 use App\WebsitePhpDefault;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -65,7 +66,7 @@ class HostingAccountController extends Controller
             $reseller = $delegated ? Reseller::forLogin($request->user(), true) : null;
             if ($delegated) {
                 abort_unless($reseller->allows('create'), 403);
-                abort_if($request->boolean('backup_enabled') && !$reseller->allows('backup'),403);
+                abort_if($request->boolean('backup_enabled') && ! $reseller->allows('backup'), 403);
                 foreach (['reseller_id', 'document_root', 'ssh_enabled', 'scheduled_backup'] as $field) {
                     abort_if($request->has($field), 403);
                 }
@@ -99,7 +100,8 @@ class HostingAccountController extends Controller
             }
             if ($reseller !== null) {
                 $reseller->ensureAccountCapacity($reseller->account_limit);
-                \App\ResellerUsage::checkAdmission($reseller);
+                ResellerUsage::checkAdmission($reseller);
+                ResellerUsage::checkAllocations($reseller, $package?->accountSnapshot());
                 $account->reseller_id = $reseller->id;
             }
             $account->status = HostingAccount::STATUS_PENDING;
@@ -114,8 +116,8 @@ class HostingAccountController extends Controller
             if ($delegated) {
                 $packageAllowsBackup = $package?->backup_enabled ?? true;
                 $backupChoice = $request->boolean('backup_enabled', $packageAllowsBackup && $reseller->allows('backup'));
-                abort_if($backupChoice && (!$reseller->allows('backup') || !$packageAllowsBackup), 403);
-                $account->package_snapshot = array_merge($account->package_snapshot ?? [], ['backup_enabled'=>$backupChoice, 'reseller_backup_enabled'=>$backupChoice]);
+                abort_if($backupChoice && (! $reseller->allows('backup') || ! $packageAllowsBackup), 403);
+                $account->package_snapshot = array_merge($account->package_snapshot ?? [], ['backup_enabled' => $backupChoice, 'reseller_backup_enabled' => $backupChoice]);
             }
             $account->save();
             $reseller?->record($request->user()->id, 'Provisioning queued for '.$account->username);

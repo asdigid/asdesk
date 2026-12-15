@@ -98,7 +98,7 @@
             @endif
         </section>
     <section id="approved-packages">
-        <h2>Approved Packages</h2>
+        <h2>Packages</h2>
         @forelse ($packages as $package)
             <p class="mb-2"><strong>{{ $package->name }}</strong> · Disk {{ $package->disk_space_mb ? $package->disk_space_mb.' MiB' : 'Unlimited' }} · Bandwidth {{ $package->bandwidth_gb ? $package->bandwidth_gb.' GiB' : 'Unlimited' }}</p>
         @empty

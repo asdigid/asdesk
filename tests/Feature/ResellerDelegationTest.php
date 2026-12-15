@@ -70,7 +70,7 @@ class ResellerDelegationTest extends TestCase
         $domain = HostingDomain::query()->create(['hosting_account_id' => $account->id, 'name' => 'addon.example.net', 'document_root' => '/home/sample/addon', 'php_version' => '8.4', 'kind' => 'addon', 'status' => 'active', 'ssl_status' => 'not_requested', 'ssl_requested' => false]);
 
         $this->actingAs($login)->get('/reseller')->assertOk()->assertSeeInOrder([
-            'Hosting Accounts', 'Create Account', 'Approved Packages', 'Hosting Settings', 'Nameservers',
+            'Hosting Accounts', 'Create Account', 'Packages', 'Hosting Settings', 'Nameservers',
             'IP Assignment', 'Backups &amp; Restore', 'Operation History', 'Account Settings',
         ], false);
         $this->post(route('reseller.nameservers.save'), ['ns1' => 'ns1.example.net', 'ns2' => 'ns2.example.net'])->assertRedirect();

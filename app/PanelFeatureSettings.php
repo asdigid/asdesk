@@ -13,7 +13,7 @@ final class PanelFeatureSettings
         'dashboard' => ['Dashboard', 'Show reseller usage and the workspace overview.'],
         'accounts' => ['Accounts', 'Show the list of customer hosting accounts.'],
         'create' => ['Create Account', 'Show the shortcut to request hosting account provisioning.'],
-        'packages' => ['Approved Packages', 'Show hosting packages Admin has approved.'],
+        'packages' => ['Packages', 'Show hosting packages Admin has approved.'],
         'nameservers' => ['Nameservers', 'Show default nameserver settings.'],
         'ip' => ['IP Assignment', 'Show hosting IP information.'],
         'dns' => ['DNS', 'Show the shortcut to customer DNS zones.'],
@@ -35,6 +35,12 @@ final class PanelFeatureSettings
         $saved = json_decode(DB::table(self::TABLE)->where('id', 1)->value('reseller_navigation') ?? '{}', true);
 
         return array_replace($defaults, array_intersect_key($saved ?? [], $defaults));
+    }
+
+    public static function resellerOversellingEnabled(): bool
+    {
+        return ! Schema::hasColumn(self::TABLE, 'reseller_overselling_enabled')
+            || (bool) (DB::table(self::TABLE)->where('id', 1)->value('reseller_overselling_enabled') ?? true);
     }
 
     public const WEBMAIL = [

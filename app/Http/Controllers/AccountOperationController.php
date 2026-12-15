@@ -607,13 +607,17 @@ class AccountOperationController extends Controller
                         $changes[$key] = $current->$key;
                     }
                 }
-                if ($changes['reseller_id'] !== $current->reseller_id && $changes['reseller_id'] !== null) {
-                    $reseller = Reseller::query()->whereKey($changes['reseller_id'])->where('is_active', true)->lockForUpdate()->first();
-                    if ($reseller === null) {
+                $changingOwner = $changes['reseller_id'] !== $current->reseller_id;
+                if ($changes['reseller_id'] !== null && ($changingOwner || $changes['hosting_package_id'] !== $current->hosting_package_id)) {
+                    $reseller = Reseller::query()->whereKey($changes['reseller_id'])->lockForUpdate()->first();
+                    if ($reseller === null || ($changingOwner && ! $reseller->is_active)) {
                         throw ValidationException::withMessages(['reseller_id' => 'The selected reseller is no longer available.']);
                     }
-                    $reseller->ensureAccountCapacity($reseller->account_limit);
-                    ResellerUsage::checkAdmission($reseller, $current->id);
+                    if ($changingOwner) {
+                        $reseller->ensureAccountCapacity($reseller->account_limit);
+                        ResellerUsage::checkAdmission($reseller, $current->id);
+                    }
+                    ResellerUsage::checkAllocations($reseller, $changes['package_snapshot'], $current);
                 }
                 if ($current->status === 'suspended' && ($changes['hosting_package_id'] !== $current->hosting_package_id || $changes['ssh_enabled'] !== $current->ssh_enabled)) {
                     throw ValidationException::withMessages(['account' => 'Reactivate the account before changing its package or SSH access.']);
