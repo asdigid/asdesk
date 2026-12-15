@@ -433,7 +433,7 @@ body[data-customer-role="client"] .customer-main-footer a {
 
 body:is(.asdig-admin-panel, [data-customer-role="client"], [data-customer-role="reseller"])
 :is([data-asdig-navigation], .customer-sidebar) nav :is(a, summary):is([aria-current="page"], [aria-current="true"], [aria-current="location"], summary.bg-blue-50),
-body[data-customer-role="reseller"] .customer-sidebar nav
+body:is([data-customer-role="client"], [data-customer-role="reseller"]) .customer-sidebar nav
 .customer-menu-group:has(> .customer-menu-children a:is([aria-current="page"], [aria-current="true"], [aria-current="location"])) > summary {
     background-color: var(--color-active-bg) !important;
     color: var(--color-link) !important;
