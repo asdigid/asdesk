@@ -15,7 +15,7 @@
     unset($accountTabQuery['account_tab']);
     $accountListUrl = route($listRoute, $accountTabQuery, absolute: false);
 @endphp
-<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+<div @if ($isResellerList) data-reseller-account-heading @endif class="mb-8 flex flex-wrap items-end justify-between gap-4">
     <div><h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ $isResellerList ? 'Hosting Accounts' : 'User Accounts' }}</h1><p class="mt-2 text-sm text-slate-500">Manage your hosting accounts and provisioning status.</p></div>
     @if (! $isResellerList || $canCreateAccount)
     <a data-account-list-create href="{{ route($createRoute, absolute: false) }}" class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Create Account</a>
@@ -29,9 +29,9 @@
 <div data-account-tab-loader></div>
 <p data-account-tab-status role="status" class="text-sm text-slate-500"></p>
 @endunless
-<div data-account-tab-panel="list">
+<div data-account-tab-panel="list" @if ($isResellerList) data-reseller-account-list @endif>
 <h2 class="mb-4 text-lg font-semibold">List Accounts</h2>
-<div class="mb-6 grid gap-5 sm:grid-cols-2">
+<div data-account-summary class="mb-6 grid gap-5 sm:grid-cols-2">
     <article class="rounded-2xl border border-slate-200 bg-white p-6"><p class="text-sm text-slate-500">Account requests</p><p class="mt-3 text-3xl font-semibold"><span data-account-count>{{ $accounts->total() }}</span></p></article>
     <article class="rounded-2xl border border-slate-200 bg-white p-6"><p class="text-sm text-slate-500">Pending provisioning</p><p class="mt-3 text-3xl font-semibold text-blue-600"><span data-account-pending>{{ $pendingCount }}</span></p></article>
 </div>
@@ -153,35 +153,6 @@
 @endsection
 
 @if ($isResellerList)
-    @push('head')
-        <style>
-#customer-content [data-account-column] .asdig-status {
-    display: inline-flex;
-    align-items: center;
-    gap: .3125rem;
-    white-space: nowrap;
-    border-radius: .3125rem;
-    padding: .125rem .4375rem;
-    background: var(--color-surface-subtle);
-    color: var(--color-text);
-    font-size: .75rem;
-    font-weight: 600;
-    line-height: 1.25;
-}
-#customer-content [data-account-column] .asdig-status::before {
-    content: "";
-    width: .3125rem;
-    height: .3125rem;
-    flex-shrink: 0;
-    border-radius: 50%;
-    background: currentColor;
-}
-#customer-content [data-account-column] .asdig-status:is([data-tone="success"], [data-account-state="active"]) { background: var(--color-success-bg); color: var(--color-success); }
-#customer-content [data-account-column] .asdig-status:is([data-tone="warning"], [data-account-state="pending"], [data-account-state="ssl_pending"]) { background: var(--color-warning-bg); color: var(--color-warning); }
-#customer-content [data-account-column] .asdig-status:is([data-tone="info"], [data-account-state="provisioning"]) { background: var(--asdig-accent-soft); color: var(--asdig-accent); }
-#customer-content [data-account-column] .asdig-status:is([data-tone="danger"], [data-account-state="failed"], [data-account-state="suspended"]) { background: var(--color-danger-bg); color: var(--color-danger); }
-        </style>
-    @endpush
     @push('scripts')
         <script>
             {!! file_get_contents(public_path('asdesk-account-workspace-navigation.js')) !!}
