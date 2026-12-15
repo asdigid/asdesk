@@ -98,22 +98,18 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
                 $resellerHome = route('reseller.dashboard', absolute: false);
                 $resellerNavigation = \App\PanelFeatureSettings::resellerNavigation();
                 $workspaceSection = request()->route('section');
-                $accountNavActive = request()->routeIs('reseller.accounts.index', 'reseller.accounts.show', 'reseller.accounts.manage', 'reseller.accounts.edit');
+                $accountNavActive = request()->routeIs('reseller.accounts.index', 'reseller.accounts.create', 'reseller.accounts.show', 'reseller.accounts.manage', 'reseller.accounts.edit');
                 $accountGroupActive = request()->routeIs('reseller.accounts.*');
                 $settingsGroupActive = in_array($workspaceSection, ['nameservers', 'ip'], true);
             @endphp
             @if ($resellerNavigation['dashboard'])<a href="{{ $resellerHome }}" data-client-dashboard title="{{ \App\AdminAppearance::text('Dashboard') }}">@include('customer-menu-icon', ['menuIconLabel' => 'Dashboard'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Dashboard') }}</span></a>@endif
-            @if ($resellerNavigation['accounts'] || $resellerNavigation['create'] || $resellerNavigation['packages'])
+            @if ($resellerNavigation['accounts'] || $resellerNavigation['packages'])
             <details class="customer-menu-group" @if($accountGroupActive) open @endif>
                 <summary title="{{ \App\AdminAppearance::text('Hosting Accounts') }}">@include('customer-menu-icon', ['menuIconLabel' => 'Hosting Accounts'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Hosting Accounts') }}</span></summary>
                 <div class="customer-menu-children">
                     @if ($resellerNavigation['accounts'])<a href="{{ route('reseller.accounts.index', absolute: false) }}" @if($accountNavActive) aria-current="page" @endif>
                         @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Accounts'])
                         {{ \App\AdminAppearance::text('Accounts') }}
-                    </a>@endif
-                    @if ($resellerNavigation['create'])<a href="{{ route('reseller.accounts.create', absolute: false) }}" @if(request()->routeIs('reseller.accounts.create')) aria-current="page" @endif>
-                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Create Account'])
-                        {{ \App\AdminAppearance::text('Create Account') }}
                     </a>@endif
                     @if ($resellerNavigation['packages'])<a href="{{ route('reseller.accounts.packages', absolute: false) }}" @if(request()->routeIs('reseller.accounts.packages')) aria-current="page" @endif>
                         @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Packages'])

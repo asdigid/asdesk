@@ -17,7 +17,7 @@ final class PanelFeatureSettings
     public const RESELLER_NAVIGATION = [
         'dashboard' => ['Dashboard', 'Show reseller usage and the workspace overview.'],
         'accounts' => ['Accounts', 'Show the list of customer hosting accounts.'],
-        'create' => ['Create Account', 'Show the shortcut to request hosting account provisioning.'],
+        'create' => ['Create Account', 'Show the Create Account button on the reseller accounts list.'],
         'packages' => ['Packages', 'Show hosting packages Admin has approved.'],
         'nameservers' => ['Nameservers', 'Show default nameserver settings.'],
         'ip' => ['IP Assignment', 'Show hosting IP information.'],

@@ -10,6 +10,7 @@
     @endpush
 @endif
 @section('content')
+<div data-reseller-account-modal-content class="space-y-6">
 <a class="underline" href="{{ route('reseller.accounts.index', absolute: false) }}">← Hosting Accounts</a>
 <header class="flex flex-wrap items-center justify-between gap-3">
     <div><h1>{{ $account->username }}</h1><p class="break-all">{{ $account->primary_domain }}</p></div>
@@ -60,4 +61,5 @@
         @endforelse
     </ul>
 </section>
+</div>
 @endsection

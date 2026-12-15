@@ -2,47 +2,37 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FilterHostingAccountsRequest;
 use App\Models\AccountOperation;
 use App\Models\HostingAccount;
 use App\Models\HostingPackage;
 use App\Models\Reseller;
-use App\ResellerUsage;
+use App\PanelFeatureSettings;
 use App\WebsitePhpDefault;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class ResellerAccountsController extends Controller
 {
-    private const STATES = [
-        'pending' => 'Pending',
-        'provisioning' => 'Provisioning',
-        'active' => 'Active',
-        'ssl_pending' => 'SSL pending',
-        'suspended' => 'Suspended',
-        'failed' => 'Failed',
-    ];
-
-    public function index(Request $request): View
+    public function index(FilterHostingAccountsRequest $request): View
     {
         $reseller = Reseller::forLogin($request->user());
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:120'], 'status' => ['nullable', Rule::in(array_keys(self::STATES))]]);
-        $search = trim($filters['q'] ?? '');
-        $status = $filters['status'] ?? null;
-        $accounts = $reseller->accounts()
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $matches) => $matches
-                ->where('username', 'like', '%'.$search.'%')->orWhere('primary_domain', 'like', '%'.$search.'%')))
-            ->when($status, fn (Builder $query) => $query->where('status', $status))
-            ->orderBy('username')->paginate(20)->withQueryString();
+        $accounts = HostingAccount::query()->whereBelongsTo($reseller);
+        $pendingCount = (clone $accounts)->where('status', HostingAccount::STATUS_PENDING)->count();
+        $packages = HostingPackage::query()->whereIn('id', (clone $accounts)->select('hosting_package_id'))->orderBy('name')->get(['id', 'name']);
 
-        return view('reseller-accounts-index', [
-            'reseller' => $reseller, 'accounts' => $accounts, 'search' => $search, 'status' => $status,
-            'states' => self::STATES, 'usageReport' => ResellerUsage::report($reseller),
+        return view('hosting-accounts-index', [
+            'isResellerList' => true,
+            'reseller' => $reseller,
+            'canCreateAccount' => PanelFeatureSettings::resellerNavigation()['create'] && $reseller->allows('create'),
+            'accounts' => $request->ordered($request->filter($accounts))->paginate((int) ($request->validated('per_page') ?? 20))->withQueryString(),
+            'filters' => $request->validated(),
+            'packages' => $packages,
+            'pendingCount' => $pendingCount,
         ]);
     }
 

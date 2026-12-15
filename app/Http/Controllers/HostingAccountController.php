@@ -11,6 +11,7 @@ use App\Models\Reseller;
 use App\ResellerUsage;
 use App\WebsitePhpDefault;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -59,7 +60,7 @@ class HostingAccountController extends Controller
         ]);
     }
 
-    public function store(StoreHostingAccountRequest $request): RedirectResponse
+    public function store(StoreHostingAccountRequest $request): RedirectResponse|JsonResponse
     {
         $delegated = $request->routeIs('reseller.accounts.store');
         $account = DB::transaction(function () use ($request, $delegated): HostingAccount {
@@ -136,6 +137,11 @@ class HostingAccountController extends Controller
         }, 3);
 
         if ($delegated) {
+            if ($request->ajax() && $request->expectsJson()) {
+                return response()->json(['url' => route('reseller.accounts.show', $account, absolute: false)], 202)
+                    ->header('Cache-Control', 'no-store, private');
+            }
+
             return to_route('reseller.accounts.show', $account)->with('status', 'Account queued for automatic provisioning.')
                 ->with('show_account_setup_progress', true);
         }

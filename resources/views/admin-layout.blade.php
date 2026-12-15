@@ -229,30 +229,6 @@
 #restore-dialog-content .grid {gap:10px 14px}
 #restore-dialog-content form > * + * {margin-top:10px}
 
-dialog[data-account-action-create] {
-    --asdig-dialog-max-width: 960px;
-}
-dialog[data-account-action-create] > header {padding:12px 18px;gap:12px}
-dialog[data-account-action-create] #asdig-action-title {font-size:18px;line-height:1.4}
-dialog[data-account-action-create] #asdig-action-description {font-size:13px;margin-top:3px}
-dialog[data-account-action-create] [data-action-body] {padding:16px 18px}
-dialog[data-account-action-create] [data-action-message]:empty {display:none}
-:is(dialog[data-account-action-create],[data-create-account-form]) section {padding:16px;border-radius:10px}
-:is(dialog[data-account-action-create],[data-create-account-form]) form > * + * {margin-top:14px}
-:is(dialog[data-account-action-create],[data-create-account-form]) .grid {gap:12px 16px}
-:is(dialog[data-account-action-create],[data-create-account-form]) label {font-size:13px;line-height:1.4;margin-bottom:4px}
-:is(dialog[data-account-action-create],[data-create-account-form]) input:not([type=checkbox]):not([type=hidden]),
-:is(dialog[data-account-action-create],[data-create-account-form]) select {box-sizing:border-box;min-height:36px;height:36px;padding:6px 10px;font-size:13px;margin-top:4px}
-:is(dialog[data-account-action-create],[data-create-account-form]) fieldset {padding:12px;border-radius:8px}
-:is(dialog[data-account-action-create],[data-create-account-form]) legend {font-size:13px}
-:is(dialog[data-account-action-create],[data-create-account-form]) h2 {font-size:14px;line-height:1.4}
-:is(dialog[data-account-action-create],[data-create-account-form]) p {font-size:12px;line-height:1.5;margin-top:5px}
-:is(dialog[data-account-action-create],[data-create-account-form]) .border-t {padding-top:12px}
-:is(dialog[data-account-action-create],[data-create-account-form]) button {font-size:13px;padding:7px 12px}
-:is(dialog[data-account-action-create],[data-create-account-form]) fieldset .mt-4 {margin-top:10px;gap:10px}
-:is(dialog[data-account-action-create],[data-create-account-form]) .grid > .rounded-xl {padding:10px;border-radius:8px}
-[data-create-account-form] > p {padding:10px 12px;margin:0 0 12px}
-
 dialog:is(.asdig-creation-dialog, #web-site-progress, #csf-install-progress, [data-fix-account-dialog], #asdig-account-dialog) {
     --asdig-dialog-max-width: 960px;
 }

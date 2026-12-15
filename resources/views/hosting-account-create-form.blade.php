@@ -141,16 +141,6 @@
 (() => {
     const form = document.querySelector('[data-create-account-form] form');
     if (!form) return;
-    const packages = form.elements.hosting_package_id;
-    const backups = form.querySelector('[data-reseller-backup]');
-    if (packages && backups) {
-        packages.addEventListener('change', () => {
-            const allowed = packages.selectedOptions[0]?.dataset.scheduledBackup !== '0';
-            if (!allowed && !backups.disabled) backups.dataset.previous = String(backups.checked);
-            if (allowed && backups.disabled) backups.checked = backups.dataset.previous !== 'false';
-            backups.disabled = !allowed;
-        });
-    }
     form.addEventListener('submit', (event) => {
         if (!form.checkValidity()) return;
         const button = event.submitter || form.querySelector('button[type="submit"], button:not([type])');

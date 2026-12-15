@@ -16,6 +16,16 @@
     if (typeof document === 'undefined') return;
     if (window.asdigPasswordFieldsInitialized) return;
     window.asdigPasswordFieldsInitialized = true;
+    document.addEventListener('change', event => {
+        const packages = event.target;
+        if (!packages.matches('[data-create-account-form] select[name="hosting_package_id"]')) return;
+        const backups = packages.form.querySelector('[data-reseller-backup]');
+        if (!backups) return;
+        const allowed = packages.selectedOptions[0]?.dataset.scheduledBackup !== '0';
+        if (!allowed && !backups.disabled) backups.dataset.previous = String(backups.checked);
+        if (allowed && backups.disabled) backups.checked = backups.dataset.previous !== 'false';
+        backups.disabled = !allowed;
+    });
     function updateMatch(fields) {
         const status = fields?.querySelector('[data-account-password-match]');
         if (!status) return;

@@ -14,7 +14,7 @@ class FilterHostingAccountsRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user() !== null && Gate::allows('accessAdmin', User::class);
+        return $this->user() !== null && ($this->routeIs('reseller.accounts.index') || Gate::allows('accessAdmin', User::class));
     }
 
     /** @return array<string, array<int, mixed>> */
@@ -31,7 +31,7 @@ class FilterHostingAccountsRequest extends FormRequest
             'ssh' => ['nullable', Rule::in(['enabled', 'disabled'])],
             'ssl' => ['nullable', Rule::in(['issued', 'pending', 'not_requested'])],
             'package' => ['nullable', 'string', 'regex:/\A(?:none|[1-9][0-9]{0,17})\z/'],
-            'reseller' => ['nullable', 'string', 'regex:/\A(?:none|[1-9][0-9]{0,17})\z/'],
+            'reseller' => [Rule::excludeIf($this->routeIs('reseller.accounts.index')), 'nullable', 'string', 'regex:/\A(?:none|[1-9][0-9]{0,17})\z/'],
         ];
     }
 

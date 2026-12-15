@@ -116,7 +116,9 @@ class ResellerWorkspaceTest extends TestCase
         $account = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
         $foreign = HostingAccount::factory()->create(['status' => 'active']);
 
-        $this->actingAs(User::factory()->administrator()->create())->get(route('admin.hosting-accounts.create'))
+        $this->actingAs(User::factory()->administrator()->create())->get(route('admin.hosting-accounts.index'))
+            ->assertOk()->assertSee('data-bulk-toolbar', false)->assertSee($foreign->primary_domain);
+        $this->get(route('admin.hosting-accounts.create'))
             ->assertOk()->assertSee('Account and domain')->assertSee('Generate password')
             ->assertSee('name="reseller_id"', false)->assertSee('name="document_root"', false);
 
@@ -124,8 +126,17 @@ class ResellerWorkspaceTest extends TestCase
             ->assertSee('Needs attention')->assertDontSee($account->primary_domain);
         $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
         $this->assertCount(2, $document->querySelectorAll('#customer-content > section'));
-        $this->get(route('reseller.accounts.index'))->assertOk()
+        $list = $this->get(route('reseller.accounts.index'))->assertOk()
             ->assertSee($account->primary_domain)->assertDontSee($foreign->primary_domain);
+        $listDocument = HTMLDocument::createFromString($list->getContent(), LIBXML_NOERROR);
+        $this->assertNotNull($listDocument->querySelector('[data-account-list-create][href="/reseller/accounts/create"]'));
+        $this->assertNull($listDocument->querySelector('#customer-sidebar a[href="/reseller/accounts/create"]'));
+        $this->assertCount(1, $listDocument->querySelectorAll('[data-reseller-account-row]'));
+
+        $this->get(route('reseller.accounts.index', ['q' => $account->contact_email, 'sort' => 'domain', 'per_page' => 10]), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertSee($account->primary_domain)->assertDontSee($foreign->primary_domain);
+        $this->get(route('reseller.accounts.index', ['q' => $foreign->primary_domain]))
+            ->assertOk()->assertSee('No matching accounts');
         $this->get(route('reseller.accounts.create'))->assertOk()->assertSee('Account and domain')->assertSee('Generate password')->assertSee($approved->name)
             ->assertDontSee('name="reseller_id"', false)->assertDontSee('name="document_root"', false)->assertDontSee('name="ssh_enabled"', false);
         $this->get(route('reseller.accounts.packages'))->assertOk()->assertSee($approved->name)->assertDontSee($private->name);
@@ -204,6 +215,29 @@ class ResellerWorkspaceTest extends TestCase
         $this->getJson(route('reseller.accounts.show', HostingAccount::factory()->create()))->assertNotFound();
     }
 
+    public function test_create_account_modal_receives_a_progress_url_for_the_queued_account(): void
+    {
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'privileges' => ['create'],
+        ]);
+
+        $response = $this->actingAs($login)->postJson(route('reseller.accounts.store'), [
+            'username' => 'modalcustomer',
+            'php_version' => 'default',
+            'primary_domain' => 'modalcustomer.example.com',
+            'contact_name' => 'Modal customer',
+            'contact_email' => 'modalcustomer@example.com',
+            'password' => 'Fixture-Strong-Password-2026',
+            'password_confirmation' => 'Fixture-Strong-Password-2026',
+        ], ['X-Requested-With' => 'XMLHttpRequest'])->assertAccepted();
+
+        $account = $reseller->accounts()->sole();
+        $progressUrl = route('reseller.accounts.show', $account, absolute: false);
+        $response->assertExactJson(['url' => $progressUrl]);
+        $this->getJson($progressUrl)->assertOk()->assertJsonPath('busy', true);
+    }
+
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void
     {
         $this->withoutVite();
@@ -229,7 +263,7 @@ class ResellerWorkspaceTest extends TestCase
             ->assertSee('aria-label="Workspace: Reseller"', false)
             ->assertSee('href="/client/login">Client sign-in', false)
             ->assertSee('action="/reseller/appearance"', false)
-            ->assertSee('href="/reseller/accounts/create"', false)
+            ->assertDontSee('href="/reseller/accounts/create"', false)
             ->assertSee('href="/reseller/workspace/dns"', false)
             ->assertSee('href="/reseller/workspace/ssl"', false)
             ->assertSee('href="/reseller/workspace/backups"', false)
@@ -237,7 +271,7 @@ class ResellerWorkspaceTest extends TestCase
             ->assertDontSee('action="'.route('reseller.accounts.store').'"', false);
         $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
         $this->assertCount(2, $document->querySelectorAll('#customer-sidebar summary > svg.customer-menu-icon'));
-        $this->assertCount(5, $document->querySelectorAll('#customer-sidebar .customer-menu-children a > svg.customer-secondary-icon'));
+        $this->assertCount(4, $document->querySelectorAll('#customer-sidebar .customer-menu-children a > svg.customer-secondary-icon'));
         $this->postJson(route('reseller.appearance.update'), ['client_theme' => 'dark', 'client_language' => 'id'])
             ->assertOk();
         $this->assertDatabaseHas('users', ['id' => $login->id, 'client_theme' => 'dark', 'client_language' => 'id']);

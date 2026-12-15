@@ -8,11 +8,14 @@
         if (url.origin !== location.origin || url.username || url.password || url.search || url.hash || !pattern.test(url.pathname)) throw Error('Unexpected account URL.');
         return url;
     }
-    function submissionURL(form) {
-        return local(form.getAttribute('action'), /^\/admin\/accounts(?:\/[1-9][0-9]*(?:\/operations)?)?$/);
+    function submissionURL(form, reseller = false) {
+        return local(form.getAttribute('action'), reseller ? /^\/reseller\/accounts$/ : /^\/admin\/accounts(?:\/[1-9][0-9]*(?:\/operations)?)?$/);
     }
     if (typeof module !== 'undefined' && module.exports) module.exports = {submissionURL};
     if (typeof document === 'undefined') return;
+    const reseller = document.body.dataset.customerRole === 'reseller';
+    const resellerCreate = '/reseller/accounts/create';
+    const resellerDetails = /^\/reseller\/accounts\/[1-9][0-9]*$/;
     const dialog = document.createElement('dialog');
     dialog.className = 'asdig-modal';
     dialog.dataset.accountActionModal = '';
@@ -54,8 +57,8 @@
         finally { clearTimeout(timeout); }
     }
     async function open(value, note = '') {
-        const url = local(value, /^\/admin\/accounts\/(?:create|[1-9][0-9]*(?:\/(?:edit|manage|delete))?)$/);
-        const creating = url.pathname === '/admin/accounts/create';
+        const url = local(value, reseller ? /^\/reseller\/accounts\/(?:create|[1-9][0-9]*)$/ : /^\/admin\/accounts\/(?:create|[1-9][0-9]*(?:\/(?:edit|manage|delete))?)$/);
+        const creating = url.pathname === (reseller ? resellerCreate : '/admin/accounts/create');
         const managing = url.pathname.endsWith('/manage');
         const editing = url.pathname.endsWith('/edit');
         const deleting = url.pathname.endsWith('/delete');
@@ -77,7 +80,7 @@
             const response = await request(url.href, {headers: {Accept: 'text/html'}});
             if (response.redirected || !response.ok) throw Error('Account details are unavailable. Return to User Accounts to check the current state.');
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-            const content = deleting ? page.querySelector('#main-content [data-account-delete-content]') : page.getElementById('main-content');
+            const content = reseller ? page.querySelector('[data-reseller-account-modal-content]') : deleting ? page.querySelector('#main-content [data-account-delete-content]') : page.getElementById('main-content');
             if (!content) throw Error('Unexpected account response.');
             if (generation !== epoch || !dialog.open) return;
             for (const node of content.querySelectorAll('script, style, link, dialog, footer')) node.remove();
@@ -146,17 +149,18 @@
             document.getElementById('asdig-action-title').textContent = url.pathname.endsWith('/create') ? 'Create Account' : url.pathname.endsWith('/edit') ? 'Edit Account' : url.pathname.endsWith('/manage') ? 'Manage Account' : deleting ? 'Delete Account' : 'Account details';
             message.textContent = note;
             const domain = body.querySelector('[name="primary_domain"]'), username = body.querySelector('[name="username"]'), path = body.querySelector('[name="document_root"]');
-            if (url.pathname.endsWith('/create') && domain && username && path) {
+            if (url.pathname.endsWith('/create') && domain && username) {
                 let manual = Boolean(username.value);
                 const reserved = new Set(['root','asdig','nginx','apache','mysql','named','postfix','dovecot','vmail','mail','daemon','bin','sys','sync','shutdown','halt','nobody','dbus','polkitd','rpc','sshd','chrony','systemd','ftp','operator','ntp']);
                 const update = () => {
                     if (!manual) {
                         let value = domain.value.trim().toLowerCase().replace(/^www\./, '').split('.')[0].replace(/[^a-z0-9_]/g, '');
                         if (value && !/^[a-z]/.test(value)) value = 'u' + value;
-                        if (value && (value.length < 3 || reserved.has(value))) value += 'user';
+                        if (value && (value.length < 3 || reserved.has(value) || value === 'asdesk')) value += 'user';
                         username.value = value.slice(0,16);
                     }
                     const account = /^[a-z][a-z0-9_]{2,15}$/.test(username.value) ? username.value : 'USERNAME';
+                    if (!path) return;
                     path.placeholder = '/home/' + account + '/public_html';
                     const hint = body.querySelector('[id="account-action-default-document-root"]');
                     if (hint) hint.textContent = path.placeholder;
@@ -165,6 +169,7 @@
                 username.addEventListener('input', () => { manual = Boolean(username.value); update(); });
                 update();
             }
+            if (reseller && creating) (domain || message).focus();
         } catch (error) { if (generation === epoch) message.textContent = error.message; }
         finally { if (generation === epoch) loading = false; }
     }
@@ -181,7 +186,11 @@
         const link = event.target.closest('a[href]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target === '_blank') return;
         const url = new URL(link.href, location.href);
-        if (url.origin !== location.origin || !actionPattern.test(url.pathname) || url.search || url.hash) return;
+        const allowed = reseller
+            ? (link.hasAttribute('data-account-list-create') && url.pathname === resellerCreate) ||
+              (link.hasAttribute('data-reseller-account-details') && resellerDetails.test(url.pathname))
+            : actionPattern.test(url.pathname);
+        if (url.origin !== location.origin || !allowed || url.search || url.hash) return;
         if (posting || loading) { event.preventDefault(); return; }
         event.preventDefault();
         if (dirty && !await window.asdigConfirmDiscard(dialog)) return;
@@ -194,6 +203,18 @@
         if (existing !== dialog) focus = link;
         open(url.href);
     });
+    if (reseller) {
+        const openRow = event => {
+            const row = event.target.closest('[data-reseller-account-row]');
+            if (!row || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            if (event.type === 'keydown' ? event.target !== row || !['Enter', ' '].includes(event.key) : event.button !== 0 || event.target.closest('a, button, input')) return;
+            event.preventDefault();
+            focus = row;
+            void open(row.querySelector('[data-reseller-account-details]').href);
+        };
+        document.addEventListener('click', openRow);
+        document.addEventListener('keydown', openRow);
+    }
     dialog.addEventListener('click', async event => {
         const link = event.target.closest('a[href]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target === '_blank') return;
@@ -210,6 +231,16 @@
             return;
         }
         const url = new URL(link.href, location.href);
+        if (reseller && link.hasAttribute('data-reseller-setup-progress') && window.asdigCreationProgress) {
+            event.preventDefault();
+            window.asdigCreationProgress(url.href, {onClose: result => {
+                if (result && !result.busy) {
+                    void open(url.href);
+                    void refreshContext(result);
+                }
+            }});
+            return;
+        }
         const history = link.closest('[data-account-recent-operations]');
         const current = source && new URL(source);
         if (history && current?.pathname.endsWith('/manage') &&
@@ -283,7 +314,7 @@
         const confirmation = form.querySelector('[name="password_confirmation"]');
         if (password && confirmation && password.value !== confirmation.value) { message.textContent = 'Password confirmation does not match.'; return; }
         let target;
-        try { target = submissionURL(form); }
+        try { target = submissionURL(form, reseller); }
         catch (error) { message.textContent = error.message; return; }
         posting = true; message.textContent = 'Submitting account changes…';
         const buttons = [...form.elements].filter(control => control instanceof HTMLButtonElement), previous = buttons.map(button => button.disabled);
@@ -297,8 +328,12 @@
             }
             if (!response.ok) throw Error('Submission could not be confirmed. Check account history before retrying.');
             let progress, account;
-            const creating = target.pathname === '/admin/accounts';
-            if (creating) {
+            const creating = reseller || target.pathname === '/admin/accounts';
+            if (reseller) {
+                const data = await response.json();
+                if (response.redirected || response.status !== 202 || typeof data.url !== 'string') throw Error('Unexpected provisioning response. Check the account list.');
+                progress = local(data.url, resellerDetails).pathname;
+            } else if (creating) {
                 const created = local(response.url, accountPattern);
                 account = Number(created.pathname.split('/').pop()); progress = created.pathname;
             } else {
@@ -312,7 +347,7 @@
             confirmation?.dispatchEvent(new Event('input', {bubbles: true}));
             dirty = false;
             const returnToAccount = async result => {
-                if (result?.failed) {
+                if (result?.failed && !reseller) {
                     buttons.forEach((button, index) => { button.disabled = previous[index]; });
                     message.textContent = result.message || 'Changes could not be applied. Review the values before retrying.';
                     dirty = true;
@@ -325,6 +360,13 @@
                 await refreshContext(result);
             };
             const createURL = source;
+            if (reseller) {
+                dialog.close();
+                body.replaceChildren();
+                footer.replaceChildren();
+                focus?.focus();
+                void refreshContext();
+            }
             window.asdigCreationProgress(progress, {
                 onClose: returnToAccount,
                 onCreateAnother: creating ? () => open(createURL) : null,
