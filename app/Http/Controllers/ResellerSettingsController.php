@@ -34,7 +34,7 @@ class ResellerSettingsController extends Controller
             'reseller' => $reseller,
             'login' => User::find($reseller->login_user_id) ?? $reseller->hostingAccount?->loginUser,
             'presets' => DB::table('reseller_presets')->orderBy('name')->get(),
-            'packages' => HostingPackage::query()->where('is_active', true)->orderBy('name')->get(),
+            'packages' => HostingPackage::query()->where(fn ($query) => $query->where('owner_reseller_id', $reseller->id)->orWhere(fn ($shared) => $shared->whereNull('owner_reseller_id')->where('is_active', true)))->orderBy('name')->get(),
             'serverIp' => $this->sharedIp(),
         ]);
     }
@@ -49,7 +49,7 @@ class ResellerSettingsController extends Controller
             'privileges' => ['sometimes', 'array', 'list', 'max:'.count(Reseller::PRIVILEGES)],
             'privileges.*' => ['required', 'distinct', Rule::in(array_keys(Reseller::PRIVILEGES))],
             'approved_packages' => 'sometimes|array|list|max:100',
-            'approved_packages.*' => ['required', 'integer', 'distinct', Rule::exists('hosting_packages', 'id')->where('is_active', true)],
+            'approved_packages.*' => ['required', 'integer', 'distinct', Rule::exists('hosting_packages', 'id')->where(fn ($query) => $query->where('owner_reseller_id', $reseller->id)->orWhere(fn ($shared) => $shared->whereNull('owner_reseller_id')->where('is_active', true)))],
             'ns1' => ['required_with:ns2', 'nullable', 'string', 'max:253', 'regex:'.self::HOST],
             'ns2' => ['required_with:ns1', 'nullable', 'string', 'max:253', 'regex:'.self::HOST],
             'shared_ip' => ['nullable', 'ipv4', Rule::in(array_filter([$this->sharedIp(), $reseller->shared_ip]))],

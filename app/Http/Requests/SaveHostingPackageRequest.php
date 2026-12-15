@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\HostingPackage;
+use App\Models\Reseller;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -11,14 +13,30 @@ class SaveHostingPackageRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        if ($this->user() && $this->routeIs('reseller.accounts.packages.*')) {
+            $reseller = Reseller::forLogin($this->user());
+            $package = $this->routeIs('reseller.accounts.packages.update') ? $this->resellerPackage() : null;
+            abort_if($package && (int) $package->owner_reseller_id !== $reseller->id, 404);
+
+            return $reseller->allows('package');
+        }
+
         return $this->user() !== null && Gate::allows('accessAdmin', User::class);
+    }
+
+    public function resellerPackage(): HostingPackage
+    {
+        $id = filter_var($this->query('edit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        abort_unless($id, 404);
+
+        return HostingPackage::query()->findOrFail($id);
     }
 
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
         return [
-            'name' => ['bail', 'required', 'string', 'max:80', Rule::unique('hosting_packages', 'name')->ignore($this->route('hosting_package'))],
+            'name' => ['bail', 'required', 'string', 'max:80', Rule::unique('hosting_packages', 'name')->ignore($this->routeIs('reseller.accounts.packages.update') ? $this->resellerPackage() : $this->route('hosting_package'))],
             'description' => ['nullable', 'string', 'max:500'],
             'is_active' => ['required', 'boolean'],
             'disk_space_mb' => ['required', 'integer', 'min:0', 'max:2147483647'],

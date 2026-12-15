@@ -209,6 +209,31 @@ class ResellerWorkspaceTest extends TestCase
         $this->assertDatabaseCount('account_operations', 2);
     }
 
+    public function test_resellers_can_manage_their_own_packages_and_search_approved_packages(): void
+    {
+        $this->withoutVite();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $approved = HostingPackage::factory()->create(['name' => 'Shared Starter']);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'privileges' => ['package'],
+            'approved_packages' => [$approved->id],
+        ]);
+        $payload = HostingPackage::factory()->make(['name' => 'Customer Advanced'])->getAttributes();
+        $this->actingAs($login)->get(route('reseller.accounts.packages', ['create' => 1]))->assertOk()->assertSee('data-package-form', false);
+        $this->postJson(route('reseller.accounts.packages.store'), $payload)->assertCreated();
+        $owned = HostingPackage::query()->where('name', 'Customer Advanced')->sole();
+        $this->assertEquals($reseller->id, $owned->owner_reseller_id);
+        $this->assertContains($owned->id, $reseller->fresh()->approved_packages);
+        $this->get(route('reseller.accounts.packages', ['q' => 'Advanced']))->assertOk()
+            ->assertSee('Customer Advanced')->assertDontSee('Shared Starter');
+        $this->get(route('reseller.accounts.packages', ['edit' => $owned->id]))->assertOk()->assertSee('Customer Advanced');
+        $this->patchJson(route('reseller.accounts.packages.update', ['edit' => $owned->id]), [...$payload, 'name' => 'Customer Pro'])->assertOk();
+        $this->assertSame(2, $owned->fresh()->revision);
+        $this->patchJson(route('reseller.accounts.packages.update', ['edit' => $approved->id]), $payload)->assertNotFound();
+        $reseller->forceFill(['privileges' => []])->save();
+        $this->postJson(route('reseller.accounts.packages.store'), $payload)->assertForbidden();
+    }
+
     public function test_reseller_creation_limits_php_and_ssh_to_granted_options(): void
     {
         $this->withoutVite();

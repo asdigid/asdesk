@@ -8,7 +8,7 @@
     @include('asdesk-color-tokens')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @include('customer-workspace-assets')
-    @if (request()->routeIs('reseller.accounts.index', 'reseller.accounts.show', 'reseller.accounts.manage', 'reseller.accounts.edit'))
+    @if (request()->routeIs('reseller.accounts.index', 'reseller.accounts.packages', 'reseller.accounts.show', 'reseller.accounts.manage', 'reseller.accounts.edit'))
         <style>
             {!! file_get_contents(public_path('asdesk-account-workspace.css')) !!}
             {!! file_get_contents(public_path('asdesk-creation-flow.css')) !!}
@@ -29,7 +29,7 @@
         @yield('content')
     </main>
     @include('customer-workspace-script')
-    @if (request()->routeIs('reseller.accounts.index', 'reseller.accounts.show', 'reseller.accounts.manage', 'reseller.accounts.edit'))
+    @if (request()->routeIs('reseller.accounts.index', 'reseller.accounts.packages', 'reseller.accounts.show', 'reseller.accounts.manage', 'reseller.accounts.edit'))
         <script>
             {!! file_get_contents(public_path('asdesk-password-fields.js')) !!}
             {!! file_get_contents(public_path('asdesk-creation-flow.js')) !!}

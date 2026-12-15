@@ -48,11 +48,30 @@ class ResellerAccountsController extends Controller
         ]);
     }
 
-    public function packages(Request $request): View
+    public function packages(Request $request, HostingPackageController $editor): View
     {
         $reseller = Reseller::forLogin($request->user());
 
-        return view('reseller-page-packages', ['reseller' => $reseller, 'packages' => $this->approvedPackages($reseller)]);
+        if ($request->query->has('edit')) {
+            $id = filter_var($request->query('edit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            abort_unless($id, 404);
+
+            return $editor->edit($request, HostingPackage::query()->where('owner_reseller_id', $reseller->id)->findOrFail($id));
+        }
+        if ($request->query('create') === '1') {
+            return $editor->create($request);
+        }
+
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:80']]);
+        $search = trim($filters['q'] ?? '');
+        $packages = HostingPackage::query()
+            ->where(fn ($query) => $query->where('owner_reseller_id', $reseller->id)->orWhere(fn ($approved) => $approved
+                ->whereNull('owner_reseller_id')->where('is_active', true)->whereIn('id', $reseller->approved_packages ?? [])))
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->withCount(['accounts' => fn ($accounts) => $accounts->where('reseller_id', $reseller->id)])
+            ->orderBy('name')->orderBy('id')->paginate(20)->withQueryString();
+
+        return view('reseller-page-packages', compact('reseller', 'packages', 'search'));
     }
 
     public function show(Request $request, int $account, CreationProgressController $progress, AccountDialogController $dialogs): View|JsonResponse
@@ -121,6 +140,7 @@ class ResellerAccountsController extends Controller
     /** @return Collection<int, HostingPackage> */
     private function approvedPackages(Reseller $reseller): Collection
     {
-        return HostingPackage::query()->whereIn('id', $reseller->approved_packages ?? [])->where('is_active', true)->orderBy('name')->get();
+        return HostingPackage::query()->whereIn('id', $reseller->approved_packages ?? [])->where('is_active', true)
+            ->where(fn ($query) => $query->whereNull('owner_reseller_id')->orWhere('owner_reseller_id', $reseller->id))->orderBy('name')->get();
     }
 }

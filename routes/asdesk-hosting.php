@@ -164,6 +164,8 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
         Route::get('accounts', [ResellerAccountsController::class, 'index'])->name('accounts.index');
         Route::get('accounts/create', [ResellerAccountsController::class, 'create'])->name('accounts.create');
         Route::get('accounts/packages', [ResellerAccountsController::class, 'packages'])->name('accounts.packages');
+        Route::post('accounts/packages', [HostingPackageController::class, 'store'])->middleware('throttle:10,1')->name('accounts.packages.store');
+        Route::patch('accounts/packages', [HostingPackageController::class, 'updateReseller'])->middleware('throttle:10,1')->name('accounts.packages.update');
         Route::get('accounts/{account}', [ResellerAccountsController::class, 'show'])->whereNumber('account')->name('accounts.show');
         Route::get('accounts/{account}/manage', [ResellerAccountsController::class, 'manage'])->whereNumber('account')->name('accounts.manage');
         Route::get('accounts/{account}/edit', [ResellerAccountsController::class, 'edit'])->whereNumber('account')->name('accounts.edit');
