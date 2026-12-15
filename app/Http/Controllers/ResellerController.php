@@ -11,6 +11,7 @@ use App\Models\ResellerPackage;
 use App\ResellerUsage;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -345,9 +346,7 @@ class ResellerController extends Controller
             'reseller' => $reseller,
             'featureSets' => HostingFeatureSet::query()->orderBy('name')->get(['id', 'name']),
             'resellerPackages' => ResellerPackage::query()->orderBy('name')->get(),
-            'hostingAccounts' => HostingAccount::query()->whereIn('status', ['active', 'ssl_pending'])
-                ->whereNotIn('id', Reseller::query()->whereNotNull('hosting_account_id')->select('hosting_account_id'))
-                ->orderBy('username')->get(['id', 'username', 'primary_domain', 'contact_email']),
+            'hostingAccounts' => $this->linkableHostingAccounts($reseller),
         ]);
     }
 
@@ -372,12 +371,7 @@ class ResellerController extends Controller
                 $reseller->package_limits = $package->limits();
             }
             if (isset($input['hosting_account_id'])) {
-                $account = HostingAccount::query()->whereKey($input['hosting_account_id'])->lockForUpdate()->first();
-                if ($account === null || ! in_array($account->status, ['active', 'ssl_pending'], true)
-                    || Reseller::query()->where('hosting_account_id', $account->id)->exists()) {
-                    throw ValidationException::withMessages(['hosting_account_id' => 'The hosting account is unavailable or already linked to a reseller.']);
-                }
-                $reseller->hostingAccount()->associate($account);
+                $reseller->hostingAccount()->associate($this->lockLinkableHostingAccount((int) $input['hosting_account_id']));
             }
             if (isset($input['login_email'])) {
                 $login = Reseller::linkableLogin($input['login_email']);
@@ -408,7 +402,11 @@ class ResellerController extends Controller
 
     public function edit(Reseller $reseller): View
     {
-        return view('resellers-form', ['reseller' => $reseller->loadCount('accounts'), 'featureSets' => HostingFeatureSet::query()->orderBy('name')->get(['id', 'name'])]);
+        return view('resellers-form', [
+            'reseller' => $reseller->loadCount('accounts'),
+            'featureSets' => HostingFeatureSet::query()->orderBy('name')->get(['id', 'name']),
+            'hostingAccounts' => $this->linkableHostingAccounts($reseller),
+        ]);
     }
 
     public function update(SaveResellerRequest $request, Reseller $reseller): RedirectResponse|JsonResponse
@@ -422,7 +420,19 @@ class ResellerController extends Controller
             if (isset($input['account_limit']) && (int) $input['account_limit'] !== $current->account_limit) {
                 $current->ensureAccountCapacity((int) $input['account_limit'], 0);
             }
-            $current->update($input);
+            if (array_key_exists('hosting_account_id', $input)) {
+                $accountId = $input['hosting_account_id'] === null ? null : (int) $input['hosting_account_id'];
+                if ($accountId !== $current->hosting_account_id) {
+                    $current->hostingAccount()->associate($accountId === null ? null : $this->lockLinkableHostingAccount($accountId));
+                }
+            }
+            $hostingLinkChanged = $current->isDirty('hosting_account_id');
+            $current->fill(collect($input)->except('hosting_account_id')->all())->save();
+            if ($hostingLinkChanged) {
+                $current->record($request->user()->id, $current->hosting_account_id === null
+                    ? 'Hosting account unlinked'
+                    : 'Hosting account linked: '.$current->hostingAccount->username);
+            }
             $current->record($request->user()->id, 'Reseller profile updated');
         }, 3);
 
@@ -431,5 +441,29 @@ class ResellerController extends Controller
         }
 
         return redirect()->route('admin.resellers.edit', $reseller)->with('status', 'Reseller updated. Existing account assignments are preserved.');
+    }
+
+    /** @return Collection<int, HostingAccount> */
+    private function linkableHostingAccounts(Reseller $reseller): Collection
+    {
+        return HostingAccount::query()->where(function (Builder $query) use ($reseller): void {
+            $query->whereIn('status', ['active', 'ssl_pending'])
+                ->whereNotIn('id', Reseller::query()->whereNotNull('hosting_account_id')->select('hosting_account_id'));
+
+            if ($reseller->hosting_account_id !== null) {
+                $query->orWhere('id', $reseller->hosting_account_id);
+            }
+        })->orderBy('username')->get(['id', 'username', 'primary_domain', 'contact_email']);
+    }
+
+    private function lockLinkableHostingAccount(int $accountId): HostingAccount
+    {
+        $account = HostingAccount::query()->whereKey($accountId)->lockForUpdate()->first();
+        if ($account === null || ! in_array($account->status, ['active', 'ssl_pending'], true)
+            || Reseller::query()->where('hosting_account_id', $accountId)->lockForUpdate()->first(['id']) !== null) {
+            throw ValidationException::withMessages(['hosting_account_id' => 'The hosting account is unavailable or already linked to a reseller.']);
+        }
+
+        return $account;
     }
 }

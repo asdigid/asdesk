@@ -5,16 +5,21 @@
 <div class="mb-8"><a href="{{ route('admin.resellers.index', absolute: false) }}" class="text-sm font-medium text-blue-600 hover:underline">← Resellers</a><h1 class="mt-4 text-2xl font-semibold">{{ $reseller->exists ? 'Edit Reseller' : 'Add Reseller' }}</h1><p class="mt-3 text-sm leading-6 text-slate-500">Set the limits for accounts managed by this reseller.</p></div>
 @if($errors->any())<div role="alert" class="mb-6 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800"><ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 @if(session('status'))<div role="status" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{{ session('status') }}</div>@endif<section class="rounded-2xl border border-slate-200 bg-white p-6"><form method="POST" action="{{ $reseller->exists ? route('admin.resellers.update', $reseller, absolute: false) : route('admin.resellers.store', absolute: false) }}" class="space-y-6">@csrf @if($reseller->exists) @method('PATCH') @endif
-@unless ($reseller->exists)
-<label class="block text-sm font-medium">Link an existing hosting account (optional)
-    <select name="hosting_account_id" data-reseller-account class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2">
-        <option value="">Standalone reseller</option>
+<label class="block text-sm font-medium">{{ $reseller->exists ? 'Linked hosting account' : 'Link an existing hosting account (optional)' }}
+    <select name="hosting_account_id" @unless($reseller->exists) data-reseller-account @endunless class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2">
+        <option value="">{{ $reseller->exists ? 'No linked hosting account' : 'Standalone reseller' }}</option>
         @foreach ($hostingAccounts as $account)
-            <option value="{{ $account->id }}" data-reseller-name="{{ $account->username }}" data-reseller-email="{{ $account->contact_email }}" @selected((string) old('hosting_account_id') === (string) $account->id)>{{ $account->username }} · {{ $account->primary_domain }}</option>
+            <option value="{{ $account->id }}" data-reseller-name="{{ $account->username }}" data-reseller-email="{{ $account->contact_email }}" @selected((string) old('hosting_account_id', $reseller->hosting_account_id) === (string) $account->id)>{{ $account->username }} · {{ $account->primary_domain }}</option>
         @endforeach
     </select>
-    <span class="mt-2 block text-xs font-normal text-slate-500">Linking an account makes it identifiable in the Reseller Center. It does not grant panel sign-in or permissions.</span>
+    @if ($reseller->exists)
+        <span class="mt-2 block text-xs font-normal text-slate-500">Choose another account to replace the link, or choose No linked hosting account to remove it. Your linked sign-in email and assigned customer accounts stay as they are.</span>
+        @if ($reseller->login_user_id === null)
+            <span class="mt-2 block text-xs font-normal text-slate-500">Changing this link can change which hosting account’s ASDesk login has reseller access when reseller sign-in is enabled.</span>
+        @endif
+    @endif
 </label>
+@unless ($reseller->exists)
 <label class="block text-sm font-medium" for="reseller-login-email">
     Existing ASDesk login email (optional)
     <input id="reseller-login-email" name="login_email" type="email" maxlength="254" value="{{ old('login_email') }}" class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2">

@@ -66,6 +66,46 @@ class ResellerWorkspaceTest extends TestCase
         $this->get($settings)->assertOk()->assertSee($login->email)->assertSee('Save sign-in access');
     }
 
+    public function test_administrator_can_manage_hosting_links_without_changing_reseller_access_or_assignments(): void
+    {
+        $this->withoutVite();
+        $this->actingAs(User::factory()->administrator()->create());
+        $login = User::factory()->create();
+        $reseller = Reseller::factory()->create(['login_user_id' => $login->id, 'login_enabled' => true]);
+        $assigned = HostingAccount::factory()->create(['reseller_id' => $reseller->id]);
+        $first = HostingAccount::factory()->create(['status' => 'active']);
+        $replacement = HostingAccount::factory()->create(['status' => 'ssl_pending']);
+        $unavailable = HostingAccount::factory()->create(['status' => 'suspended']);
+        $taken = HostingAccount::factory()->create(['status' => 'active']);
+        Reseller::factory()->create(['hosting_account_id' => $taken->id]);
+
+        $edit = route('admin.resellers.edit', $reseller);
+        $update = route('admin.resellers.update', $reseller);
+        $profile = $reseller->only(['name', 'contact_email', 'is_active']);
+        $this->get($edit)->assertOk()->assertSee('No linked hosting account')
+            ->assertSee($first->username)->assertDontSee($taken->username)->assertDontSee($unavailable->username);
+
+        foreach ([$first->id, $replacement->id, null] as $accountId) {
+            $this->patchJson($update, $profile + ['hosting_account_id' => $accountId])->assertOk();
+            $this->assertDatabaseHas('resellers', [
+                'id' => $reseller->id, 'hosting_account_id' => $accountId,
+                'login_user_id' => $login->id, 'login_enabled' => true,
+            ]);
+            $this->assertDatabaseHas('hosting_accounts', ['id' => $assigned->id, 'reseller_id' => $reseller->id]);
+        }
+
+        $this->patchJson($update, $profile + ['hosting_account_id' => $first->id])->assertOk();
+        $first->update(['status' => 'suspended']);
+        $this->get($edit)->assertOk()->assertSee($first->username);
+        $this->patchJson($update, $profile + ['hosting_account_id' => $first->id])->assertOk();
+        $this->patchJson($update, $profile)->assertOk();
+        foreach ([$unavailable->id, $taken->id] as $ineligibleId) {
+            $this->patchJson($update, $profile + ['hosting_account_id' => $ineligibleId])
+                ->assertUnprocessable()->assertJsonValidationErrors('hosting_account_id');
+        }
+        $this->assertDatabaseHas('resellers', ['id' => $reseller->id, 'hosting_account_id' => $first->id]);
+    }
+
     public function test_reseller_creation_rejects_ineligible_panel_logins(): void
     {
         $admin = User::factory()->administrator()->create();
