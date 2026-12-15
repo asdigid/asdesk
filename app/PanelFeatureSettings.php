@@ -19,8 +19,8 @@ final class PanelFeatureSettings
         'dns' => ['DNS', 'Show the shortcut to customer DNS zones.'],
         'ssl' => ['SSL', 'Show the shortcut to website certificates.'],
         'backups' => ['Backups & Restore', 'Show the shortcut to backup history and restore information.'],
-        'support' => ['Support', 'Show the shortcut to customer tickets.'],
         'operations' => ['Operation History', 'Show the shortcut to recent reseller operations.'],
+        'support' => ['Support', 'Show the shortcut to customer tickets.'],
         'profile' => ['Account Settings', 'Show the shortcut to password settings.'],
     ];
 
