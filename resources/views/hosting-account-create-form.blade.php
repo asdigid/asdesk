@@ -53,22 +53,18 @@
                         @endif
                     </div>
                 @endif
-                @if ($isResellerCreate)
-                    <div>
-                        <input type="hidden" name="php_version" value="default">
-                        <label for="reseller-default-php" class="mb-2 block text-sm font-medium text-slate-700">PHP version</label>
-                        <input id="reseller-default-php" value="Website default (PHP {{ $websitePhpDefault }})" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm" readonly>
-                    </div>
-                @else
+                @unless ($isResellerCreate)
                 <div class="md:col-span-2"><label for="document_root" class="mb-2 block text-sm font-medium text-slate-700">Website path <span class="font-normal text-slate-400">(optional)</span></label><input id="document_root" name="document_root" type="text" maxlength="512" autocomplete="off" value="{{ old('document_root') }}" placeholder="/home/username/public_html" aria-describedby="document-root-hint" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"><p id="document-root-hint" class="mt-2 text-xs leading-5 text-slate-500">Leave blank to use <span id="default-document-root" class="font-mono">/home/USERNAME/public_html</span>. Custom paths must be inside the account directory.</p></div>
+                @endunless
                 <div><label for="php_version" class="mb-2 block text-sm font-medium text-slate-700">PHP version</label><select id="php_version" name="php_version" required class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"><option value="default" @selected(old('php_version', 'default') === 'default')>Website default (PHP {{ $websitePhpDefault }})</option>@foreach ($websitePhpVersions as $version)<option value="{{ $version }}" @selected(old('php_version', 'default') === $version)>PHP {{ $version }}</option>@endforeach</select></div>
+                @unless ($isResellerCreate)
                 <div><label for="reseller_id" class="block text-sm font-medium text-slate-700">Reseller / account owner</label><select id="reseller_id" name="reseller_id" class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"><option value="">Administrator — no reseller</option>@foreach($resellers as $reseller)<option value="{{ $reseller->id }}" @selected((string) old('reseller_id', $account->reseller_id ?? '') === (string) $reseller->id)>{{ $reseller->name }}{{ $reseller->is_active ? '' : ' (inactive — current assignment)' }}</option>@endforeach</select>@if(\App\PanelFeatureSettings::current()['resellers_enabled'])<p class="mt-2 text-xs leading-5 text-slate-500">Manage in <a class="text-blue-600 hover:underline" href="{{ route('admin.resellers.index', absolute: false) }}" target="_blank" rel="noopener">Resellers</a> or <button type="button" data-account-choice-create="reseller" data-create-url="{{ route('admin.resellers.create', absolute: false) }}" class="text-blue-600 hover:underline">add a reseller</button>.</p>@endif</div>
-                @endif
+                @endunless
             </div>
             <div class="grid gap-6 md:grid-cols-3">
-                @unless ($isResellerCreate)
+                @if (! $isResellerCreate || $reseller->allows('ssh'))
                 <div class="rounded-xl border border-slate-200 p-4"><input type="hidden" name="ssh_enabled" value="{{ ($account->status ?? '') === 'suspended' && $account->ssh_enabled ? '1' : '0' }}"><label class="flex items-center gap-3 text-sm font-medium text-slate-700"><input type="checkbox" name="ssh_enabled" value="1" @checked(old('ssh_enabled', $account->ssh_enabled ?? false)) @disabled(($account->status ?? '') === 'suspended') class="rounded border-slate-300 text-blue-600">Enable SSH access</label><p class="mt-2 text-xs leading-5 text-slate-500">Allows SSH and SFTP with this account’s credentials.</p></div>
-                @endunless
+                @endif
                 <div class="rounded-xl border border-slate-200 p-4"><input type="hidden" name="ssl_requested" value="0"><label class="flex items-start gap-3"><input type="checkbox" name="ssl_requested" value="1" @checked((string) old('ssl_requested', '0') === '1') class="mt-1 h-4 w-4 accent-blue-600"><span><span class="block text-sm font-medium">Generate free SSL after provisioning</span><span class="mt-1 block text-xs leading-5 text-slate-500">Requires public DNS to point to this server. You can request SSL later.</span></span></label></div>
                 @if ($isResellerCreate)
                     @if ($reseller->allows('backup'))

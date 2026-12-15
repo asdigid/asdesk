@@ -53,6 +53,7 @@ class ResellerAccountsController extends Controller
             'reseller' => $reseller, 'packages' => $this->approvedPackages($reseller),
             'remaining' => $reseller->account_limit ? max(0, $reseller->account_limit - $reseller->reservedAccountCount()) : null,
             'websitePhpDefault' => WebsitePhpDefault::version(),
+            'websitePhpVersions' => $reseller->allows('php_version') ? WebsitePhpDefault::availableVersions() : [],
         ]);
     }
 

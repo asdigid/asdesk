@@ -149,6 +149,38 @@ class ResellerWorkspaceTest extends TestCase
         $this->patch(route('reseller.accounts.update', $account), $contact)->assertForbidden();
     }
 
+    public function test_reseller_creation_limits_php_and_ssh_to_granted_options(): void
+    {
+        $this->withoutVite();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true, 'privileges' => ['create'],
+        ]);
+        DB::table('server_settings_states')->insert([
+            'id' => 1, 'checked_at' => now(), 'facts' => json_encode(['php' => ['versions' => [
+                ['id' => '8.3', 'installed' => true, 'active' => true],
+                ['id' => '8.5', 'installed' => true, 'active' => false],
+            ]]], JSON_THROW_ON_ERROR),
+        ]);
+        $input = [
+            'username' => 'phpchoice', 'primary_domain' => 'phpchoice.example.com',
+            'contact_name' => 'Test customer', 'contact_email' => 'customer@example.com',
+            'password' => 'Fixture-Strong-Password-2026', 'password_confirmation' => 'Fixture-Strong-Password-2026',
+        ];
+        $this->actingAs($login)->get(route('reseller.accounts.create'))->assertOk()
+            ->assertDontSee('value="8.3"', false)->assertDontSee('name="ssh_enabled"', false);
+        $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => '8.3'])->assertForbidden();
+        $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => 'default', 'ssh_enabled' => true])->assertForbidden();
+
+        $reseller->forceFill(['privileges' => ['create', 'php_version', 'ssh']])->save();
+        $this->get(route('reseller.accounts.create'))->assertOk()
+            ->assertSee('value="8.3"', false)->assertDontSee('value="8.5"', false)->assertSee('name="ssh_enabled"', false);
+        $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => '8.5'])->assertUnprocessable()
+            ->assertJsonValidationErrors('php_version');
+        $this->post(route('reseller.accounts.store'), $input + ['php_version' => '8.3', 'ssh_enabled' => true])->assertRedirect();
+        $this->assertDatabaseHas('hosting_accounts', ['username' => 'phpchoice', 'php_version' => '8.3', 'ssh_enabled' => true]);
+    }
+
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void
     {
         $this->withoutVite();

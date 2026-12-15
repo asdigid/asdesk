@@ -23,17 +23,25 @@ def dispatch(agent, configuration, dns=None, manager=None):
         print('Provisioning queued account '+value, flush=True)
         try:
             owner = json.loads(agent.sql(
-                "SELECT JSON_OBJECT('delegated',IF(u.is_admin=0,1,0),'authorized',"
-                "IF(u.is_active=1 AND r.is_active=1 AND r.login_user_id=u.id AND "
-                "JSON_CONTAINS(r.privileges,'\"create\"') AND (h.hosting_package_id IS NULL OR "
-                "(JSON_CONTAINS(r.privileges,'\"package\"') AND "
-                "JSON_CONTAINS(r.approved_packages,CAST(h.hosting_package_id AS CHAR)))),1,0),"
+                "SELECT JSON_OBJECT('delegated',IF(u.is_admin=0,1,0),'actor',u.id,"
+                "'package',h.hosting_package_id,'approved',"
+                "IF(p.is_active=1 AND JSON_CONTAINS(r.approved_packages,CAST(h.hosting_package_id AS CHAR)),1,0),"
                 "'nameservers',r.nameservers,'shared_ip',r.shared_ip) FROM hosting_accounts h "
                 "JOIN users u ON u.id=h.created_by LEFT JOIN resellers r ON r.id=h.reseller_id "
-                "WHERE h.id="+value
+                "LEFT JOIN hosting_packages p ON p.id=h.hosting_package_id WHERE h.id="+value
             ))
-            if owner['delegated'] and not owner['authorized']:
-                raise agent.Refused('Reseller provisioning authorization changed.')
+            if owner['delegated']:
+                from mail_scope import authorized_reseller
+                required = ['create']
+                if owner['package'] is not None:
+                    if not owner['approved']:
+                        raise agent.Refused('The hosting package is no longer approved for this reseller.')
+                    required.append('package')
+                if row.get('ssh_enabled'):
+                    required.append('ssh')
+                if not all(authorized_reseller(agent, owner['actor'], account_id, privilege, allow_pending=True)
+                           for privilege in required):
+                    raise agent.Refused('Reseller provisioning authorization changed.')
             if owner['shared_ip'] and owner['shared_ip'] != configuration['server_ip']:
                 raise agent.Refused('Reseller shared IPv4 differs from the configured hosting address.')
             nameservers = owner['nameservers']

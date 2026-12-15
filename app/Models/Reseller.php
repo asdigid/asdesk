@@ -25,6 +25,8 @@ class Reseller extends Model
         'dedicated_ip' => 'Assign dedicated hosting IPv4 addresses',
         'nameservers' => 'Manage default nameservers',
         'create' => 'Create hosting accounts',
+        'php_version' => 'Choose PHP version for new hosting accounts',
+        'ssh' => 'Enable SSH and SFTP for new hosting accounts',
         'backup' => 'Offer account backups',
         'package' => 'Assign approved hosting packages',
         'contact' => 'Edit hosting account contact details',

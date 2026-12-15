@@ -64,6 +64,20 @@ class ResellerWorkerScopeTest(unittest.TestCase):
         self.assertTrue(scope.authorized_reseller(database, 1, 10, 'contact', allow_suspended=True))
         self.assertFalse(scope.authorized_reseller(database, 2, 10, 'contact', allow_suspended=True))
 
+    def test_pending_account_ssh_uses_the_current_feature_set(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        database.connection.executescript("""
+            UPDATE hosting_accounts SET status='pending' WHERE id=10;
+            INSERT INTO hosting_feature_sets VALUES (1, '["create","ssh"]');
+            UPDATE resellers SET hosting_feature_set_id=1 WHERE id=5;
+        """)
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'create', allow_pending=True))
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
+        self.assertFalse(scope.authorized_reseller(database, 2, 10, 'ssh', allow_pending=True))
+        database.connection.execute("UPDATE hosting_feature_sets SET capabilities=? WHERE id=1", ('["create"]',))
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssh', allow_pending=True))
+
     def test_revoked_login_or_reassigned_account_blocks_execution(self):
         database = Database()
         self.addCleanup(database.connection.close)

@@ -67,10 +67,17 @@ class HostingAccountController extends Controller
             if ($delegated) {
                 abort_unless($reseller->allows('create'), 403);
                 abort_if($request->boolean('backup_enabled') && ! $reseller->allows('backup'), 403);
-                foreach (['reseller_id', 'document_root', 'ssh_enabled', 'scheduled_backup'] as $field) {
+                foreach (['reseller_id', 'document_root', 'scheduled_backup'] as $field) {
                     abort_if($request->has($field), 403);
                 }
-                abort_if($request->validated('php_version') !== 'default', 403);
+                abort_if($request->boolean('ssh_enabled') && ! $reseller->allows('ssh'), 403);
+                $phpVersion = $request->validated('php_version');
+                if ($phpVersion !== 'default') {
+                    abort_unless($reseller->allows('php_version'), 403);
+                    if (! in_array($phpVersion, WebsitePhpDefault::availableVersions(), true)) {
+                        throw ValidationException::withMessages(['php_version' => 'Choose an installed, active PHP version or the website default.']);
+                    }
+                }
                 if ($request->filled('hosting_package_id')) {
                     abort_unless($reseller->allows('package') && in_array((int) $request->validated('hosting_package_id'), $reseller->approved_packages ?? [], true), 403);
                 }

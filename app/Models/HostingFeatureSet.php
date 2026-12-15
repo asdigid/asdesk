@@ -21,6 +21,8 @@ class HostingFeatureSet extends Model
         'support' => 'Handle and escalate customer support tickets',
         'nameservers' => 'Manage default nameservers',
         'create' => 'Create hosting accounts',
+        'php_version' => 'Choose PHP version for new hosting accounts',
+        'ssh' => 'Enable SSH and SFTP for new hosting accounts',
         'backup' => 'Offer account backups',
         'contact' => 'Edit hosting account contact details',
         'credentials' => 'Reset hosting passwords',

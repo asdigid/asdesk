@@ -14,18 +14,18 @@ def authorized_actor(agent, actor, account_id, *, client_only=False):
         + "(a.login_user_id IS NULL AND EXISTS (SELECT 1 FROM resellers r WHERE r.hosting_account_id=a.id AND r.login_user_id=u.id AND r.is_active=1)))))))")
     return agent.sql(query) == '1'
 
-def authorized_reseller(agent, actor, account_id, capability, *, allow_suspended=False):
+def authorized_reseller(agent, actor, account_id, capability, *, allow_suspended=False, allow_pending=False):
     """Check current reseller delegation before a privileged queue action."""
     if (type(actor) is not int or not 1 <= actor < 10**18
             or type(account_id) is not int or not 1 <= account_id < 10**18
-            or capability not in ('dns_edit', 'ssl', 'backup', 'dedicated_ip', 'contact')):
+            or capability not in ('dns_edit', 'ssl', 'backup', 'dedicated_ip', 'contact', 'create', 'package', 'ssh')):
         return False
     query = (
         "SELECT COUNT(*) FROM hosting_accounts a JOIN resellers r ON r.id=a.reseller_id"
         " JOIN users u ON u.id=" + str(actor) +
         " LEFT JOIN hosting_feature_sets f ON f.id=r.hosting_feature_set_id"
         " WHERE a.id=" + str(account_id) + " AND a.status IN ('active','ssl_pending'"
-        + (",'suspended')" if allow_suspended else ")")
+        + (",'suspended'" if allow_suspended else "") + (",'pending'" if allow_pending else "") + ")"
         + " AND u.is_active=1 AND u.is_admin=0 AND u.linux_hosting_account_id IS NULL"
         " AND COALESCE((SELECT resellers_enabled FROM asdig_panel_feature_settings WHERE id=1),1)=1"
         " AND r.id=(SELECT rr.id FROM resellers rr WHERE rr.is_active=1 AND rr.login_enabled=1"
