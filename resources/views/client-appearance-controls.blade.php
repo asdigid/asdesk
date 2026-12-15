@@ -4,7 +4,7 @@
 @endphp
 <form data-client-appearance-form data-quick="{{ $quick ? 'true' : 'false' }}"
     data-error="{{ __('asdig-client::appearance.failed') }}"
-    action="{{ route('client.settings.update', absolute: false) }}" method="POST">
+    action="{{ route(request()->routeIs('reseller.*') ? 'reseller.appearance.update' : 'client.settings.update', absolute: false) }}" method="POST">
     @csrf
     <input type="hidden" name="action" value="appearance">
     @if($quick)

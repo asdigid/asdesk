@@ -12,7 +12,7 @@ class ApplyClientAppearance
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $request->is('client', 'client/*') ? $request->user() : null;
+        $user = $request->is('client', 'client/*', 'reseller', 'reseller/appearance') ? $request->user() : null;
 
         if (! $user || ! $user->is_active || $user->is_admin) {
             return $next($request);

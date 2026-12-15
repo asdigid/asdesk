@@ -3,9 +3,6 @@
     $workspaceName = $isReseller ? 'Reseller Workspace' : 'My Hosting';
 @endphp
 <a class="customer-skip" href="#customer-content">Skip to content</a>
-@if($isReseller)
-<button type="button" class="customer-menu-toggle" aria-controls="customer-sidebar" aria-expanded="false">☰ <span>Menu</span></button>
-@else
 <button type="button" class="customer-menu-toggle" data-client-menu-icon aria-label="Open navigation" aria-controls="customer-sidebar" aria-expanded="false">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
 </button>
@@ -20,7 +17,6 @@
     }
     .customer-menu-toggle[data-client-menu-icon] svg { display: block; }
 </style>
-@endif
 <style id="asdig-client-mobile-width">
     @media (max-width: 900px) {
         body[data-customer-role="client"] #customer-sidebar {
@@ -203,25 +199,16 @@ Manage</a>
         @endif
     </nav>
     @php($workspaceAccounts = $dashboard['choices'] ?? collect())
-    @if (!$isReseller && ($canOpenReseller || $workspaceAccounts->count() > 1))
+    @if (!$isReseller && $workspaceAccounts->count() > 1)
         <details class="customer-workspace-switch">
             <summary>
-                <strong>Switch workspace</strong>
+                <strong>Hosting accounts</strong>
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
             </summary>
-            @if ($workspaceAccounts->count() > 1)
-                @foreach ($workspaceAccounts as $account)
-                    <a href="{{ route('client.dashboard', ['account' => $account->id, 'period' => $dashboard['period']], absolute: false) }}" @if($account->id === $dashboard['account']->id) aria-current="true" @endif>{{ $account->primary_domain }}</a>
-                @endforeach
-            @endif
-            @if ($canOpenReseller)<a href="{{ route('reseller.dashboard') }}">Switch to reseller</a>@endif
+            @foreach ($workspaceAccounts as $account)
+                <a href="{{ route('client.dashboard', ['account' => $account->id, 'period' => $dashboard['period']], absolute: false) }}" @if($account->id === $dashboard['account']->id) aria-current="true" @endif>{{ $account->primary_domain }}</a>
+            @endforeach
         </details>
-    @elseif($isReseller)
-        <div class="customer-workspace-switch">
-            <small>Workspace</small>
-            <strong>{{ $workspaceName }}</strong>
-            @if($isReseller && $canOpenClient)<a href="{{ route('client.dashboard') }}">Switch to My Hosting</a>@endif
-        </div>
     @endif
     @unless($isReseller)
         <footer class="customer-sidebar-footer">

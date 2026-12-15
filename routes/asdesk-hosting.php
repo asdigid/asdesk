@@ -9,6 +9,7 @@ use App\Http\Controllers\BackupConfigurationController;
 use App\Http\Controllers\BackupDeletionController;
 use App\Http\Controllers\BackupRestoreController;
 use App\Http\Controllers\ClientPortalController;
+use App\Http\Controllers\ClientSettingsController;
 use App\Http\Controllers\HostingAccountController;
 use App\Http\Controllers\HostingPackageController;
 use App\Http\Controllers\MongoBrowserController;
@@ -124,6 +125,7 @@ Route::prefix('reseller')->name('reseller.')->middleware(RespectPanelMaintenance
     Route::post('login', [AdminSessionController::class, 'store'])->name('login.store');
     Route::middleware(['auth', 'auth.session'])->group(function (): void {
         Route::get('/', [ResellerPortalController::class, 'index'])->name('dashboard');
+        Route::post('appearance', [ClientSettingsController::class, 'updateResellerAppearance'])->middleware('throttle:10,1')->name('appearance.update');
         Route::post('password', [ResellerPortalController::class, 'changePassword'])->middleware('throttle:5,1')->name('password.update');
         Route::post('logout', [AdminSessionController::class, 'destroy'])->name('logout');
         Route::post('accounts', [HostingAccountController::class, 'store'])->middleware('throttle:5,1')->name('accounts.store');

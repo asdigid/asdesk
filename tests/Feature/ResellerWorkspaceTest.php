@@ -42,9 +42,17 @@ class ResellerWorkspaceTest extends TestCase
         $this->post('/reseller/login', ['email' => $login->email, 'password' => 'password'])
             ->assertRedirect(route('reseller.dashboard'));
         $this->get('/reseller')->assertOk()->assertSee('Linked reseller')
-            ->assertSee('Choose workspace login')->assertSee($login->email)->assertSee('Sign in to Client');
+            ->assertSee('aria-label="Workspace: Reseller"', false)
+            ->assertSee('href="/client/login">Client sign-in', false)
+            ->assertSee('action="/reseller/appearance"', false);
+        $this->postJson(route('reseller.appearance.update'), ['client_theme' => 'dark', 'client_language' => 'id'])
+            ->assertOk();
+        $this->assertDatabaseHas('users', ['id' => $login->id, 'client_theme' => 'dark', 'client_language' => 'id']);
+        $this->get('/reseller')->assertOk()->assertSee('<html lang="id">', false);
         HostingAccount::factory()->create(['login_user_id' => $login->id, 'status' => 'active']);
-        $this->get('/reseller')->assertOk()->assertSee('Open Client workspace')->assertDontSee('Sign in to Client');
+        $this->get('/reseller')->assertOk()->assertSee('href="/client">Client</a>', false);
+        $this->get('/client')->assertOk()->assertSee('aria-label="Workspace: Client"', false)
+            ->assertSee('href="/reseller">Reseller</a>', false);
     }
 
     public function test_administrator_can_link_an_existing_reseller_from_settings(): void
@@ -134,6 +142,9 @@ class ResellerWorkspaceTest extends TestCase
 
         $this->actingAs($user)->post(route('reseller.accounts.operate', $account), ['action' => 'suspend'])->assertNotFound();
         $this->get(route('admin.resellers.index'))->assertForbidden();
+        $this->actingAs(User::factory()->create())->postJson(route('reseller.appearance.update'), [
+            'client_theme' => 'dark', 'client_language' => 'id',
+        ])->assertForbidden();
         $this->assertDatabaseMissing('account_operations', ['hosting_account_id' => $account->id]);
     }
 

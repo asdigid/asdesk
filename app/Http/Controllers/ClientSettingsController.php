@@ -82,6 +82,29 @@ class ClientSettingsController extends Controller
         }
     }
 
+    public function updateResellerAppearance(Request $request): JsonResponse|RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user?->canAccessWorkspace('reseller'), 403);
+
+        return $this->saveAppearance($request, $user, route('reseller.dashboard', absolute: false));
+    }
+
+    private function saveAppearance(Request $request, User $user, string $returnUrl): JsonResponse|RedirectResponse
+    {
+        $preferences = $request->validate([
+            'client_theme' => ['required', 'string', Rule::in(AdminAppearance::THEMES)],
+            'client_language' => ['required', 'string', Rule::in(AdminAppearance::LANGUAGES)],
+        ]);
+        $user->forceFill($preferences)->save();
+
+        if (! $request->expectsJson()) {
+            return redirect()->to($returnUrl)->with('client_appearance_saved', true);
+        }
+
+        return response()->json(['message' => __('asdig-client::appearance.saved')]);
+    }
+
     public function update(Request $request, ClientEmailLink $emailLink, LinuxClientLogin $linuxLogin): JsonResponse|RedirectResponse
     {
         $user = $this->client($request);
@@ -101,18 +124,7 @@ class ClientSettingsController extends Controller
             return response()->json(['message' => 'Profile updated.']);
         }
         if ($data['action'] === 'appearance') {
-            $preferences = $request->validate([
-                'client_theme' => ['required', 'string', Rule::in(AdminAppearance::THEMES)],
-                'client_language' => ['required', 'string', Rule::in(AdminAppearance::LANGUAGES)],
-            ]);
-            $user->forceFill($preferences)->save();
-
-            if (! $request->expectsJson()) {
-                return redirect()->to(route('client.settings.index', absolute: false).'#appearance')
-                    ->with('client_appearance_saved', true);
-            }
-
-            return response()->json(['message' => __('asdig-client::appearance.saved')]);
+            return $this->saveAppearance($request, $user, route('client.settings.index', absolute: false).'#appearance');
         }
         if ($user->linux_hosting_account_id !== null && in_array($data['action'], ['setup', 'enable', 'disable'], true)) {
             $password = $request->validate(['current_password' => ['required', 'string', 'max:1024']])['current_password'];
