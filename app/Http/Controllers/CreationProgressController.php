@@ -12,6 +12,16 @@ class CreationProgressController extends Controller
 {
     public function account(HostingAccount $hostingAccount): JsonResponse
     {
+        return $this->accountProgress($hostingAccount, reseller: false);
+    }
+
+    public function resellerAccount(HostingAccount $hostingAccount): JsonResponse
+    {
+        return $this->accountProgress($hostingAccount, reseller: true);
+    }
+
+    private function accountProgress(HostingAccount $hostingAccount, bool $reseller): JsonResponse
+    {
         $steps = ['queued' => 'Queued', 'dns' => 'DNS setup', 'linux_user' => 'Linux user', 'php' => 'PHP pool', 'nginx' => 'Website setup', 'verification' => 'PHP check', 'ssl' => 'SSL certificate', 'complete' => 'Complete'];
         $status = $hostingAccount->status;
         $phase = $hostingAccount->status === 'ssl_pending' ? 'ssl' : ($hostingAccount->provisioning_stage ?: match ($status) {
@@ -20,15 +30,15 @@ class CreationProgressController extends Controller
         if ($phase === 'ssl_skipped') {
             $phase = 'ssl';
         }
-        $message = $hostingAccount->provisioning_error ?: match ($status) {
+        $message = ($reseller ? null : $hostingAccount->provisioning_error) ?: match ($status) {
             'active' => $hostingAccount->ssl_status === 'issued' ? 'Website, DNS and HTTPS are ready.' : 'Website is ready over HTTP. SSL was not requested.',
             'ssl_pending' => 'Website is ready over HTTP. SSL is pending; HTTPS is not ready.',
-            'failed' => 'Account setup stopped. Review the failed stage before retrying.',
+            'failed' => $reseller ? 'Account setup stopped. Contact Admin to review provisioning.' : 'Account setup stopped. Review the failed stage before retrying.',
             'suspended' => 'Account is suspended. Setup is not reported as completed.',
             default => $phase === 'queued' ? 'Waiting for the root worker.' : 'Setting up '.($steps[$phase] ?? 'your account').'.',
         };
 
-        return $this->result('account', $hostingAccount->id, $hostingAccount->primary_domain.' · '.$hostingAccount->username, $steps, $phase, $status, $message, $hostingAccount->created_at?->getTimestamp(), $this->end($hostingAccount), route('admin.hosting-accounts.show', $hostingAccount, absolute: false), $hostingAccount->getRawOriginal('setup_stage_times'), ! $hostingAccount->ssl_requested);
+        return $this->result('account', $hostingAccount->id, $hostingAccount->primary_domain.' · '.$hostingAccount->username, $steps, $phase, $status, $message, $hostingAccount->created_at?->getTimestamp(), $this->end($hostingAccount), route($reseller ? 'reseller.accounts.show' : 'admin.hosting-accounts.show', $hostingAccount, absolute: false), $hostingAccount->getRawOriginal('setup_stage_times'), ! $hostingAccount->ssl_requested);
     }
 
     public function domain(HostingDomain $hostingDomain): JsonResponse

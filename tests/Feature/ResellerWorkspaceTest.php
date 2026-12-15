@@ -188,8 +188,20 @@ class ResellerWorkspaceTest extends TestCase
             ->assertSee('value="8.3"', false)->assertDontSee('value="8.5"', false)->assertSee('name="ssh_enabled"', false);
         $this->postJson(route('reseller.accounts.store'), $input + ['php_version' => '8.5'])->assertUnprocessable()
             ->assertJsonValidationErrors('php_version');
-        $this->post(route('reseller.accounts.store'), $input + ['php_version' => '8.3', 'ssh_enabled' => true])->assertRedirect();
+        $this->post(route('reseller.accounts.store'), $input + ['php_version' => '8.3', 'ssh_enabled' => true])->assertRedirect()->assertSessionHas('show_account_setup_progress', true);
         $this->assertDatabaseHas('hosting_accounts', ['username' => 'phpchoice', 'php_version' => '8.3', 'ssh_enabled' => true]);
+        $account = HostingAccount::query()->where('username', 'phpchoice')->sole();
+        $url = route('reseller.accounts.show', $account);
+        $details = $this->get($url)->assertOk();
+        $document = HTMLDocument::createFromString($details->getContent(), LIBXML_NOERROR);
+        $this->assertNotNull($document->querySelector('[data-reseller-setup-progress][data-open-on-load]'));
+        $this->getJson($url)->assertOk()->assertJsonPath('kind', 'account')->assertJsonPath('busy', true);
+        $account->forceFill(['status' => 'ssl_pending', 'provisioning_error' => 'Internal worker diagnostic'])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('attention', true)->assertJsonPath('stage', 'ssl')
+            ->assertDontSee('Internal worker diagnostic');
+        $account->forceFill(['status' => 'active'])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('completed', true);
+        $this->getJson(route('reseller.accounts.show', HostingAccount::factory()->create()))->assertNotFound();
     }
 
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void

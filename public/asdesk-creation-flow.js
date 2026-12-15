@@ -10,7 +10,14 @@
         }
         return checkedURL(value,/^\/admin\/accounts(?:\/[1-9][0-9]*)?$/);
     }
-    function jobFromURL(value){const url=checkedURL(value,/^\/admin\/(?:email\/operations\/[1-9][0-9]*|accounts\/[1-9][0-9]*|domains\/[1-9][0-9]*|sql\/operations\/[1-9][0-9]*|dns\/operations\/[1-9][0-9]*|server-operations\/[1-9][0-9]*|account-operations\/[1-9][0-9]*|domain-operations\/[1-9][0-9]*)$/);return {kind:url.pathname.includes('/email/operations/')?'mail-operation':url.pathname.includes('/dns/operations/')?'dns-operation':url.pathname.includes('/server-operations/')?'server-operation':url.pathname.includes('/account-operations/')?'account-operation':url.pathname.includes('/domain-operations/')?'domain-operation':url.pathname.includes('/sql/')?'sql':url.pathname.includes('/accounts/')?'account':'domain',id:Number(url.pathname.split('/').pop())};}
+    function jobFromURL(value){
+        const candidate = new URL(value, location.href);
+        const resellerAccount = /^\/reseller\/accounts\/([1-9][0-9]*)$/.exec(candidate.pathname);
+        if (resellerAccount) {
+            checkedURL(value, /^\/reseller\/accounts\/[1-9][0-9]*$/);
+            return {kind: 'account', id: Number(resellerAccount[1]), reseller: true};
+        }
+        const url=checkedURL(value,/^\/admin\/(?:email\/operations\/[1-9][0-9]*|accounts\/[1-9][0-9]*|domains\/[1-9][0-9]*|sql\/operations\/[1-9][0-9]*|dns\/operations\/[1-9][0-9]*|server-operations\/[1-9][0-9]*|account-operations\/[1-9][0-9]*|domain-operations\/[1-9][0-9]*)$/);return {kind:url.pathname.includes('/email/operations/')?'mail-operation':url.pathname.includes('/dns/operations/')?'dns-operation':url.pathname.includes('/server-operations/')?'server-operation':url.pathname.includes('/account-operations/')?'account-operation':url.pathname.includes('/domain-operations/')?'domain-operation':url.pathname.includes('/sql/')?'sql':url.pathname.includes('/accounts/')?'account':'domain',id:Number(url.pathname.split('/').pop())};}
     function format(seconds){const value=Math.max(0,Math.floor(seconds));return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
     function valid(body,job){return body&&body.kind===job.kind&&body.id===job.id&&states.has(body.status)&&typeof body.name==='string'&&typeof body.message==='string'&&['busy','completed','failed','attention'].every(key=>typeof body[key]==='boolean')&&Array.isArray(body.steps)&&body.steps.length>0&&body.steps.length<=(job.kind==='account-bulk'?100:20)&&(body.index===null||Number.isInteger(body.index)&&body.index>=0&&body.index<body.steps.length)&&Number.isFinite(body.server_now)&&body.steps.every(step=>typeof step.key==='string'&&typeof step.label==='string'&&['done','waiting','running','failed','attention','skipped'].includes(step.state));}
     function restoreCompletion(body,hasReturn){
@@ -111,7 +118,7 @@
 
     const reopen=document.createElement('button');reopen.type='button';reopen.className='asdig-creation-reopen';reopen.textContent='View setup progress';reopen.hidden=true;document.body.append(reopen);
     const remember=value=>{try{sessionStorage.setItem(storageKey,JSON.stringify(value));}catch{}};
-    const forget=()=>{try{sessionStorage.removeItem(storageKey);}catch{}};
+    const forget=()=>{if(job?.reseller)return;try{sessionStorage.removeItem(storageKey);}catch{}};
     function close(){const parents=finishOperationParents(body);dialog.close();returnFocus?.focus?.();if(parents.length&&(!body?.completed||body.failed||body.attention)&&!(body?.failed&&['account','account-operation','dns-operation'].includes(body.kind))){if(body&&!body.busy){forget();reopen.hidden=true;}else reopen.hidden=false;return;}if(body&&!body.busy){forget();reopen.hidden=true;if(job?.backup&&job.reloadOnClose!==false){document.dispatchEvent(new CustomEvent('asdig-backup-list-refresh'));return;}}else reopen.hidden=false;const callback=returnHandler;if(callback)callback(body,job);}
     find('detail').addEventListener('click',()=>{
         if(body?.action==='managed_mail_setup'&&body.completed)forget();
@@ -140,7 +147,7 @@
             find('detail').href=accountDetailURL(body.detail_url,body.id,body.restore_review_id??body.id).href;
             find('detail').textContent=body.detail_label||'Back to Account Details';
         }else if(body.kind==='account'){
-            find('detail').href=checkedURL(body.detail_url,/^\/admin\/accounts\/[1-9][0-9]*$/).href;
+            find('detail').href=checkedURL(body.detail_url,job.reseller ? new RegExp('^/reseller/accounts/'+job.id+'$') : /^\/admin\/accounts\/[1-9][0-9]*$/).href;
             find('detail').textContent='Back to Account Details';
         }else{
             find('detail').textContent='Open setup details';
@@ -193,11 +200,11 @@
             const next=accountBatchResult(selected.outcomes,responses,selected.id);
             if(selected.backup)next.heading=next.busy?'Creating account backups':next.failed?'Account backups finished — review failures':'Account backups completed';
             find('error').hidden=true;find('retry').hidden=true;render(next);return;
-        }const endpoint=job.kind==='mail-operation'?'/admin/email/operations/'+job.id+'/progress':'/admin/setup-progress/'+job.kind+'/'+job.id+(job.kind==='sql-bulk'?'?'+new URLSearchParams(job.operations.map(item=>['ids[]',item.id])).toString():'');const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.redirected||[401,403,404,419].includes(response.status)){aborted=true;throw Error('Check your session and open setup details before retrying.');}if(!response.ok)throw Error('Progress could not be checked. The operation may still be running.');const raw=await response.json(),next=job.kind==='mail-operation'?mailResult(raw,job):raw;if(!valid(next,job)){aborted=true;throw Error('Unexpected progress response. Open setup details.');}if(current!==generation)return;if(job.kind==='sql-bulk')for(const step of next.steps){const item=job.operations.find(item=>String(item.id)===step.key);if(item)step.label=item.name+' · '+step.label;}find('error').hidden=true;find('retry').hidden=true;render(next);
+        }const endpoint=job.reseller ? '/reseller/accounts/'+job.id : job.kind==='mail-operation'?'/admin/email/operations/'+job.id+'/progress':'/admin/setup-progress/'+job.kind+'/'+job.id+(job.kind==='sql-bulk'?'?'+new URLSearchParams(job.operations.map(item=>['ids[]',item.id])).toString():'');const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},signal:abort.signal});if(response.redirected||[401,403,404,419].includes(response.status)){aborted=true;throw Error('Check your session and open setup details before retrying.');}if(!response.ok)throw Error('Progress could not be checked. The operation may still be running.');const raw=await response.json(),next=job.kind==='mail-operation'?mailResult(raw,job):raw;if(!valid(next,job)){aborted=true;throw Error('Unexpected progress response. Open setup details.');}if(current!==generation)return;if(job.kind==='sql-bulk')for(const step of next.steps){const item=job.operations.find(item=>String(item.id)===step.key);if(item)step.label=item.name+' · '+step.label;}find('error').hidden=true;find('retry').hidden=true;render(next);
         }catch(error){if(current===generation){find('error').textContent=error.name==='AbortError'?'Progress check timed out. Your task may still be running.':error.message;find('error').hidden=false;find('retry').hidden=false;find('close').hidden=false;}}
         finally{clearTimeout(timeout);polling=false;if(current===generation)schedule();else if(!aborted)poll();}
     }
-    function activate(next,detail){retainedForms=operationParents();domainExpanded=false;detailToggle.textContent='View details';detailToggle.setAttribute('aria-expanded','false');returnHandler=null;successHandler=null;createAnotherHandler=null;find('create-another').hidden=true;generation++;job=next;body=null;refreshed=null;aborted=false;remember(job);returnFocus=document.activeElement;find('detail').href=detail;find('detail').textContent='Open setup details';find('detail').hidden=['account','account-operation','account-bulk','server-operation','dns-operation','mail-operation'].includes(next.kind);find('error').hidden=true;find('retry').hidden=true;find('done').hidden=true;find('current').textContent='Checking current activity…';find('message').textContent='';find('steps').replaceChildren();find('time').textContent='';dialog.querySelector('.asdig-creation-fill').style.width='0%';dialog.querySelector('[role=progressbar]').dataset.progressState='running';dialog.querySelector('[role=progressbar]').setAttribute('aria-valuenow','0');dialog.querySelector('[role=progressbar]').setAttribute('aria-valuetext','Checking progress');applyDomainResult();if(!dialog.open)dialog.showModal();reopen.hidden=true;poll();}
+    function activate(next,detail){retainedForms=operationParents();domainExpanded=false;detailToggle.textContent='View details';detailToggle.setAttribute('aria-expanded','false');returnHandler=null;successHandler=null;createAnotherHandler=null;find('create-another').hidden=true;generation++;job=next;body=null;refreshed=null;aborted=false;if(!job.reseller)remember(job);returnFocus=document.activeElement;find('detail').href=detail;find('detail').textContent='Open setup details';find('detail').hidden=['account','account-operation','account-bulk','server-operation','dns-operation','mail-operation'].includes(next.kind);find('error').hidden=true;find('retry').hidden=true;find('done').hidden=true;find('current').textContent='Checking current activity…';find('message').textContent='';find('steps').replaceChildren();find('time').textContent='';dialog.querySelector('.asdig-creation-fill').style.width='0%';dialog.querySelector('[role=progressbar]').dataset.progressState='running';dialog.querySelector('[role=progressbar]').setAttribute('aria-valuenow','0');dialog.querySelector('[role=progressbar]').setAttribute('aria-valuetext','Checking progress');applyDomainResult();if(!dialog.open)dialog.showModal();reopen.hidden=true;poll();}
     function start(value,options={}){activate(jobFromURL(value),new URL(value,location.href).href);returnHandler=typeof options.onClose==='function'?options.onClose:null;successHandler=typeof options.onSuccess==='function'?options.onSuccess:null;createAnotherHandler=typeof options.onCreateAnother==='function'?options.onCreateAnother:null;}
     function startSqlBulk(operations){
         if(!Array.isArray(operations)||operations.length<1||operations.length>20)throw Error('Unexpected bulk operation selection.');
@@ -222,6 +229,20 @@
     window.asdigAccountBulkProgress=startAccountBulk;
     window.asdigSqlBulkProgress=startSqlBulk;
     window.asdigCreationProgress=start;
+    const resellerProgress = document.querySelector('[data-reseller-setup-progress]');
+    if (resellerProgress) {
+        const openResellerProgress = () => start(resellerProgress.href, {
+            onClose: result => {
+                if (result && !result.busy) location.reload();
+            },
+        });
+        resellerProgress.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            openResellerProgress();
+        });
+        if (resellerProgress.hasAttribute('data-open-on-load')) openResellerProgress();
+    }
     find('retry').addEventListener('click',()=>{aborted=false;poll();});
     document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden&&job&&(!body||body.busy))poll();});
     const ticker=setInterval(times,1000);window.addEventListener('pagehide',()=>{clearInterval(ticker);clearTimeout(timer);aborted=true;generation++;},{once:true});

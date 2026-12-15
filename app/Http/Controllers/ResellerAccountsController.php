@@ -10,6 +10,7 @@ use App\ResellerUsage;
 use App\WebsitePhpDefault;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -64,10 +65,14 @@ class ResellerAccountsController extends Controller
         return view('reseller-page-packages', ['reseller' => $reseller, 'packages' => $this->approvedPackages($reseller)]);
     }
 
-    public function show(Request $request, int $account): View
+    public function show(Request $request, int $account, CreationProgressController $progress): View|JsonResponse
     {
         $reseller = Reseller::forLogin($request->user());
         $account = $reseller->accounts()->findOrFail($account);
+        if ($request->expectsJson()) {
+            return $progress->resellerAccount($account);
+        }
+
         $operations = AccountOperation::query()->where('hosting_account_id', $account->id)->where('requested_by', $request->user()->id)
             ->latest('id')->limit(10)->get(['id', 'action', 'status', 'created_at']);
 
