@@ -360,14 +360,9 @@
                 await refreshContext(result);
             };
             const createURL = source;
-            if (creating) {
-                dialog.close();
-                body.replaceChildren();
-                footer.replaceChildren();
-                focus?.focus();
-                void refreshContext();
-            }
+            if (creating) void refreshContext();
             window.asdigCreationProgress(progress, {
+                closeParentOnDismiss: creating,
                 onClose: returnToAccount,
                 onCreateAnother: creating ? () => open(createURL) : null,
             });

@@ -75,10 +75,11 @@
     if(typeof document==='undefined')return;
     if(!window.fetch||!window.HTMLDialogElement)return;
     let retainedForms=[];
+    let closeParentOnDismiss = false;
     function operationParents(){return Array.from(document.querySelectorAll('dialog[open]')).filter(parent=>parent!==dialog);}
     function finishOperationParents(result){
         const parents=retainedForms;retainedForms=[];
-        if(result?.completed&&!result.failed&&!result.attention){for(const parent of parents.slice().reverse())if(parent.open)parent.close();}
+        if(closeParentOnDismiss || (result?.completed&&!result.failed&&!result.attention)){for(const parent of parents.slice().reverse())if(parent.open)parent.close();}
         return parents;
     }
     const storageKey='asdig-creation-job';let job=null,body=null,generation=0,timer=null,polling=false,refreshed=null,returnFocus=null,aborted=false,clockStart=0,returnHandler=null,successHandler=null,createAnotherHandler=null;
@@ -111,7 +112,7 @@
         bar.setAttribute('aria-label','Setup progress');
         for(const node of [find('resource'),find('time'),find('steps')])node.hidden=!domainExpanded;
         const restore=body&&restoreCompletion(body,Boolean(returnHandler));
-        find('note').hidden=!restore&&!domainExpanded;find('close').hidden=!presentation.busy||retainedForms.length>0;find('current').hidden=!presentation.busy;
+        find('note').hidden=!restore&&!domainExpanded;find('close').hidden=!presentation.busy||(!closeParentOnDismiss && retainedForms.length>0);find('current').hidden=!presentation.busy;
         document.getElementById('asdig-creation-title').textContent=presentation.title;find('current').textContent=presentation.stage;find('detail').hidden=true;
     }
     detailToggle.addEventListener('click',()=>{domainExpanded=!domainExpanded;detailToggle.textContent=domainExpanded?'Hide details':'View details';detailToggle.setAttribute('aria-expanded',String(domainExpanded));applyDomainResult();});
@@ -119,7 +120,7 @@
     const reopen=document.createElement('button');reopen.type='button';reopen.className='asdig-creation-reopen';reopen.textContent='View setup progress';reopen.hidden=true;document.body.append(reopen);
     const remember=value=>{try{sessionStorage.setItem(storageKey,JSON.stringify(value));}catch{}};
     const forget=()=>{if(job?.reseller)return;try{sessionStorage.removeItem(storageKey);}catch{}};
-    function close(){const parents=finishOperationParents(body);dialog.close();returnFocus?.focus?.();if(parents.length&&(!body?.completed||body.failed||body.attention)&&!(body?.failed&&['account','account-operation','dns-operation'].includes(body.kind))){if(body&&!body.busy){forget();reopen.hidden=true;}else reopen.hidden=false;return;}if(body&&!body.busy){forget();reopen.hidden=true;if(job?.backup&&job.reloadOnClose!==false){document.dispatchEvent(new CustomEvent('asdig-backup-list-refresh'));return;}}else reopen.hidden=false;const callback=returnHandler;if(callback)callback(body,job);}
+    function close(){const parents=finishOperationParents(body);dialog.close();returnFocus?.focus?.();if(!closeParentOnDismiss&&parents.length&&(!body?.completed||body.failed||body.attention)&&!(body?.failed&&['account','account-operation','dns-operation'].includes(body.kind))){if(body&&!body.busy){forget();reopen.hidden=true;}else reopen.hidden=false;return;}if(body&&!body.busy){forget();reopen.hidden=true;if(job?.backup&&job.reloadOnClose!==false){document.dispatchEvent(new CustomEvent('asdig-backup-list-refresh'));return;}}else reopen.hidden=false;const callback=returnHandler;if(callback)callback(body,job);}
     find('detail').addEventListener('click',()=>{
         if(body?.action==='managed_mail_setup'&&body.completed)forget();
     });
@@ -161,7 +162,7 @@
             find('detail').textContent='Mail Accounts';
             find('detail').hidden=false;
         }
-        find('done').textContent=(body.failed||body.attention)&&retainedForms.length?'Back to form':restore?restore.button:body.failed&&returnHandler&&body.kind==='dns-operation'?'Return to Editor':body.failed&&returnHandler&&['account','account-operation'].includes(body.kind)?'Return to Edit':redirectSave||body.action==='managed_mail_setup'?'Close':'Done';
+        find('done').textContent=(body.failed||body.attention)&&retainedForms.length&&!closeParentOnDismiss?'Back to form':restore?restore.button:body.failed&&returnHandler&&body.kind==='dns-operation'?'Return to Editor':body.failed&&returnHandler&&['account','account-operation'].includes(body.kind)?'Return to Edit':redirectSave||body.action==='managed_mail_setup'?'Close':'Done';
         find('note').textContent=restore?restore.note:body.busy?'Processing continues if you close this dialog.':body.attention?'Website setup is not fully complete. Review the result before retrying.':body.failed?'The stopped stage is preserved for review.':body.action==='mailbox_explore'?'Search results appear below Search Mailbox.':redirectSave?'Close this dialog to return to Domain Redirects.':'Refreshing the resource list. Filters and sorting are preserved.';
         const bar=dialog.querySelector('[role=progressbar]'),percent=Number.isFinite(body.progress_percent)?Math.max(0,Math.min(100,body.progress_percent)):body.completed?100:index===null?0:Math.floor(index/Math.max(1,total-1)*100);bar.setAttribute('aria-valuenow',String(percent));bar.setAttribute('aria-valuetext',find('current').textContent);dialog.querySelector('.asdig-creation-fill').style.width=percent+'%';
         bar.dataset.progressState = body.failed ? 'critical' : body.attention ? 'warning' : body.completed ? 'complete' : 'running';
@@ -204,8 +205,8 @@
         }catch(error){if(current===generation){find('error').textContent=error.name==='AbortError'?'Progress check timed out. Your task may still be running.':error.message;find('error').hidden=false;find('retry').hidden=false;find('close').hidden=false;}}
         finally{clearTimeout(timeout);polling=false;if(current===generation)schedule();else if(!aborted)poll();}
     }
-    function activate(next,detail){retainedForms=operationParents();domainExpanded=false;detailToggle.textContent='View details';detailToggle.setAttribute('aria-expanded','false');returnHandler=null;successHandler=null;createAnotherHandler=null;find('create-another').hidden=true;generation++;job=next;body=null;refreshed=null;aborted=false;if(!job.reseller)remember(job);returnFocus=document.activeElement;find('detail').href=detail;find('detail').textContent='Open setup details';find('detail').hidden=['account','account-operation','account-bulk','server-operation','dns-operation','mail-operation'].includes(next.kind);find('error').hidden=true;find('retry').hidden=true;find('done').hidden=true;find('current').textContent='Checking current activity…';find('message').textContent='';find('steps').replaceChildren();find('time').textContent='';dialog.querySelector('.asdig-creation-fill').style.width='0%';dialog.querySelector('[role=progressbar]').dataset.progressState='running';dialog.querySelector('[role=progressbar]').setAttribute('aria-valuenow','0');dialog.querySelector('[role=progressbar]').setAttribute('aria-valuetext','Checking progress');applyDomainResult();if(!dialog.open)dialog.showModal();reopen.hidden=true;poll();}
-    function start(value,options={}){activate(jobFromURL(value),new URL(value,location.href).href);returnHandler=typeof options.onClose==='function'?options.onClose:null;successHandler=typeof options.onSuccess==='function'?options.onSuccess:null;createAnotherHandler=typeof options.onCreateAnother==='function'?options.onCreateAnother:null;}
+    function activate(next,detail,options={}){closeParentOnDismiss=options.closeParentOnDismiss===true;retainedForms=operationParents();domainExpanded=false;detailToggle.textContent='View details';detailToggle.setAttribute('aria-expanded','false');returnHandler=null;successHandler=null;createAnotherHandler=null;find('create-another').hidden=true;generation++;job=next;body=null;refreshed=null;aborted=false;if(!job.reseller)remember(job);returnFocus=document.activeElement;find('detail').href=detail;find('detail').textContent='Open setup details';find('detail').hidden=['account','account-operation','account-bulk','server-operation','dns-operation','mail-operation'].includes(next.kind);find('error').hidden=true;find('retry').hidden=true;find('done').hidden=true;find('current').textContent='Checking current activity…';find('message').textContent='';find('steps').replaceChildren();find('time').textContent='';dialog.querySelector('.asdig-creation-fill').style.width='0%';dialog.querySelector('[role=progressbar]').dataset.progressState='running';dialog.querySelector('[role=progressbar]').setAttribute('aria-valuenow','0');dialog.querySelector('[role=progressbar]').setAttribute('aria-valuetext','Checking progress');applyDomainResult();if(!dialog.open)dialog.showModal();reopen.hidden=true;poll();}
+    function start(value,options={}){activate(jobFromURL(value),new URL(value,location.href).href,options);returnHandler=typeof options.onClose==='function'?options.onClose:null;successHandler=typeof options.onSuccess==='function'?options.onSuccess:null;createAnotherHandler=typeof options.onCreateAnother==='function'?options.onCreateAnother:null;}
     function startSqlBulk(operations){
         if(!Array.isArray(operations)||operations.length<1||operations.length>20)throw Error('Unexpected bulk operation selection.');
         const items=operations.map(item=>{const job=jobFromURL(item.url||'/admin/sql/operations/'+item.id);if(job.kind!=='sql'||job.id!==item.id||typeof item.name!=='string')throw Error('Unexpected bulk operation identity.');return{id:item.id,name:item.name};}).sort((a,b)=>a.id-b.id);
