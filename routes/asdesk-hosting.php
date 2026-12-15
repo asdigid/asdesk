@@ -15,6 +15,7 @@ use App\Http\Controllers\HostingAccountController;
 use App\Http\Controllers\HostingPackageController;
 use App\Http\Controllers\MongoBrowserController;
 use App\Http\Controllers\NativeRecoveryController;
+use App\Http\Controllers\ResellerAccountsController;
 use App\Http\Controllers\ResellerController;
 use App\Http\Controllers\ResellerHostingController;
 use App\Http\Controllers\ResellerLifecycleController;
@@ -156,6 +157,15 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
             ->whereNumber('ticket')->middleware('throttle:30,1')->name('support.update');
         Route::post('password', [ResellerPortalController::class, 'changePassword'])->middleware('throttle:5,1')->name('password.update');
         Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
+        Route::get('workspace/{section}', [ResellerPortalController::class, 'workspace'])
+            ->whereIn('section', ['nameservers', 'ip', 'dns', 'ssl', 'backups', 'operations', 'profile', 'support'])->name('workspace.show');
+        Route::get('accounts', [ResellerAccountsController::class, 'index'])->name('accounts.index');
+        Route::get('accounts/create', [ResellerAccountsController::class, 'create'])->name('accounts.create');
+        Route::get('accounts/packages', [ResellerAccountsController::class, 'packages'])->name('accounts.packages');
+        Route::get('accounts/{account}', [ResellerAccountsController::class, 'show'])->whereNumber('account')->name('accounts.show');
+        Route::get('accounts/{account}/manage', [ResellerAccountsController::class, 'manage'])->whereNumber('account')->name('accounts.manage');
+        Route::get('accounts/{account}/edit', [ResellerAccountsController::class, 'edit'])->whereNumber('account')->name('accounts.edit');
+        Route::patch('accounts/{account}', [ResellerAccountsController::class, 'update'])->whereNumber('account')->middleware('throttle:10,1')->name('accounts.update');
         Route::post('accounts', [HostingAccountController::class, 'store'])->middleware('throttle:5,1')->name('accounts.store');
         Route::post('accounts/{account}/operate', [ResellerPortalController::class, 'operate'])->whereNumber('account')->middleware('throttle:10,1')->name('accounts.operate');
     });

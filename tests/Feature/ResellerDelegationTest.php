@@ -60,7 +60,7 @@ class ResellerDelegationTest extends TestCase
             ->assertSee('1 failed operation')->assertSee('1 SSL issue')->assertSee('1 ticket awaiting a reply')
             ->assertSee(route('reseller.hosting.show', ['account' => $account, 'tab' => 'ssl'], absolute: false))
             ->assertDontSee($foreign->primary_domain);
-        $this->get(route('reseller.dashboard', ['failed_operations' => 1]))->assertOk()
+        $this->get(route('reseller.workspace.show', ['section' => 'operations', 'failed_operations' => 1]))->assertOk()
             ->assertViewHas('operations', fn ($operations) => $operations->total() === 1);
         $this->get(route('reseller.support.index', ['awaiting_reply' => 1]))->assertOk()
             ->assertSee('Awaiting reseller')->assertDontSee('Escalated already')

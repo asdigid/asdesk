@@ -27,6 +27,7 @@ class Reseller extends Model
         'create' => 'Create hosting accounts',
         'backup' => 'Offer account backups',
         'package' => 'Assign approved hosting packages',
+        'contact' => 'Edit hosting account contact details',
         'credentials' => 'Reset hosting passwords',
         'suspend' => 'Suspend and reactivate accounts',
     ];

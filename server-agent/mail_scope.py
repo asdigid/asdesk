@@ -18,7 +18,7 @@ def authorized_reseller(agent, actor, account_id, capability, *, allow_suspended
     """Check current reseller delegation before a privileged queue action."""
     if (type(actor) is not int or not 1 <= actor < 10**18
             or type(account_id) is not int or not 1 <= account_id < 10**18
-            or capability not in ('dns_edit', 'ssl', 'backup', 'dedicated_ip')):
+            or capability not in ('dns_edit', 'ssl', 'backup', 'dedicated_ip', 'contact')):
         return False
     query = (
         "SELECT COUNT(*) FROM hosting_accounts a JOIN resellers r ON r.id=a.reseller_id"

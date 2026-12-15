@@ -730,7 +730,12 @@ class Manager:
             from mail_scope import authorized_reseller
             if not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'dedicated_ip', allow_suspended=True):
                 raise ValueError('Reseller IP assignment authorization changed.')
-        if not administrator and not client_data_action and not delegated_ssl and not delegated_ip:
+        delegated_contact = not administrator and action == 'edit' and payload['changes'].get('reseller_contact') is True
+        if delegated_contact:
+            from mail_scope import authorized_reseller
+            if not authorized_reseller(self.agent, actor, operation['hosting_account_id'], 'contact', allow_suspended=True):
+                raise ValueError('Reseller contact-edit authorization changed.')
+        if not administrator and not any((client_data_action, delegated_ssl, delegated_ip, delegated_contact)):
             privilege = {'credentials': 'credentials', 'suspend': 'suspend', 'resume': 'suspend', 'edit': 'package'}.get(action)
             if not privilege or self.agent.sql(
                 'SELECT COUNT(*) FROM resellers r JOIN users u ON u.id=r.login_user_id '
@@ -787,7 +792,15 @@ class Manager:
                     or any(changes.get(field) != row.get(field) for field in preserved)
                     or self.agent.validate_php_ini(changes.get('php_ini')) != self.agent.validate_php_ini(row.get('php_ini'))):
                 raise ValueError('Delegated certificate setup may only enable SSL.')
-        if not administrator and action == 'edit' and not delegated_ssl:
+        if delegated_contact:
+            changes = payload['changes']
+            changes.pop('reseller_contact')
+            preserved = ('ssl_requested', 'php_version', 'document_root', 'ssh_enabled', 'hosting_package_id',
+                         'reseller_id', 'package_snapshot', 'php_max_children', 'request_timeout', 'open_files')
+            if (any(changes.get(field) != row.get(field) for field in preserved)
+                    or self.agent.validate_php_ini(changes.get('php_ini')) != self.agent.validate_php_ini(row.get('php_ini'))):
+                raise ValueError('Delegated contact edits must preserve hosting settings.')
+        if not administrator and action == 'edit' and not delegated_ssl and not delegated_contact:
             changes = payload['changes']
             package = operation_id(changes.get('hosting_package_id'))
             for field in ('contact_name', 'contact_email', 'php_version', 'document_root',

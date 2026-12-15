@@ -39,7 +39,7 @@ class DedicatedHostingIpTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('address');
         $this->post(route('admin.resellers.ips.allocate'), ['reseller_id' => $reseller->id, 'address' => '192.0.2.11'])->assertRedirect();
         $ip = DB::table('dedicated_hosting_ips')->sole();
-        $this->actingAs($login)->get(route('reseller.dashboard'))->assertOk()->assertSee('192.0.2.11');
+        $this->actingAs($login)->get(route('reseller.workspace.show', 'ip'))->assertOk()->assertSee('192.0.2.11');
         $this->post(route('reseller.hosting.ip.assign', $foreign), ['ip' => $ip->id])->assertNotFound();
         $this->post(route('reseller.hosting.ip.assign', $account), ['ip' => $ip->id])->assertRedirect();
         $operation = AccountOperation::query()->sole();

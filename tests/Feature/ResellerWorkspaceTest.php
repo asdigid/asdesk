@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\IsolateWorkspaceSession;
+use App\Models\AccountOperation;
 use App\Models\HostingAccount;
+use App\Models\HostingPackage;
 use App\Models\Reseller;
 use App\Models\User;
 use App\PanelFeatureSettings;
@@ -101,6 +103,47 @@ class ResellerWorkspaceTest extends TestCase
         $this->assertStringContainsString('50 GiB', $cards[2]->textContent);
     }
 
+    public function test_hosting_account_pages_follow_the_admin_flow_and_scope_contact_edits(): void
+    {
+        $this->withoutVite();
+        $login = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $approved = HostingPackage::factory()->create();
+        $private = HostingPackage::factory()->create();
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'login_enabled' => true,
+            'privileges' => ['create', 'contact', 'package', 'suspend'], 'approved_packages' => [$approved->id],
+        ]);
+        $account = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $foreign = HostingAccount::factory()->create(['status' => 'active']);
+
+        $dashboard = $this->actingAs($login)->get(route('reseller.dashboard'))->assertOk()
+            ->assertSee('Needs attention')->assertDontSee($account->primary_domain);
+        $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
+        $this->assertCount(2, $document->querySelectorAll('#customer-content > section'));
+        $this->get(route('reseller.accounts.index'))->assertOk()
+            ->assertSee($account->primary_domain)->assertDontSee($foreign->primary_domain);
+        $this->get(route('reseller.accounts.create'))->assertOk()->assertSee('Queue provisioning')->assertSee($approved->name);
+        $this->get(route('reseller.accounts.packages'))->assertOk()->assertSee($approved->name)->assertDontSee($private->name);
+        $this->get(route('reseller.accounts.show', $account))->assertOk()->assertSee('Edit Account')->assertSee('Manage / Suspend');
+        $this->get(route('reseller.accounts.edit', $account))->assertOk()->assertSee('Save contact details')->assertSee('Assign package');
+        $this->get(route('reseller.accounts.manage', $account))->assertOk()->assertSee('Suspend account');
+        foreach (['show', 'edit', 'manage'] as $page) {
+            $this->get(route('reseller.accounts.'.$page, $foreign))->assertNotFound();
+        }
+        $contact = ['contact_name' => 'Updated customer', 'contact_email' => 'newcontact@example.com'];
+        $this->patch(route('reseller.accounts.update', $foreign), $contact)->assertNotFound();
+        $this->patch(route('reseller.accounts.update', $account), $contact + ['reseller_id' => $foreign->reseller_id, 'php_version' => '8.2'])
+            ->assertRedirect(route('reseller.accounts.show', $account));
+        $changes = AccountOperation::query()->sole()->payload['changes'];
+        $this->assertTrue($changes['reseller_contact']);
+        $this->assertSame($contact['contact_email'], $changes['contact_email']);
+        $this->assertSame($account->php_version, $changes['php_version']);
+        $this->assertSame($reseller->id, $changes['reseller_id']);
+
+        $reseller->forceFill(['privileges' => ['package']])->save();
+        $this->patch(route('reseller.accounts.update', $account), $contact)->assertForbidden();
+    }
+
     public function test_administrator_can_link_an_existing_panel_user_when_creating_a_reseller(): void
     {
         $this->withoutVite();
@@ -126,11 +169,11 @@ class ResellerWorkspaceTest extends TestCase
             ->assertSee('aria-label="Workspace: Reseller"', false)
             ->assertSee('href="/client/login">Client sign-in', false)
             ->assertSee('action="/reseller/appearance"', false)
-            ->assertSee('href="#create-account"', false)
-            ->assertSee('href="/reseller#dns"', false)
-            ->assertSee('href="/reseller#ssl"', false)
-            ->assertSee('href="/reseller#backups"', false)
-            ->assertSee('href="/reseller#support"', false)
+            ->assertSee('href="/reseller/accounts/create"', false)
+            ->assertSee('href="/reseller/workspace/dns"', false)
+            ->assertSee('href="/reseller/workspace/ssl"', false)
+            ->assertSee('href="/reseller/workspace/backups"', false)
+            ->assertSee('href="/reseller/workspace/support"', false)
             ->assertDontSee('action="'.route('reseller.accounts.store').'"', false);
         $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
         $this->assertCount(2, $document->querySelectorAll('#customer-sidebar summary > svg.customer-menu-icon'));

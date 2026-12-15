@@ -6,7 +6,7 @@
         <ul class="space-y-3 text-sm">
             @if ($failedOperationCount > 0)
                 <li>
-                    <a class="underline" href="{{ route('reseller.dashboard', ['failed_operations' => 1], absolute: false) }}#operations">
+                    <a class="underline" href="{{ route('reseller.workspace.show', ['section' => 'operations', 'failed_operations' => 1], absolute: false) }}">
                         {{ $failedOperationCount }} {{ $failedOperationCount === 1 ? 'failed operation' : 'failed operations' }}
                     </a>
                     <span class="text-slate-600"> · Last 7 days</span>
@@ -14,7 +14,7 @@
             @endif
             @if (($sslIssues['count'] ?? 0) > 0)
                 <li>
-                    <a class="underline" href="#ssl">{{ $sslIssues['count'] }} {{ $sslIssues['count'] === 1 ? 'SSL issue' : 'SSL issues' }}</a>
+                    <a class="underline" href="{{ route('reseller.workspace.show', 'ssl', absolute: false) }}">{{ $sslIssues['count'] }} {{ $sslIssues['count'] === 1 ? 'SSL issue' : 'SSL issues' }}</a>
                     <ul class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                         @foreach ($sslIssues['examples'] as $site)
                             <li><a class="underline" href="{{ route('reseller.hosting.show', ['account' => $site->account_id, 'tab' => 'ssl'], absolute: false) }}">{{ $site->hostname }}</a></li>

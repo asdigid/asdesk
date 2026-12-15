@@ -490,6 +490,14 @@ class AccountOperationController extends Controller
         return $this->enqueue($account, 'edit', $changes, '', $administratorId);
     }
 
+    /** @param array{contact_name: string, contact_email: string} $contact */
+    public function enqueueDelegatedContact(HostingAccount $account, array $contact, int $actor): AccountOperation
+    {
+        return $this->enqueue($account, 'edit', array_replace($this->currentEditableSettings($account), $contact, [
+            'reseller_contact' => true,
+        ]), '', $actor);
+    }
+
     public function enqueueDelegatedPackage(HostingAccount $account, int $package, int $actor): AccountOperation
     {
         $changes = $this->currentEditableSettings($account);

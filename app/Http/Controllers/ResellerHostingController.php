@@ -128,7 +128,7 @@ class ResellerHostingController extends Controller
             $reseller->record($request->user()->id, 'Backup queued for '.$hosting->username.' (#'.$operation->id.')');
         }, 3);
 
-        return redirect()->to(route('reseller.dashboard').'#backups')->with('status', 'Backup queued.');
+        return to_route('reseller.workspace.show', 'backups')->with('status', 'Backup queued.');
     }
 
     public function nameservers(Request $request): RedirectResponse
@@ -149,6 +149,6 @@ class ResellerHostingController extends Controller
             $reseller->record($request->user()->id, 'Updated provisioning nameserver defaults');
         }, 3);
 
-        return redirect()->to(route('reseller.dashboard').'#nameservers')->with('status', 'Nameserver defaults saved for new accounts.');
+        return to_route('reseller.workspace.show', 'nameservers')->with('status', 'Nameserver defaults saved for new accounts.');
     }
 }

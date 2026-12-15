@@ -2,7 +2,7 @@
 @section('title', $tab === 'dns' ? 'DNS Zones' : 'SSL / TLS')
 @section('content')
     <header>
-        <a href="{{ route('reseller.dashboard') }}#assigned-accounts">← Hosting Accounts</a>
+        <a href="{{ route('reseller.accounts.index', absolute: false) }}">← Hosting Accounts</a>
         <h1>{{ $hosting->username }} · {{ $hosting->primary_domain }}</h1>
     </header>
     <nav aria-label="Account tools" class="flex gap-4">

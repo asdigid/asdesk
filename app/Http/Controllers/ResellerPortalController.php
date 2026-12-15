@@ -5,13 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\AccountOperation;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
-use App\Models\HostingPackage;
 use App\Models\Reseller;
 use App\Models\User;
 use App\ResellerUsage;
 use App\Support\ResellerTicketQueue;
-use App\WebsitePhpDefault;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -27,32 +26,57 @@ class ResellerPortalController extends Controller
         $reseller = Reseller::forLogin($request->user());
 
         $serverFacts = json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true);
-        $operations = AccountOperation::query()->where('requested_by', $request->user()->id)
-            ->whereIn('hosting_account_id', $reseller->accounts()->select('id'));
-        $failed = (clone $operations)->where('status', 'failed')->where('created_at', '>=', now()->subDays(7));
-        $showFailed = $request->boolean('failed_operations');
-        $sslIssues = $reseller->allows('ssl') ? $this->sslIssues($reseller, $serverFacts['ssl_workspace']['rows'] ?? []) : null;
+        $accountCount = $reseller->accounts()->count();
 
         return view('reseller-portal', [
             'reseller' => $reseller,
-            'canOpenClient' => $request->user()->canAccessWorkspace('client'),
-            'sharedIp' => $serverFacts['primary_ip'] ?? null,
-            'backups' => $reseller->allows('backup') ? AccountOperation::query()->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
-                ->where('action', 'backup')->latest('id')->paginate(15, ['id', 'account_username', 'status', 'created_at'], 'backups')->withQueryString() : null,
-            'dedicatedIps' => DB::table('dedicated_hosting_ips')->where('reseller_id', $reseller->id)->orderBy('address')->get(),
+            'accountCount' => $accountCount,
             'usageReport' => ResellerUsage::report($reseller),
-            'failedOperationCount' => (clone $failed)->count(),
-            'showFailedOperations' => $showFailed,
-            'operations' => ($showFailed ? $failed : $operations)
-                ->latest('id')->paginate(15, ['id', 'account_username', 'action', 'status', 'message', 'created_at'], 'operations')->withQueryString()->fragment('operations'),
-            'sslIssues' => $sslIssues,
-            'awaitingReplyCount' => $reseller->allows('support') ? ResellerTicketQueue::for($reseller)->count() : null,
-            'accounts' => $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString(),
-            'packages' => HostingPackage::query()->whereIn('id', $reseller->approved_packages ?? [])
-                ->where('is_active', true)->orderBy('name')->get(),
             'remaining' => $reseller->account_limit ? max(0, $reseller->account_limit - $reseller->reservedAccountCount()) : null,
-            'phpDefault' => WebsitePhpDefault::version(),
+            'failedOperationCount' => $this->operations($reseller, $request->user()->id, true)->count(),
+            'sslIssues' => $reseller->allows('ssl') ? $this->sslIssues($reseller, $serverFacts['ssl_workspace']['rows'] ?? []) : null,
+            'awaitingReplyCount' => $reseller->allows('support') ? ResellerTicketQueue::for($reseller)->count() : null,
         ]);
+    }
+
+    public function workspace(Request $request, string $section): View|RedirectResponse
+    {
+        $reseller = Reseller::forLogin($request->user());
+        if ($section === 'support' && $reseller->allows('support')) {
+            return to_route('reseller.support.index');
+        }
+
+        $data = ['reseller' => $reseller];
+        $view = $section;
+        if (in_array($section, ['dns', 'ssl', 'ip'], true)) {
+            $data['accounts'] = $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString();
+        }
+
+        if (in_array($section, ['dns', 'ssl'], true)) {
+            $view = 'certificates';
+            $data['tab'] = $section;
+            $data['label'] = strtoupper($section);
+        } elseif ($section === 'ip') {
+            $data['sharedIp'] = json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true)['primary_ip'] ?? null;
+            $data['dedicatedIps'] = DB::table('dedicated_hosting_ips')->where('reseller_id', $reseller->id)->orderBy('address')->get();
+        } elseif ($section === 'operations') {
+            $data['showFailedOperations'] = $request->boolean('failed_operations');
+            $data['operations'] = $this->operations($reseller, $request->user()->id, $data['showFailedOperations'])
+                ->latest('id')->paginate(15, ['id', 'account_username', 'action', 'status', 'message', 'created_at'])->withQueryString();
+        } elseif ($section === 'backups') {
+            $data['backups'] = $reseller->allows('backup') ? AccountOperation::query()
+                ->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
+                ->where('action', 'backup')->latest('id')->paginate(15, ['id', 'account_username', 'status', 'created_at']) : null;
+        }
+
+        return view('reseller-page-'.$view, $data);
+    }
+
+    private function operations(Reseller $reseller, int $actor, bool $failed): Builder
+    {
+        return AccountOperation::query()->where('requested_by', $actor)
+            ->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
+            ->when($failed, fn ($query) => $query->where('status', 'failed')->where('created_at', '>=', now()->subDays(7)));
     }
 
     /** @return array{count: int, examples: Collection} */
@@ -108,7 +132,7 @@ class ResellerPortalController extends Controller
         }, 3);
         $request->session()->regenerate();
 
-        return to_route('reseller.dashboard')->with('status', 'Password updated.');
+        return to_route('reseller.workspace.show', 'profile')->with('status', 'Password updated.');
     }
 
     public function operate(Request $request, int $account, AccountOperationController $operations): RedirectResponse
@@ -136,6 +160,7 @@ class ResellerPortalController extends Controller
             $reseller->record($actor, ucfirst($data['action']).' queued for '.$target->username);
         }, 3);
 
-        return to_route('reseller.dashboard')->with('status', 'Account operation queued.');
+        return to_route($data['action'] === 'package' ? 'reseller.accounts.show' : 'reseller.accounts.manage', $account)
+            ->with('status', 'Account operation queued.');
     }
 }

@@ -129,7 +129,7 @@ class HostingAccountController extends Controller
         }, 3);
 
         if ($delegated) {
-            return to_route('reseller.dashboard')->with('status', 'Account queued for automatic provisioning.');
+            return to_route('reseller.accounts.show', $account)->with('status', 'Account queued for automatic provisioning.');
         }
 
         return redirect()->route('admin.hosting-accounts.show', $account)

@@ -88,7 +88,7 @@ class DedicatedHostingIpController extends Controller
             $reseller->record($request->user()->id, 'Hosting IP change queued for '.$target->username.' (operation #'.$operation->id.')');
         }, 3);
 
-        return redirect()->to($admin ? route('admin.resellers.ips.index') : route('reseller.dashboard').'#ip-assignment')
+        return redirect()->to($admin ? route('admin.resellers.ips.index') : route('reseller.workspace.show', 'ip'))
             ->with('status', 'Hosting IP change queued.');
     }
 

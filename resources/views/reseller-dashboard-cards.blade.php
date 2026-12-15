@@ -3,7 +3,7 @@
     <div class="customer-stats">
         @include('customer-stat-card', [
             'label' => \App\AdminAppearance::text('Hosting Accounts'),
-            'value' => $accounts->total(),
+            'value' => $accountCount,
             'limit' => $reseller->account_limit ? number_format($reseller->account_limit) : \App\AdminAppearance::text('Unlimited'),
             'icon' => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3',
             'allowanceLabel' => \App\AdminAppearance::text('Account limit'),

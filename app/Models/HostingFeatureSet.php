@@ -22,6 +22,7 @@ class HostingFeatureSet extends Model
         'nameservers' => 'Manage default nameservers',
         'create' => 'Create hosting accounts',
         'backup' => 'Offer account backups',
+        'contact' => 'Edit hosting account contact details',
         'credentials' => 'Reset hosting passwords',
         'suspend' => 'Suspend and reactivate accounts',
         'package' => 'Change assigned hosting packages',

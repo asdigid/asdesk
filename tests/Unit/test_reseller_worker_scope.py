@@ -55,6 +55,15 @@ class ResellerWorkerScopeTest(unittest.TestCase):
         database.connection.execute("INSERT INTO asdig_panel_feature_settings VALUES (1, 0)")
         self.assertFalse(scope.authorized_reseller(database, 1, 10, 'ssl'))
 
+    def test_contact_edits_check_ownership_and_the_current_privilege(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        self.assertFalse(scope.authorized_reseller(database, 1, 10, 'contact', allow_suspended=True))
+        database.connection.execute('UPDATE resellers SET privileges=? WHERE id=5', ('["contact"]',))
+        database.connection.execute("UPDATE hosting_accounts SET status='suspended' WHERE id=10")
+        self.assertTrue(scope.authorized_reseller(database, 1, 10, 'contact', allow_suspended=True))
+        self.assertFalse(scope.authorized_reseller(database, 2, 10, 'contact', allow_suspended=True))
+
     def test_revoked_login_or_reassigned_account_blocks_execution(self):
         database = Database()
         self.addCleanup(database.connection.close)
