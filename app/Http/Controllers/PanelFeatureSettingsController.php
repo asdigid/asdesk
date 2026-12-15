@@ -25,7 +25,7 @@ class PanelFeatureSettingsController extends Controller
     {
         $this->save($this->validateFeatures($request));
 
-        return redirect()->route('admin.asdig-settings.index', 'general')
+        return redirect()->route('admin.asdig-settings.index', 'features')
             ->with('panel_features_status', 'Feature settings saved.');
     }
 

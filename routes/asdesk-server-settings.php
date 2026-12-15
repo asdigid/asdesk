@@ -51,7 +51,7 @@ Route::middleware(['auth', 'can:accessAdmin,'.User::class])->group(function (): 
     Route::post('admin/mfa', [PanelSecondFactorController::class, 'verify'])
         ->middleware('throttle:5,1,admin-mfa-verify')->block()->name('admin.mfa.verify');
     Route::get('admin/asdig-settings/{section?}', [AsdigSettingsController::class, 'index'])
-        ->whereIn('section', ['general', 'outbound-mail', 'ip-nat', 'ip-manager', 'api-manager', 'themes-languages', 'security'])->name('admin.asdig-settings.index');
+        ->whereIn('section', ['general', 'features', 'outbound-mail', 'ip-nat', 'ip-manager', 'api-manager', 'themes-languages', 'security'])->name('admin.asdig-settings.index');
     Route::post('admin/live-inventory', [LiveInventoryController::class, 'store'])->middleware('throttle:30,1,live-inventory-create:')->name('admin.live-inventory.store');
     Route::get('admin/live-inventory/{operation}', [LiveInventoryController::class, 'show'])->whereNumber('operation')->middleware('throttle:120,1,live-inventory-poll:')->name('admin.live-inventory.show');
     Route::get('admin/web-server', [WebServerController::class, 'index'])->name('admin.web-server.index');

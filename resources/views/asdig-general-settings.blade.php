@@ -63,7 +63,6 @@
                 </div>
             </div>
         </fieldset>
-        @include('asdig-panel-features')
         <footer class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4">
             <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">{{ \App\AdminAppearance::text('Save changes') }}</button>
         </footer>

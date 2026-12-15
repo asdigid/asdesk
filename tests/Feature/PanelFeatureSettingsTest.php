@@ -22,14 +22,23 @@ class PanelFeatureSettingsTest extends TestCase
         $this->actingAs(User::factory()->administrator()->create());
 
         $this->get('/admin/asdig-settings/general')->assertOk()
-            ->assertSee('Save changes')->assertDontSee('Save feature settings')->assertSee('Mailing List')->assertSee('Apps &amp; Plugins', escape: false);
+            ->assertSee('href="/admin/asdig-settings/features"', false)
+            ->assertDontSee('name="mailing_lists_enabled"', false);
+        $this->get('/admin/asdig-settings/features')->assertOk()
+            ->assertSee('action="/admin/asdig-settings/features"', false)
+            ->assertSee('Save changes')->assertSee('Mailing List')->assertSee('Next phase')
+            ->assertDontSee('name="administrator_email"', false);
         $this->get('/admin/email')->assertOk()->assertSee('data-mail-tab="mailing_lists"', escape: false);
         $this->get('/admin/workspaces/apps')->assertOk();
 
         $this->post('/admin/asdig-settings/general', [
-            'administrator_email' => 'alerts@example.test', 'mailing_lists_enabled' => 0, 'apps_enabled' => 0,
+            'administrator_email' => 'alerts@example.test',
         ])->assertRedirect();
+        $this->post('/admin/asdig-settings/features', [
+            'mailing_lists_enabled' => 0, 'apps_enabled' => 0,
+        ])->assertRedirect('/admin/asdig-settings/features')->assertSessionHas('panel_features_status');
         $this->assertDatabaseHas('asdig_general_settings_revisions', ['administrator_email' => 'alerts@example.test']);
+        $this->assertDatabaseCount('asdig_general_settings_revisions', 1);
         $this->get('/admin/email')->assertOk()->assertDontSee('data-mail-tab="mailing_lists"', escape: false);
         $this->get('/admin/workspaces/apps')->assertNotFound();
         $this->get('/admin/workspaces/billing')->assertNotFound();
@@ -41,9 +50,9 @@ class PanelFeatureSettingsTest extends TestCase
         ])->assertSessionHasErrorsIn('generalSettings', 'administrator_email');
         $this->assertDatabaseHas('asdig_panel_feature_settings', ['mailing_lists_enabled' => 0, 'apps_enabled' => 0]);
 
-        $this->post('/admin/asdig-settings/general', [
-            'administrator_email' => null, 'mailing_lists_enabled' => 1, 'apps_enabled' => 1,
-        ])->assertRedirect();
+        $this->post('/admin/asdig-settings/features', [
+            'mailing_lists_enabled' => 1, 'apps_enabled' => 1,
+        ])->assertRedirect('/admin/asdig-settings/features');
         $this->get('/admin/email')->assertOk()->assertSee('data-mail-tab="mailing_lists"', escape: false);
         $this->get('/admin/workspaces/apps')->assertOk();
     }
@@ -107,14 +116,14 @@ class PanelFeatureSettingsTest extends TestCase
             'login_enabled' => true,
         ]);
         $assignedAccount = HostingAccount::factory()->create(['reseller_id' => $reseller->id]);
-        $settings = ['administrator_email' => null, 'mailing_lists_enabled' => 1, 'apps_enabled' => 1];
+        $settings = ['mailing_lists_enabled' => 1, 'apps_enabled' => 1];
 
-        $this->actingAs($admin)->get('/admin/asdig-settings/general')->assertOk()
+        $this->actingAs($admin)->get('/admin/asdig-settings/features')->assertOk()
             ->assertSee('name="resellers_enabled"', false)
             ->assertSeeInOrder(['data-menu-key="sql"', 'data-menu-key="email"'], false);
         $this->get('/admin/resellers')->assertOk();
-        $this->post('/admin/asdig-settings/general', [...$settings, 'resellers_enabled' => 0])->assertRedirect();
-        $this->get('/admin/asdig-settings/general')->assertOk()->assertDontSee('data-menu-key="resellers"', false);
+        $this->post('/admin/asdig-settings/features', [...$settings, 'resellers_enabled' => 0])->assertRedirect();
+        $this->get('/admin/asdig-settings/features')->assertOk()->assertDontSee('data-menu-key="resellers"', false);
         $this->get('/admin/resellers')->assertNotFound();
         $this->get('/admin/hosting-feature-sets')->assertNotFound();
         $this->get('/')->assertOk()->assertDontSee('Reseller sign in');
@@ -130,7 +139,7 @@ class PanelFeatureSettingsTest extends TestCase
         ]);
         $this->assertDatabaseHas('hosting_accounts', ['id' => $assignedAccount->id, 'reseller_id' => $reseller->id]);
 
-        $this->actingAs($admin)->post('/admin/asdig-settings/general', [...$settings, 'resellers_enabled' => 1])->assertRedirect();
+        $this->actingAs($admin)->post('/admin/asdig-settings/features', [...$settings, 'resellers_enabled' => 1])->assertRedirect();
         $this->get('/admin/resellers')->assertOk();
         $this->get('/')->assertOk()->assertSee('Reseller sign in');
         $this->actingAs($login)->get('/client')->assertOk()->assertSee('class="customer-header-switch"', false);
@@ -143,7 +152,6 @@ class PanelFeatureSettingsTest extends TestCase
         $this->actingAs(User::factory()->administrator()->create());
 
         $settings = [
-            'administrator_email' => null,
             'mailing_lists_enabled' => 1,
             'apps_enabled' => 1,
             'sogo_enabled' => 0,
@@ -151,9 +159,9 @@ class PanelFeatureSettingsTest extends TestCase
             'snappymail_enabled' => 1,
         ];
 
-        $this->get('/admin/asdig-settings/general')->assertOk()
+        $this->get('/admin/asdig-settings/features')->assertOk()
             ->assertSee('SOGo')->assertSee('WebMail Lite')->assertSee('SnappyMail');
-        $this->post('/admin/asdig-settings/general', $settings)->assertRedirect();
+        $this->post('/admin/asdig-settings/features', $settings)->assertRedirect();
         $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1']);
         $this->get('/api/internal/webmail/sogo')->assertForbidden();
         $this->get('/api/internal/webmail/webmail_lite')->assertForbidden();
@@ -164,12 +172,12 @@ class PanelFeatureSettingsTest extends TestCase
             ->assertSee('<h2 class="text-lg font-semibold">SnappyMail</h2>', escape: false)
             ->assertDontSee('Install / Set Up SOGo')->assertDontSee('Install / Set Up WebMail Lite');
 
-        $this->post('/admin/asdig-settings/general', [...$settings, 'sogo_enabled' => 1, 'snappymail_enabled' => 0])->assertRedirect();
+        $this->post('/admin/asdig-settings/features', [...$settings, 'sogo_enabled' => 1, 'snappymail_enabled' => 0])->assertRedirect();
         $this->get('/admin/email?tab=webmail')->assertOk()
             ->assertSee('Install / Set Up SOGo')->assertDontSee('Install / Set Up WebMail Lite')
             ->assertDontSee('<h2 class="text-lg font-semibold">SnappyMail</h2>', escape: false);
 
-        $this->post('/admin/asdig-settings/general', [...$settings, 'snappymail_enabled' => 0])->assertRedirect();
+        $this->post('/admin/asdig-settings/features', [...$settings, 'snappymail_enabled' => 0])->assertRedirect();
         $this->get('/admin/email')->assertOk()->assertDontSee('data-mail-tab="webmail"', escape: false);
     }
 
@@ -184,8 +192,7 @@ class PanelFeatureSettingsTest extends TestCase
             'plugin_manager_enabled' => 'plugin-manager',
         ];
         foreach ($paths as $enabled => $workspace) {
-            $this->post('/admin/asdig-settings/general', [
-                'administrator_email' => null,
+            $this->post('/admin/asdig-settings/features', [
                 'mailing_lists_enabled' => 1,
                 'apps_enabled' => 0,
                 ...array_replace(array_fill_keys(array_keys($paths), 0), [$enabled => 1]),

@@ -1,6 +1,6 @@
 @extends('admin-layout')
 @php
-    $sections = ['general' => 'General Settings', 'outbound-mail' => 'Outbound Mail', 'security' => 'Security', 'ip-nat' => 'IP & NAT', 'ip-manager' => 'IP Manager', 'api-manager' => 'API Manager', 'themes-languages' => 'Themes & Languages'];
+    $sections = ['general' => 'General Settings', 'features' => 'Features', 'outbound-mail' => 'Outbound Mail', 'security' => 'Security', 'ip-nat' => 'IP & NAT', 'ip-manager' => 'IP Manager', 'api-manager' => 'API Manager', 'themes-languages' => 'Themes & Languages'];
     $plannedSections = [];
     $planned = in_array($section, $plannedSections, true);
     $title = \App\AdminAppearance::text($sections[$section]);
@@ -30,11 +30,11 @@
     <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h1 class="text-2xl font-semibold">{{ $title }}</h1>
-            @unless($planned || in_array($section, ['outbound-mail', 'security'], true))
+            @unless($planned || in_array($section, ['features', 'outbound-mail', 'security'], true))
             <p class="mt-2 text-sm text-slate-500">{{ \App\AdminAppearance::text('Server snapshot') }}: {{ $checkedAt ? $checkedAt.' UTC' : \App\AdminAppearance::text('Awaiting first check') }}</p>
             @endunless
         </div>
-        @unless($planned || in_array($section, ['outbound-mail', 'security'], true))
+        @unless($planned || in_array($section, ['features', 'outbound-mail', 'security'], true))
         <form data-asdig-check method="post" action="{{ route('admin.server-settings.store', absolute: false) }}">
             @csrf
             <input type="hidden" name="action" value="check">
@@ -50,6 +50,8 @@
         @include('asdig-admin-appearance')
     @elseif($section === 'general')
         @include('asdig-general-settings')
+    @elseif($section === 'features')
+        @include('asdig-panel-features')
     @elseif($section === 'security')
         @include('asdig-security-settings')
     @elseif($section === 'outbound-mail')
