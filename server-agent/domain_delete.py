@@ -43,8 +43,14 @@ def dns_plan(actions,p):
     manager=module.ZoneManager(a,w.dns,helpers,records,w.config)
     path,canonical,rows,protected=manager.canonical(zone)
     name=a.sql_text(domain)+' COLLATE utf8mb4_unicode_ci';suffix=a.sql_text('%.'+domain)+' COLLATE utf8mb4_unicode_ci'
-    for table,column,extra in [('hosting_accounts','primary_domain',''),('hosting_domains','name',' AND id<>'+str(p['id'])),('mail_resources',"SUBSTRING_INDEX(name,'@',-1)",' AND present=1')]:
-        if a.sql('SELECT COUNT(*) FROM '+table+' WHERE (LOWER('+column+')='+name+' OR LOWER('+column+') LIKE '+suffix+')'+extra)!='0':raise ValueError('Another hosted domain or mail resource depends on these DNS names.')
+    dependencies = [
+        ('hosting_accounts', 'primary_domain', '', 'Another hosting account depends on these DNS names. Ask an administrator to review the dependent account.'),
+        ('hosting_domains', 'name', ' AND id<>'+str(p['id']), 'Another hosted domain depends on these DNS names. Remove the dependent domain first.'),
+        ('mail_resources', "SUBSTRING_INDEX(name,'@',-1)", ' AND present=1', 'This domain still has a mail domain or mail resources. Ask an administrator to remove the mail dependency before deleting the website.'),
+    ]
+    for table, column, extra, message in dependencies:
+        if a.sql('SELECT COUNT(*) FROM '+table+' WHERE (LOWER('+column+')='+name+' OR LOWER('+column+') LIKE '+suffix+')'+extra) != '0':
+            raise actions.m.DomainDeletionBlocked(message)
     generated=w.dns.generated_zones();include=helpers.INCLUDE
     protected_names=[*w.config.get('protected_domains',[]),*w.dns.config['nameservers']]
     remove_zone=zone==domain and zone in generated and zone not in w.dns.config['managed_zones'] and not any(belongs(n,zone) for n in protected_names)

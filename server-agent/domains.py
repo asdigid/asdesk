@@ -21,6 +21,11 @@ class BusyError(ValueError):
     pass
 
 
+class DomainDeletionBlocked(ValueError):
+    """A known dependency with a message safe to show to the panel user."""
+
+
+
 RESERVED={'manage.xkar.web.id','medina.xkar.web.id','panel.xkar.web.id'}
 
 

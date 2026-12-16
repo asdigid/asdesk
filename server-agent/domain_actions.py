@@ -262,5 +262,8 @@ class DomainActions:
                 self.directory.rmdir()
             except Exception as error:
                 self.w.save(self.directory/'error.json',{'error':str(error)})
-                self.a.sql("UPDATE domain_operations SET status='failed',message='Operation stopped. The administrator should inspect the root-only domain operation journal.',updated_at=UTC_TIMESTAMP() WHERE id="+value)
+                message = str(error) if isinstance(error, self.m.DomainDeletionBlocked) else (
+                    'Operation stopped. The administrator should inspect the root-only domain operation journal.'
+                )
+                self.a.sql("UPDATE domain_operations SET status='failed',message="+self.a.sql_text(message)+',updated_at=UTC_TIMESTAMP() WHERE id='+value)
                 print('Domain operation '+value+' failed: '+str(error),file=sys.stderr,flush=True)
