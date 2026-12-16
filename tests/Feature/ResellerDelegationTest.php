@@ -87,6 +87,8 @@ class ResellerDelegationTest extends TestCase
             ->assertOk()->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
         $this->get(route('reseller.workspace.show', ['section' => 'dns', 'q' => $other->primary_domain]))
             ->assertOk()->assertSee('No zones match these filters.');
+        $this->get('/reseller/workspace/dns?q=example.org&page=2')
+            ->assertRedirect('/reseller/dns?page=2&q=example.org')->assertStatus(301);
         $this->get(route('reseller.workspace.show', ['section' => 'dns']))
             ->assertOk()->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $other->primary_domain]))
@@ -123,7 +125,7 @@ class ResellerDelegationTest extends TestCase
         $owned = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active', 'ssl_status' => 'issued', 'primary_domain' => 'qa-owner.example.org']);
         $foreign = HostingAccount::factory()->create(['status' => 'active', 'ssl_status' => 'issued', 'primary_domain' => 'qa-foreign.example.org']);
 
-        $this->actingAs($login)->get('/reseller/workspace/domains')
+        $this->actingAs($login)->get('/reseller/domains')
             ->assertOk()->assertSee('Add Domain')->assertSee('data-reseller-domain-details', false);
         $this->get('/reseller/domains/create')->assertOk()->assertSee($owned->primary_domain)
             ->assertDontSee($foreign->primary_domain)->assertSee('Domain Alias');
@@ -160,7 +162,7 @@ class ResellerDelegationTest extends TestCase
 
         $reseller->forceFill(['privileges' => ['dns_view']])->save();
         $this->get('/reseller/domains/create')->assertForbidden();
-        $this->get('/reseller/workspace/domains')->assertOk()->assertDontSee('data-domain-add', false);
+        $this->get('/reseller/domains')->assertOk()->assertDontSee('data-domain-add', false);
     }
 
     public function test_side_menu_defaults_backup_and_addon_certificate_requests(): void

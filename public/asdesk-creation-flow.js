@@ -162,7 +162,7 @@
             find('detail').href=checkedURL(body.detail_url,job.reseller ? new RegExp('^/reseller/accounts/'+job.id+'$') : /^\/admin\/accounts\/[1-9][0-9]*$/).href;
             find('detail').textContent='Back to Account Details';
         }else if (job.reseller && body.kind === 'domain-operation') {
-            find('detail').href = checkedURL(body.detail_url, /^\/reseller\/workspace\/domains$/).href;
+            find('detail').href = checkedURL(body.detail_url, /^\/reseller\/domains$/).href;
             find('detail').textContent = 'Back to Domains';
         }else{
             find('detail').textContent='Open setup details';

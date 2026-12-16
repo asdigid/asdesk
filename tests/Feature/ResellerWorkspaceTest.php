@@ -358,18 +358,18 @@ class ResellerWorkspaceTest extends TestCase
             ->assertSee('href="/client/login">Client sign-in', false)
             ->assertSee('action="/reseller/appearance"', false)
             ->assertDontSee('href="/reseller/accounts/create"', false)
-            ->assertSee('href="/reseller/workspace/dns"', false)
-            ->assertSee('href="/reseller/workspace/domains"', false)
-            ->assertSee('href="/reseller/workspace/ssl"', false)
-            ->assertSee('href="/reseller/workspace/backups"', false)
-            ->assertSee('href="/reseller/workspace/support"', false)
+            ->assertSee('href="/reseller/dns"', false)
+            ->assertSee('href="/reseller/domains"', false)
+            ->assertSee('href="/reseller/ssl"', false)
+            ->assertSee('href="/reseller/backups"', false)
+            ->assertSee('href="/reseller/support"', false)
             ->assertDontSee('action="'.route('reseller.accounts.store').'"', false);
         $document = HTMLDocument::createFromString($dashboard->getContent(), LIBXML_NOERROR);
         $this->assertCount(3, $document->querySelectorAll('#customer-sidebar summary > svg.customer-menu-icon'));
         $this->assertCount(6, $document->querySelectorAll('#customer-sidebar .customer-menu-children a > svg.customer-secondary-icon'));
-        $domainMenu = $document->querySelector('#customer-sidebar details:has(a[href="/reseller/workspace/domains"])');
+        $domainMenu = $document->querySelector('#customer-sidebar details:has(a[href="/reseller/domains"])');
         $this->assertSame('Domains and DNS', trim($domainMenu->querySelector('summary')->textContent));
-        $this->assertSame('DNS Zone', trim($domainMenu->querySelector('a[href="/reseller/workspace/dns"]')->textContent));
+        $this->assertSame('DNS Zone', trim($domainMenu->querySelector('a[href="/reseller/dns"]')->textContent));
         $this->postJson(route('reseller.appearance.update'), ['client_theme' => 'dark', 'client_language' => 'id'])
             ->assertOk();
         $this->assertDatabaseHas('users', ['id' => $login->id, 'client_theme' => 'dark', 'client_language' => 'id']);

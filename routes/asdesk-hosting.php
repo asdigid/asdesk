@@ -161,8 +161,11 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
             ->whereNumber('ticket')->middleware('throttle:30,1')->name('support.update');
         Route::post('password', [ResellerPortalController::class, 'changePassword'])->middleware('throttle:5,1')->name('password.update');
         Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
-        Route::get('workspace/{section}', [ResellerPortalController::class, 'workspace'])
-            ->whereIn('section', ['nameservers', 'ip', 'domains', 'dns', 'ssl', 'backups', 'operations', 'profile', 'support'])->name('workspace.show');
+        $workspaceSections = ['nameservers', 'ip', 'domains', 'dns', 'ssl', 'backups', 'operations', 'profile'];
+        Route::get('{section}', [ResellerPortalController::class, 'workspace'])
+            ->whereIn('section', $workspaceSections)->name('workspace.show');
+        Route::get('workspace/{section}', [ResellerPortalController::class, 'redirectWorkspace'])
+            ->whereIn('section', [...$workspaceSections, 'support'])->name('workspace.legacy');
         Route::get('domains/create', [DomainController::class, 'create'])->name('domains.create');
         Route::post('domains', [DomainController::class, 'store'])->middleware('throttle:5,1')->name('domains.store');
         Route::get('domains/details/{kind}/{id}', [DomainOperationController::class, 'dialog'])->where('kind', 'primary|site')->whereNumber('id')->name('domains.dialog');

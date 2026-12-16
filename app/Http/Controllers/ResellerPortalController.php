@@ -40,13 +40,20 @@ class ResellerPortalController extends Controller
         ]);
     }
 
-    public function workspace(Request $request, string $section): View|RedirectResponse
+    public function redirectWorkspace(Request $request, string $section): RedirectResponse
+    {
+        Reseller::forLogin($request->user());
+        $url = $section === 'support'
+            ? route('reseller.support.index', absolute: false)
+            : route('reseller.workspace.show', $section, absolute: false);
+        $query = $request->getQueryString();
+
+        return redirect()->to($url.($query !== null ? '?'.$query : ''), 301);
+    }
+
+    public function workspace(Request $request, string $section): View
     {
         $reseller = Reseller::forLogin($request->user());
-        if ($section === 'support' && $reseller->allows('support')) {
-            return to_route('reseller.support.index');
-        }
-
         if (in_array($section, ['domains', 'dns'], true)) {
             return $this->domainsAndDns($request, $reseller, $section);
         }
