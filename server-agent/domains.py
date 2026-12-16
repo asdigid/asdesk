@@ -21,6 +21,10 @@ class BusyError(ValueError):
     pass
 
 
+class WebsiteDirectoryExists(ValueError):
+    """The requested destination would reuse existing website files."""
+
+
 class DomainDeletionBlocked(ValueError):
     """A known dependency with a message safe to show to the panel user."""
 
@@ -415,7 +419,7 @@ class Domains:
             path = self.a.hostname_site_file(p['name'])
             if path.exists() or path.is_symlink():
                 raise ValueError('The hostname configuration filename is already in use.')
-        if not alias and (Path(p['root']).exists() or Path(p['root']).is_symlink()):raise ValueError('Website directory already exists; no files were changed.')
+        if not alias and (Path(p['root']).exists() or Path(p['root']).is_symlink()):raise WebsiteDirectoryExists('The website directory already exists. Choose a new website path to set up a fresh site. Existing files were preserved.')
         if not alias:
             self.check_dns(p,kind=row['kind'])
         data={'spec':p,'stage':'creating','nginx_site_naming':naming};self.save(journal_path,data)
@@ -556,7 +560,10 @@ class Domains:
                 last_stage=self.record(domain_id).get('stage')
                 if last_stage not in ('queued','website','php','dns','ssl'):last_stage='failed'
                 label={'queued':'request validation','website':'website setup','php':'PHP verification','dns':'DNS setup','ssl':'SSL setup'}.get(last_stage,'setup')
-                self.update(domain_id,status='failed',stage=last_stage,message='Domain '+label+' stopped. Ask the administrator to inspect the root-only domain journal.',next_attempt_at=None)
+                message = str(error) if isinstance(error, WebsiteDirectoryExists) else (
+                    'Domain '+label+' stopped. Ask the administrator to inspect the root-only domain journal.'
+                )
+                self.update(domain_id,status='failed',stage=last_stage,message=message,next_attempt_at=None)
                 print('Domain '+str(domain_id)+' stopped: '+str(error),file=sys.stderr,flush=True)
 
     def discover(self):
