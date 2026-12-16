@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\WorkerWake;
 use App\Http\Requests\DomainBulkRequest;
 use App\Http\Requests\StoreDomainOperationRequest;
 use App\Models\AccountOperation;
@@ -84,7 +85,10 @@ class DomainOperationController extends Controller
             }
             $before = $domain->only(['id', 'hosting_account_id', 'name', 'kind', 'document_root', 'php_version', 'ssl_requested', 'parent_domain']);
 
-            return DomainOperation::query()->create(['hosting_domain_id' => $id, 'domain_name' => $domain->name, 'action' => $action, 'status' => 'queued', 'stage' => 'queued', 'message' => 'Waiting for the root worker.', 'requested_by' => $actor, 'payload' => ['before' => $before, 'changes' => $changes, 'confirmation' => $confirmation]]);
+            $operation = DomainOperation::query()->create(['hosting_domain_id' => $id, 'domain_name' => $domain->name, 'action' => $action, 'status' => 'queued', 'stage' => 'queued', 'message' => 'Waiting for the root worker.', 'requested_by' => $actor, 'payload' => ['before' => $before, 'changes' => $changes, 'confirmation' => $confirmation]]);
+            WorkerWake::afterCommit('domains');
+
+            return $operation;
         });
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Console\WorkerWake;
 use App\Http\Requests\FilterDomainsRequest;
 use App\Http\Requests\StoreSubdomainRequest;
 use App\Models\AccountOperation;
@@ -126,6 +127,7 @@ class DomainController extends Controller
             $site->message = 'Waiting for the root worker.';
             $site->created_by = $request->user()->id;
             $site->save();
+            WorkerWake::afterCommit('domains');
 
             return $site;
         });
