@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
+use App\Models\Reseller;
 use App\Models\SqlOperation;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class CreationProgressController extends Controller
@@ -43,11 +45,23 @@ class CreationProgressController extends Controller
 
     public function domain(HostingDomain $hostingDomain): JsonResponse
     {
+        return $this->domainProgress($hostingDomain);
+    }
+
+    public function resellerDomain(Request $request, HostingDomain $hostingDomain): JsonResponse
+    {
+        Reseller::forLogin($request->user())->accounts()->findOrFail($hostingDomain->hosting_account_id);
+
+        return $this->domainProgress($hostingDomain, reseller: true);
+    }
+
+    private function domainProgress(HostingDomain $hostingDomain, bool $reseller = false): JsonResponse
+    {
         $steps = $hostingDomain->kind === 'alias'
             ? ['queued' => 'Queued', 'website' => 'Configure alias', 'dns' => 'Check public DNS', 'ssl' => 'SSL certificate', 'complete' => 'Complete']
             : ['queued' => 'Queued', 'website' => 'Website setup', 'php' => 'PHP check', 'dns' => 'DNS setup', 'ssl' => 'SSL certificate', 'complete' => 'Complete'];
 
-        return $this->result('domain', $hostingDomain->id, $hostingDomain->name, $steps, $hostingDomain->stage, $hostingDomain->status, $hostingDomain->message ?: 'Waiting for the root worker.', $hostingDomain->created_at?->getTimestamp(), $this->end($hostingDomain), route('admin.domains.show', $hostingDomain, absolute: false), $hostingDomain->getRawOriginal('setup_stage_times'), ! $hostingDomain->ssl_requested);
+        return $this->result('domain', $hostingDomain->id, $hostingDomain->name, $steps, $hostingDomain->stage, $hostingDomain->status, $hostingDomain->message ?: 'Waiting for the root worker.', $hostingDomain->created_at?->getTimestamp(), $this->end($hostingDomain), route($reseller ? 'reseller.domains.show' : 'admin.domains.show', $hostingDomain, absolute: false), $hostingDomain->getRawOriginal('setup_stage_times'), ! $hostingDomain->ssl_requested);
     }
 
     public function sql(SqlOperation $sqlOperation): JsonResponse

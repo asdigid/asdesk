@@ -15,9 +15,15 @@
         $indexUrl = route('reseller.workspace.show', $section, absolute: false);
         $domainTypes = ['' => 'All domains', 'primary' => 'Primary domains', 'addon' => 'Addon domains', 'subdomain' => 'Subdomains', 'alias' => 'Domain Aliases'];
     @endphp
-    <header>
-        <h1>{{ $isDns ? 'DNS Zones' : 'Domains' }}</h1>
-        <p>{{ $isDns ? 'Open a DNS zone to view or manage its records.' : 'Browse websites assigned to your hosting accounts.' }}</p>
+    <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1>{{ $isDns ? 'DNS Zones' : 'Domains' }}</h1>
+            <p>{{ $isDns ? 'Open a DNS zone to view or manage its records.' : 'Browse websites assigned to your hosting accounts.' }}</p>
+        </div>
+        @if (! $isDns && $reseller->allows('create'))
+            <a data-domain-add class="rounded-lg px-4 py-2 font-semibold" style="background:var(--customer-accent);color:var(--color-on-primary)"
+               href="{{ route('reseller.domains.create', ['kind' => in_array($kind, ['addon', 'subdomain', 'alias'], true) ? $kind : 'addon'], absolute: false) }}">Add Domain</a>
+        @endif
     </header>
     @unless ($isDns)
         <nav class="flex flex-wrap gap-2 border-b pb-2" aria-label="Domain types">
@@ -65,9 +71,9 @@
                     @forelse ($entries as $entry)
                         @php($url = $tab === 'zones'
                             ? route('reseller.hosting.show', ['account' => $entry->account_id, 'tab' => 'dns', 'zone' => $entry->hostname], absolute: false)
-                            : route('reseller.accounts.show', $entry->account_id, absolute: false))
+                            : route('reseller.domains.dialog', ['kind' => $entry->kind === 'primary' ? 'primary' : 'site', 'id' => $entry->id], absolute: false))
                         <tr data-domain-row class="cursor-pointer">
-                            <td><a class="font-semibold underline" href="{{ $url }}">{{ $entry->hostname }}</a></td>
+                            <td><a class="font-semibold underline" href="{{ $url }}" @unless($isDns) data-reseller-domain-details aria-haspopup="dialog" @endunless>{{ $entry->hostname }}</a></td>
                             <td>{{ $entry->username }}</td>
                             @if ($isDns)
                                 <td><a href="{{ $url }}">View records</a></td>
@@ -85,8 +91,21 @@
         </div>
         {{ $entries->links() }}
     </section>
+    @unless ($isDns)
+        @include('domain-workspace-dialogs', ['canAddDomain' => $reseller->allows('create')])
+    @endunless
 @endsection
+@push('head')
+    @if ($tab === 'domains')
+        <link rel="stylesheet" href="{{ asset('asdesk-creation-flow.css') }}?v={{ hash_file('sha256', public_path('asdesk-creation-flow.css')) }}">
+    @endif
+@endpush
 @push('scripts')
+@if ($tab === 'domains')
+    @foreach (['asdesk-creation-flow.js', 'asdesk-domain-create.js', 'asdesk-reseller-domain-details.js'] as $script)
+        <script src="{{ asset($script) }}?v={{ hash_file('sha256', public_path($script)) }}" defer></script>
+    @endforeach
+@endif
 <script>
 (() => {
     const form = document.getElementById('reseller-domain-filters')
@@ -129,6 +148,7 @@
         clearTimeout(timer)
         timer = setTimeout(applyFilters, 250)
     })
+    document.addEventListener('asdig-domain-list-refresh', () => load(location.href))
     results.addEventListener('click', (event) => {
         if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
         const pageLink = event.target.closest('a')
@@ -137,7 +157,7 @@
             load(pageLink.href)
         } else if (!pageLink && !window.getSelection()?.toString()) {
             const rowLink = event.target.closest('[data-domain-row]')?.querySelector('a')
-            if (rowLink) location.assign(rowLink.href)
+            if (rowLink) rowLink.click()
         }
     })
 })()

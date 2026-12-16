@@ -116,6 +116,53 @@ class ResellerDelegationTest extends TestCase
         $this->assertSame(['target' => 'account-'.$owned->id, 'reseller_account' => $owned->id], json_decode($renewal->payload, true));
     }
 
+    public function test_reseller_domain_forms_progress_and_operations_are_scoped_to_owned_accounts(): void
+    {
+        $login = User::factory()->create(['is_active' => true, 'is_admin' => false]);
+        $reseller = Reseller::factory()->create(['login_user_id' => $login->id, 'is_active' => true, 'login_enabled' => true, 'privileges' => ['create']]);
+        $owned = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active', 'ssl_status' => 'issued', 'primary_domain' => 'qa-owner.example.org']);
+        $foreign = HostingAccount::factory()->create(['status' => 'active', 'ssl_status' => 'issued', 'primary_domain' => 'qa-foreign.example.org']);
+
+        $this->actingAs($login)->get('/reseller/workspace/domains')
+            ->assertOk()->assertSee('Add Domain')->assertSee('data-reseller-domain-details', false);
+        $this->get('/reseller/domains/create')->assertOk()->assertSee($owned->primary_domain)
+            ->assertDontSee($foreign->primary_domain)->assertSee('Domain Alias');
+        $this->get('/reseller/domains/details/primary/'.$foreign->id)->assertNotFound();
+        $this->postJson('/reseller/domains', ['hosting_account_id' => $foreign->id, 'kind' => 'addon', 'domain_name' => 'addon.example.net', 'ssl_requested' => false])->assertNotFound();
+        $this->postJson('/reseller/domains', ['hosting_account_id' => $owned->id, 'kind' => 'alias', 'domain_name' => 'alias.example.net', 'parent_domain' => $foreign->primary_domain])->assertUnprocessable()->assertJsonValidationErrors('parent_domain');
+
+        foreach ([
+            ['kind' => 'addon', 'domain_name' => 'addon.example.net', 'ssl_requested' => false],
+            ['kind' => 'subdomain', 'label' => 'shop', 'parent_domain' => $owned->primary_domain, 'ssl_requested' => false],
+            ['kind' => 'alias', 'domain_name' => 'alias.example.net', 'parent_domain' => $owned->primary_domain],
+        ] as $input) {
+            $this->post('/reseller/domains', ['hosting_account_id' => $owned->id] + $input)->assertRedirect();
+            $this->assertDatabaseHas('hosting_domains', ['hosting_account_id' => $owned->id, 'kind' => $input['kind'], 'created_by' => $login->id, 'status' => 'queued']);
+        }
+
+        $domain = HostingDomain::query()->where('kind', 'addon')->sole();
+        $domain->update(['status' => 'active']);
+        $this->get('/reseller/domains/'.$domain->id.'/setup-progress')->assertOk()->assertJsonPath('kind', 'domain');
+        $this->get('/reseller/domains/'.$domain->id.'/progress')->assertOk()->assertJsonPath('kind', 'addon');
+        $this->get('/reseller/domains/'.$domain->id)->assertOk()->assertSee('Back to Domains');
+        $this->get('/reseller/domains/details/site/'.$domain->id)->assertOk()->assertSee('Save Changes');
+        $operation = $this->postJson('/reseller/domains/'.$domain->id.'/operations', [
+            'action' => 'edit_root',
+            'document_root' => '/home/'.$owned->username.'/domains/addon.example.net/new-root',
+        ])->assertAccepted();
+        $this->getJson($operation->json('progress_url'))->assertOk()->assertJsonPath('kind', 'domain-operation');
+
+        $domain->update(['hosting_account_id' => $foreign->id]);
+        $this->getJson($operation->json('progress_url'))->assertNotFound();
+        $this->get('/reseller/domains/details/site/'.$domain->id)->assertNotFound();
+        $this->get('/reseller/domains/'.$domain->id.'/setup-progress')->assertNotFound();
+        $this->postJson('/reseller/domains/'.$domain->id.'/operations', ['action' => 'ssl'])->assertNotFound();
+
+        $reseller->forceFill(['privileges' => ['dns_view']])->save();
+        $this->get('/reseller/domains/create')->assertForbidden();
+        $this->get('/reseller/workspace/domains')->assertOk()->assertDontSee('data-domain-add', false);
+    }
+
     public function test_side_menu_defaults_backup_and_addon_certificate_requests(): void
     {
         $login = User::factory()->create(['is_active' => true, 'is_admin' => false]);

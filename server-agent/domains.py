@@ -35,6 +35,11 @@ def authorized_actor(agent, actor, account_id, *, client_only=False):
     return scope.authorized_actor(agent, actor, account_id, client_only=client_only)
 
 
+def authorized_domain_reseller(agent, actor, account_id):
+    scope = load('asdig_domain_reseller_scope', ROOT/'mail_scope.py')
+    return scope.authorized_reseller(agent, actor, account_id, 'create')
+
+
 def public_hostname(value):
     pattern=r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]'
     if not isinstance(value,str) or len(value)>253 or not re.fullmatch(pattern,value) or value.endswith(('.localhost','.local','.internal','.test','.invalid')):raise ValueError('Invalid public domain name.')
@@ -210,12 +215,15 @@ class Domains:
         temporary=path.parent/('.domain-'+os.urandom(8).hex())
         self.a.create_file(temporary,json.dumps(data,indent=2)+'\n',0o600);os.replace(str(temporary),str(path))
 
-    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False,reseller_ssl=False):
+    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False,reseller_ssl=False,reseller_manage=False):
+        reseller_manage = reseller_manage or actor is None
         actor=identifier(row['created_by'] if actor is None else actor)
         owner_id=identifier(row['hosting_account_id'])
         if reseller_ssl:
             scope = load('asdig_domain_reseller_scope', ROOT/'mail_scope.py')
             allowed = row['kind'] in ('addon', 'subdomain') and scope.authorized_reseller(self.a, actor, owner_id, 'ssl')
+        elif reseller_manage:
+            allowed = authorized_actor(self.a, actor, owner_id) or authorized_domain_reseller(self.a, actor, owner_id)
         else:
             allowed = authorized_actor(self.a,actor,owner_id)
         if not allowed:
@@ -230,7 +238,7 @@ class Domains:
         if self.a.sql(pending)!='0':raise BusyError('Owning account has a pending operation.')
         parent,journal,user,tls=self.manager.trusted_account(account)
         if row['kind']=='alias':
-            return self.validate_alias(row, parent, tls, actor, removing_alias), parent
+            return self.validate_alias(row, parent, tls, actor, removing_alias, reseller_manage=reseller_manage), parent
         if row['kind']=='addon':
             known=self.a.sql("SELECT JSON_OBJECT('name',primary_domain) FROM hosting_accounts UNION ALL SELECT JSON_OBJECT('name',name) FROM hosting_domains WHERE kind IN ('addon','alias') AND id<>"+str(row['id']))
             for line in known.splitlines():
@@ -240,7 +248,7 @@ class Domains:
             raw=self.a.sql("SELECT id FROM hosting_domains WHERE kind='addon' AND status IN ('active','ssl_pending','dns_pending') AND hosting_account_id="+str(parent.account_id)+" AND CAST(name AS BINARY)=0x"+row['parent_domain'].encode().hex())
             if not re.fullmatch(r'[1-9][0-9]*',raw):raise ValueError('Selected addon parent is not ready or does not belong to this account.')
             parent_row=self.record(int(raw))
-            parent_plan,_=self.validate(parent_row,actor=actor,restore_operation=restore_operation,reseller_ssl=reseller_ssl)
+            parent_plan,_=self.validate(parent_row,actor=actor,restore_operation=restore_operation,reseller_ssl=reseller_ssl,reseller_manage=reseller_manage)
             state_path=self.state/(raw+'.json');self.a.root_owned(state_path,True)
             parent_journal=json.loads(state_path.read_text())
             parent_tls=parent_journal.get('stage')=='active' and parent_plan['ssl_requested']
@@ -252,7 +260,7 @@ class Domains:
         if self.a.sql('SELECT COUNT(*) FROM hosting_accounts WHERE CAST(primary_domain AS BINARY)=0x'+p['name'].encode().hex())!='0':raise ValueError('Hostname is a primary account domain.')
         return p,parent
 
-    def validate_alias(self, row, parent, tls, actor, removing):
+    def validate_alias(self, row, parent, tls, actor, removing, *, reseller_manage=False):
         name = public_hostname(row['name'])
         target = public_hostname(row['parent_domain'])
         plan = {'id': row['id'], 'account_id': parent.account_id, 'name': name, 'target': target, 'ssl_requested': True}
@@ -280,7 +288,7 @@ class Domains:
             )
             if not re.fullmatch(r'[1-9][0-9]*', raw):
                 raise ValueError('Alias target is not HTTPS-ready on this account.')
-            target_plan, _ = self.validate(self.record(int(raw)), actor=actor)
+            target_plan, _ = self.validate(self.record(int(raw)), actor=actor, reseller_manage=reseller_manage)
             target_journal = self.state/(raw+'.json')
             target_config = self.path(int(raw))
             self.a.root_owned(target_journal, True)

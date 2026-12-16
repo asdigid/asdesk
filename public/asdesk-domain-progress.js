@@ -7,7 +7,7 @@
     const pending = ['queued','provisioning','dns_pending','ssl_pending'];
     const select = name => root.querySelector(`[data-domain-${name}]`);
     const url = new URL(root.dataset.progressUrl,location.href);
-    if (url.origin !== location.origin || !/^\/admin\/domains\/[1-9][0-9]*\/progress$/.test(url.pathname)) return;
+    if (url.origin !== location.origin || !/^\/(?:admin|reseller)\/domains\/[1-9][0-9]*\/progress$/.test(url.pathname)) return;
     let current = { id:Number(root.dataset.domainId),status:root.dataset.domainState,stage:root.dataset.domainStage,dns_status:root.dataset.domainDns,ssl_status:root.dataset.domainSsl,ssl_requested:root.dataset.domainSslRequested==='true',kind:root.dataset.domainKind,message:root.dataset.domainMessage,next_attempt_at:root.dataset.domainNext };
     let timer=null,running=false,failures=0,paused=false;
     function render(body) {

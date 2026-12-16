@@ -22,6 +22,12 @@
             return operation ? {kind: 'account-operation', id: Number(operation[1]), reseller: true, account, endpoint: candidate.pathname + candidate.search}
                 : {kind: 'account', id: account, reseller: true, endpoint: candidate.pathname};
         }
+        const resellerDomain = /^\/reseller\/(domains|domain-operations)\/([1-9][0-9]*)$/.exec(candidate.pathname);
+        if (resellerDomain) {
+            checkedURL(value, /^\/reseller\/(domains|domain-operations)\/[1-9][0-9]*$/);
+            return {kind: resellerDomain[1] === 'domains' ? 'domain' : 'domain-operation', id: Number(resellerDomain[2]),
+                reseller: true, endpoint: candidate.pathname + (resellerDomain[1] === 'domains' ? '/setup-progress' : '/progress')};
+        }
         const url=checkedURL(value,/^\/admin\/(?:email\/operations\/[1-9][0-9]*|accounts\/[1-9][0-9]*|domains\/[1-9][0-9]*|sql\/operations\/[1-9][0-9]*|dns\/operations\/[1-9][0-9]*|server-operations\/[1-9][0-9]*|account-operations\/[1-9][0-9]*|domain-operations\/[1-9][0-9]*)$/);return {kind:url.pathname.includes('/email/operations/')?'mail-operation':url.pathname.includes('/dns/operations/')?'dns-operation':url.pathname.includes('/server-operations/')?'server-operation':url.pathname.includes('/account-operations/')?'account-operation':url.pathname.includes('/domain-operations/')?'domain-operation':url.pathname.includes('/sql/')?'sql':url.pathname.includes('/accounts/')?'account':'domain',id:Number(url.pathname.split('/').pop())};}
     function format(seconds){const value=Math.max(0,Math.floor(seconds));return String(Math.floor(value/60)).padStart(2,'0')+':'+String(value%60).padStart(2,'0');}
     function valid(body,job){return body&&body.kind===job.kind&&body.id===job.id&&states.has(body.status)&&typeof body.name==='string'&&typeof body.message==='string'&&['busy','completed','failed','attention'].every(key=>typeof body[key]==='boolean')&&Array.isArray(body.steps)&&body.steps.length>0&&body.steps.length<=(job.kind==='account-bulk'?100:20)&&(body.index===null||Number.isInteger(body.index)&&body.index>=0&&body.index<body.steps.length)&&Number.isFinite(body.server_now)&&body.steps.every(step=>typeof step.key==='string'&&typeof step.label==='string'&&['done','waiting','running','failed','attention','skipped'].includes(step.state));}
@@ -155,6 +161,9 @@
         }else if(body.kind==='account'){
             find('detail').href=checkedURL(body.detail_url,job.reseller ? new RegExp('^/reseller/accounts/'+job.id+'$') : /^\/admin\/accounts\/[1-9][0-9]*$/).href;
             find('detail').textContent='Back to Account Details';
+        }else if (job.reseller && body.kind === 'domain-operation') {
+            find('detail').href = checkedURL(body.detail_url, /^\/reseller\/workspace\/domains$/).href;
+            find('detail').textContent = 'Back to Domains';
         }else{
             find('detail').textContent='Open setup details';
         }

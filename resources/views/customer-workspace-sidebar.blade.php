@@ -133,11 +133,13 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
                 </div>
             </details>
             @endif
-            @if ($resellerNavigation['dns'])
-                <a href="{{ route('reseller.workspace.show', 'domains', absolute: false) }}" @if($workspaceSection === 'domains') aria-current="page" @endif>
+            @if ($resellerNavigation['dns'] || $reseller->allows('create'))
+                <a href="{{ route('reseller.workspace.show', 'domains', absolute: false) }}" @if($workspaceSection === 'domains' || request()->routeIs('reseller.domains.*')) aria-current="page" @endif>
                     @include('customer-menu-icon', ['menuIconLabel' => 'Domains & DNS'])
                     <span class="customer-menu-label">{{ \App\AdminAppearance::text('Domains') }}</span>
                 </a>
+            @endif
+            @if ($resellerNavigation['dns'])
                 <a href="{{ route('reseller.workspace.show', 'dns', absolute: false) }}" @if($workspaceSection === 'dns' || (request()->routeIs('reseller.hosting.show') && request()->query('tab', 'dns') === 'dns')) aria-current="page" @endif>
                     @include('customer-menu-icon', ['menuIconLabel' => 'DNS'])
                     <span class="customer-menu-label">{{ \App\AdminAppearance::text('DNS') }}</span>

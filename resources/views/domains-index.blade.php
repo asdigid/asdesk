@@ -134,23 +134,12 @@
     </section>
 </div>
 </div>
-<dialog id="asdig-domain-create-dialog" closedby="none" aria-labelledby="domain-create-title" class="asdig-domain-modal">
-    <header class="flex items-center justify-between gap-4 border-b border-slate-200 p-5">
-        <h2 id="domain-create-title" class="text-lg font-semibold">Add domain</h2>
-        <button type="button" data-domain-create-close class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Close</button>
-    </header>
-    <div class="space-y-3 p-5">
-        <p class="text-sm text-slate-500">Add an addon domain or subdomain to an existing hosting account.</p>
-        <p data-domain-create-status role="status" class="text-sm text-slate-600"></p>
-        <div data-domain-create-body></div>
-    </div>
-</dialog>
-<dialog id="asdig-domain-dialog" closedby="none" aria-labelledby="domain-dialog-title" class="asdig-domain-modal"><header class="flex items-center justify-between gap-4 border-b border-slate-200 p-5"><h2 id="domain-dialog-title" class="text-lg font-semibold">Domain details</h2><button type="button" data-domain-close class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Close</button></header><p data-domain-dialog-note role="status" aria-live="polite" class="px-5 pt-4 text-sm text-blue-700"></p><div data-domain-dialog-body class="p-5"></div></dialog>
+@include('domain-workspace-dialogs')
 <dialog id="asdig-domain-bulk-dialog" closedby="none" aria-labelledby="domain-bulk-title" class="asdig-domain-modal"><header class="flex items-center justify-between gap-4 border-b border-slate-200 p-5"><h2 id="domain-bulk-title" class="text-lg font-semibold">Bulk domain action</h2><button type="button" data-domain-bulk-close class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Close</button></header><div class="space-y-4 p-5"><p data-domain-bulk-note role="status" aria-live="polite" class="text-sm text-blue-700"></p><ul data-domain-bulk-results class="max-h-72 space-y-2 overflow-y-auto text-sm"></ul><div data-domain-bulk-delete hidden class="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><label class="block">Website files<select data-domain-delete-scope class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2"><option value="website_keep_files_v2">Keep website files (default)</option><option value="website_files_backup_v3">Remove website files with a private recovery backup</option></select></label><label class="block">If removing files, also type DELETE FILES<input data-domain-files-confirm autocomplete="off" placeholder="DELETE FILES" class="mt-2 block rounded-lg border border-slate-300 px-3 py-2"></label><p>Remove the selected domains and their managed DNS records. Website files are kept by default. If removing files, the website directory is moved into a private recovery backup. Shared directories and unsafe paths are refused. External DNS and certificates are retained. Remove child subdomains first.</p><label class="flex gap-2"><input type="checkbox" data-domain-bulk-ack>I understand this deletion scope.</label><label class="block">Type DELETE<input data-domain-bulk-confirm autocomplete="off" class="mt-2 block rounded-lg border border-slate-300 px-3 py-2"></label></div><button type="button" data-domain-bulk-apply disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Confirm and queue action</button></div></dialog>
-<style>.asdig-domain-modal { position:fixed;inset:0;margin:0;padding:0;border:0;background:var(--color-surface);color:var(--color-text);width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;overflow-y:auto; } .asdig-domain-modal:not([open]),.asdig-domain-modal [hidden] { display:none!important; } .asdig-domain-modal::backdrop { background:color-mix(in srgb, var(--color-overlay) 45%, transparent); } @media(min-width:640px) { .asdig-domain-modal {inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(850px,94vw);height:auto;max-height:90dvh;border-radius:1rem;box-shadow:0 24px 80px color-mix(in srgb, var(--color-shadow) 25%, transparent);} }</style>
+
 </div>
 <script src="{{ asset('asdesk-live-inventory.js') }}" defer></script>
 <script src="{{ asset('asdesk-admin-domain-redirects.js') }}?v={{ hash_file('sha256', public_path('asdesk-admin-domain-redirects.js')) }}" defer></script>
 <script src="{{ asset('asdesk-domain-workspace.js') }}?v={{ hash_file('sha256', public_path('asdesk-domain-workspace.js')) }}" defer></script>
-<script src="{{ asset('asdesk-domain-create.js') }}?v=domain-alias-1" defer></script>
+<script src="{{ asset('asdesk-domain-create.js') }}?v={{ hash_file('sha256', public_path('asdesk-domain-create.js')) }}" defer></script>
 @endsection

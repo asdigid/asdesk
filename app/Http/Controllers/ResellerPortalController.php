@@ -79,16 +79,16 @@ class ResellerPortalController extends Controller
 
     private function domainsAndDns(Request $request, Reseller $reseller, string $section): View
     {
-        abort_unless($reseller->allows('dns_view') || $reseller->allows('dns_edit'), 403);
+        abort_if($section === 'dns' && ! ($reseller->allows('dns_view') || $reseller->allows('dns_edit')), 403);
 
         $tab = $section === 'dns' ? 'zones' : 'domains';
         $search = trim($request->string('q')->substr(0, 253)->toString());
         $kind = $request->query('kind');
-        $primary = $reseller->accounts()->selectRaw("hosting_accounts.id as account_id, primary_domain as hostname, username, 'primary' as kind, status, ssl_status");
+        $primary = $reseller->accounts()->selectRaw("hosting_accounts.id as id, hosting_accounts.id as account_id, primary_domain as hostname, username, 'primary' as kind, status, ssl_status");
         $additional = DB::table('hosting_domains as domains')
             ->join('hosting_accounts as accounts', 'accounts.id', '=', 'domains.hosting_account_id')
             ->where('accounts.reseller_id', $reseller->id)
-            ->select('accounts.id as account_id', 'domains.name as hostname', 'accounts.username', 'domains.kind', 'domains.status', 'domains.ssl_status');
+            ->select('domains.id', 'accounts.id as account_id', 'domains.name as hostname', 'accounts.username', 'domains.kind', 'domains.status', 'domains.ssl_status');
 
         if ($tab === 'zones') {
             $primary->whereIn('status', ['active', 'ssl_pending']);

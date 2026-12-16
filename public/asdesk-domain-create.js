@@ -124,7 +124,8 @@
         const submit = form.querySelector('[data-create-submit]');
         if (submitting || submit.disabled) return;
         const url = new URL(form.getAttribute('action'), location.href);
-        if (url.origin !== location.origin || url.pathname !== '/admin/domains') {
+        const area = trigger.pathname === '/reseller/domains/create' ? 'reseller' : 'admin';
+        if (url.origin !== location.origin || url.pathname !== '/' + area + '/domains') {
             status.textContent = 'Unexpected form destination. Reopen Add Domain and try again.';
             return;
         }
@@ -159,7 +160,7 @@
                 throw Error('Too many requests. Wait a minute and try again.');
             }
             const result = new URL(response.url, location.href);
-            if (!response.ok || !response.redirected || result.origin !== location.origin || !/^\/admin\/domains\/[1-9][0-9]*$/.test(result.pathname)) {
+            if (!response.ok || !response.redirected || result.origin !== location.origin || !new RegExp('^/' + area + '/domains/[1-9][0-9]*$').test(result.pathname)) {
                 throw Error('Setup could not be confirmed. Check the Domains list before trying again.');
             }
             dirty = false;

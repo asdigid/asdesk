@@ -8,6 +8,8 @@ use App\Models\AccountOperation;
 use App\Models\DomainOperation;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
+use App\Models\Reseller;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,20 +24,33 @@ class DomainOperationController extends Controller
 {
     public function dialog(Request $request, string $kind, int $id): Response
     {
+        $reseller = $request->routeIs('reseller.domains.dialog') ? Reseller::forLogin($request->user()) : null;
+        $accounts = HostingAccount::query()->when($reseller, fn ($query) => $query->where('reseller_id', $reseller->id));
+        $domain = null;
         if ($kind === 'primary') {
-            return response()->view('domain-dialog', ['account' => HostingAccount::query()->findOrFail($id), 'domain' => null, 'busy' => AccountOperation::query()->where('hosting_account_id', $id)->whereIn('status', ['queued', 'running'])->exists()])->header('Cache-Control', 'no-store, private');
+            $account = $accounts->findOrFail($id);
+        } else {
+            abort_unless($kind === 'site', 404);
+            $domain = HostingDomain::query()->whereIn('hosting_account_id', $accounts->select('id'))->findOrFail($id);
+            $account = $domain->account;
         }
-        abort_unless($kind === 'site', 404);
-        $domain = HostingDomain::query()->with('account')->findOrFail($id);
 
-        return response()->view('domain-dialog', ['domain' => $domain, 'account' => $domain->account, 'busy' => DomainOperation::query()->where('hosting_domain_id', $id)->whereIn('status', ['queued', 'running'])->exists()])->header('Cache-Control', 'no-store, private');
+        $busy = AccountOperation::query()->where('hosting_account_id', $account->id)->whereIn('status', ['queued', 'running'])->exists()
+            || ($domain && DomainOperation::query()->where('hosting_domain_id', $domain->id)->whereIn('status', ['queued', 'running'])->exists());
+
+        return response()->view('domain-dialog', compact('account', 'domain', 'busy', 'reseller'))->header('Cache-Control', 'no-store, private');
     }
 
-    private function queue(int $id, string $action, array $changes, string $confirmation, int $actor): DomainOperation
+    private function queue(int $id, string $action, array $changes, string $confirmation, int $actor, ?User $resellerLogin = null): DomainOperation
     {
-        return DB::transaction(function () use ($id, $action, $changes, $confirmation, $actor): DomainOperation {
+        return DB::transaction(function () use ($id, $action, $changes, $confirmation, $actor, $resellerLogin): DomainOperation {
             $reference = HostingDomain::query()->findOrFail($id);
             $account = HostingAccount::query()->lockForUpdate()->findOrFail($reference->hosting_account_id);
+            if ($resellerLogin) {
+                $reseller = Reseller::forLogin($resellerLogin, true);
+                abort_unless($account->reseller_id === $reseller->id, 404);
+                abort_unless($reseller->allows('create'), 403);
+            }
             $domain = HostingDomain::query()->lockForUpdate()->findOrFail($id);
             if ($domain->hosting_account_id !== $account->id || ! in_array($domain->kind, ['addon', 'subdomain', 'alias'], true) || ! in_array($domain->status, ['active', 'ssl_pending', 'dns_pending'], true) || ! in_array($account->status, ['active', 'ssl_pending'], true)) {
                 throw ValidationException::withMessages(['action' => 'Only ready ASDesk-managed domains on active accounts can be changed.']);
@@ -82,9 +97,18 @@ class DomainOperationController extends Controller
             throw ValidationException::withMessages(['acknowledge' => 'Acknowledge the deletion scope.']);
         }
         $changes = $request->validated('action') === 'edit_root' ? ['document_root' => $request->validated('document_root')] : ($request->validated('action') === 'delete' ? $request->safe()->only(['delete_scope', 'files_confirmation']) : []);
-        $operation = $this->queue($hostingDomain->id, $request->validated('action'), $changes, $request->validated('action') === 'delete' ? $hostingDomain->name : '', $request->user()->id);
+        $resellerWorkspace = $request->routeIs('reseller.domains.operations');
+        $operation = $this->queue(
+            $hostingDomain->id,
+            $request->validated('action'),
+            $changes,
+            $request->validated('action') === 'delete' ? $hostingDomain->name : '',
+            $request->user()->id,
+            $resellerWorkspace ? $request->user() : null,
+        );
+        $progressRoute = $resellerWorkspace ? 'reseller.domain-operations.progress' : 'admin.domain-operations.progress';
 
-        return response()->json(['operation_id' => $operation->id, 'progress_url' => route('admin.domain-operations.progress', $operation, absolute: false), 'status' => 'queued'], 202);
+        return response()->json(['operation_id' => $operation->id, 'progress_url' => route($progressRoute, $operation, absolute: false), 'status' => 'queued'], 202);
     }
 
     public function progress(DomainOperation $domainOperation): JsonResponse

@@ -176,7 +176,7 @@ class DomainWorkerAuthorizationTest(unittest.TestCase):
         # Stop at account lookup, before provisioning can touch the filesystem or services.
         worker.manager.row.side_effect = LookupError('reached account validation')
 
-        with patch.object(domains, 'load', side_effect=load):
+        with patch.object(domains, 'load', side_effect=load), patch.object(domains, 'authorized_domain_reseller', return_value=False):
             self.assertTrue(domains.authorized_actor(worker.a, 2, 41, client_only=True))
             for actor in (1, 3, 4):
                 with self.subTest(redirect_actor=actor):
@@ -191,3 +191,19 @@ class DomainWorkerAuthorizationTest(unittest.TestCase):
                         worker.validate({'created_by': actor, 'hosting_account_id': 41})
 
         self.assertEqual([unittest.mock.call(41), unittest.mock.call(41)], worker.manager.row.call_args_list)
+
+    def test_delegated_domain_validation_rechecks_the_account_and_create_privilege(self):
+        worker = domains.Domains.__new__(domains.Domains)
+        worker.a = Mock()
+        worker.manager = Mock()
+        worker.manager.row.side_effect = LookupError('reached account validation')
+
+        with patch.object(domains, 'authorized_actor', return_value=False), patch.object(
+            domains, 'authorized_domain_reseller', side_effect=lambda agent, actor, account: (actor, account) == (5, 41)
+        ):
+            with self.assertRaisesRegex(LookupError, 'reached account validation'):
+                worker.validate({'created_by': 5, 'hosting_account_id': 41}, creating=True)
+            with self.assertRaisesRegex(ValueError, 'not authorized'):
+                worker.validate({'created_by': 5, 'hosting_account_id': 42}, creating=True)
+            with self.assertRaisesRegex(ValueError, 'not authorized'):
+                worker.validate({'created_by': 5, 'hosting_account_id': 41}, actor=5)

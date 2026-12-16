@@ -4,11 +4,30 @@ namespace App\Http\Controllers;
 
 use App\Models\DomainOperation;
 use App\Models\HostingDomain;
+use App\Models\Reseller;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DomainActionProgressController extends Controller
 {
     public function show(DomainOperation $domainOperation): JsonResponse
+    {
+        return $this->operationProgress($domainOperation);
+    }
+
+    public function resellerShow(Request $request, DomainOperation $domainOperation): JsonResponse
+    {
+        $reseller = Reseller::forLogin($request->user());
+        abort_unless($domainOperation->requested_by === $request->user()->id, 404);
+        $account = $reseller->accounts()->findOrFail(data_get($domainOperation->payload, 'before.hosting_account_id'));
+        if ($domainOperation->hosting_domain_id !== null) {
+            HostingDomain::query()->where('hosting_account_id', $account->id)->findOrFail($domainOperation->hosting_domain_id);
+        }
+
+        return $this->operationProgress($domainOperation, reseller: true);
+    }
+
+    private function operationProgress(DomainOperation $domainOperation, bool $reseller = false): JsonResponse
     {
         $action = $domainOperation->action;
         $alias = data_get($domainOperation->payload, 'before.kind') === 'alias';
@@ -60,7 +79,7 @@ class DomainActionProgressController extends Controller
             'message' => $missingDomain ? 'The domain record is unavailable. SSL readiness cannot be verified.' : ($domainOperation->message ?? 'Waiting for the root worker.'),
             'created' => $domainOperation->created_at?->getTimestamp(),
             'finished' => $domainOperation->status === 'succeeded' ? $domainOperation->updated_at?->getTimestamp() : null,
-            'server_now' => now()->getTimestamp(), 'detail_url' => route('admin.domain-operations.show', $domainOperation, absolute: false),
+            'server_now' => now()->getTimestamp(), 'detail_url' => $reseller ? route('reseller.workspace.show', 'domains', absolute: false) : route('admin.domain-operations.show', $domainOperation, absolute: false),
         ])->header('Cache-Control', 'no-store, private');
     }
 }

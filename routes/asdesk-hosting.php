@@ -10,7 +10,11 @@ use App\Http\Controllers\BackupDeletionController;
 use App\Http\Controllers\BackupRestoreController;
 use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\ClientSettingsController;
+use App\Http\Controllers\CreationProgressController;
 use App\Http\Controllers\DedicatedHostingIpController;
+use App\Http\Controllers\DomainActionProgressController;
+use App\Http\Controllers\DomainController;
+use App\Http\Controllers\DomainOperationController;
 use App\Http\Controllers\HostingAccountController;
 use App\Http\Controllers\HostingPackageController;
 use App\Http\Controllers\MongoBrowserController;
@@ -159,6 +163,14 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
         Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
         Route::get('workspace/{section}', [ResellerPortalController::class, 'workspace'])
             ->whereIn('section', ['nameservers', 'ip', 'domains', 'dns', 'ssl', 'backups', 'operations', 'profile', 'support'])->name('workspace.show');
+        Route::get('domains/create', [DomainController::class, 'create'])->name('domains.create');
+        Route::post('domains', [DomainController::class, 'store'])->middleware('throttle:5,1')->name('domains.store');
+        Route::get('domains/details/{kind}/{id}', [DomainOperationController::class, 'dialog'])->where('kind', 'primary|site')->whereNumber('id')->name('domains.dialog');
+        Route::get('domains/{hosting_domain}', [DomainController::class, 'resellerShow'])->whereNumber('hosting_domain')->name('domains.show');
+        Route::get('domains/{hosting_domain}/progress', [DomainController::class, 'resellerProgress'])->whereNumber('hosting_domain')->name('domains.progress');
+        Route::get('domains/{hosting_domain}/setup-progress', [CreationProgressController::class, 'resellerDomain'])->whereNumber('hosting_domain')->name('domains.setup-progress');
+        Route::post('domains/{hosting_domain}/operations', [DomainOperationController::class, 'store'])->whereNumber('hosting_domain')->middleware('throttle:10,1')->name('domains.operations');
+        Route::get('domain-operations/{domain_operation}/progress', [DomainActionProgressController::class, 'resellerShow'])->whereNumber('domain_operation')->name('domain-operations.progress');
         Route::post('accounts/bulk/preview', [AccountOperationController::class, 'bulkPreview'])->middleware('throttle:10,1')->name('accounts.bulk-preview');
         Route::post('accounts/bulk', [AccountOperationController::class, 'bulk'])->middleware('throttle:5,1')->name('accounts.bulk');
         Route::get('accounts', [ResellerAccountsController::class, 'index'])->name('accounts.index');

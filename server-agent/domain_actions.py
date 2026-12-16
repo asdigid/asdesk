@@ -77,7 +77,9 @@ class DomainActions:
             p,parent=self.w.validate(row,actor=actor,reseller_ssl=True)
             data=dict(data,changes={})
         else:
-            p,parent=self.w.validate(row,actor=actor,removing_alias=row['kind']=='alias' and op['action']=='delete')
+            reseller_manage = data['changes'].get('delete_scope') != 'website_files_backup_v3'
+            p,parent=self.w.validate(row,actor=actor,removing_alias=row['kind']=='alias' and op['action']=='delete',
+                                     reseller_manage=reseller_manage)
         before={key:row[key] for key in ('id','hosting_account_id','name','kind','document_root','php_version','ssl_requested','parent_domain')}
         before['ssl_requested']=bool(before['ssl_requested'])
         # Queued pre-upgrade primary-parent requests did not carry parent_domain.
