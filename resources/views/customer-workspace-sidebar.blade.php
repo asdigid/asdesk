@@ -133,7 +133,28 @@ body[data-customer-role="reseller"][data-sidebar-collapsed] .customer-header{pad
                 </div>
             </details>
             @endif
-            @if ($resellerNavigation['dns'])<a href="{{ route('reseller.workspace.show', 'dns', absolute: false) }}" @if($workspaceSection === 'dns' || (request()->routeIs('reseller.hosting.show') && request()->query('tab', 'dns') === 'dns')) aria-current="page" @endif>@include('customer-menu-icon', ['menuIconLabel' => 'Domains & DNS'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Domains & DNS') }}</span></a>@endif
+            @if ($resellerNavigation['dns'])
+                @php
+                    $dnsDetailActive = request()->routeIs('reseller.hosting.show') && request()->query('tab', 'dns') === 'dns';
+                    $dnsZonesActive = $dnsDetailActive || ($workspaceSection === 'dns' && request()->query('tab') === 'zones');
+                @endphp
+                <details class="customer-menu-group" @if($workspaceSection === 'dns' || $dnsDetailActive) open @endif>
+                    <summary title="{{ \App\AdminAppearance::text('Domains & DNS') }}">
+                        @include('customer-menu-icon', ['menuIconLabel' => 'Domains & DNS'])
+                        <span class="customer-menu-label">{{ \App\AdminAppearance::text('Domains & DNS') }}</span>
+                    </summary>
+                    <div class="customer-menu-children">
+                        <a href="{{ route('reseller.workspace.show', 'dns', absolute: false) }}" @if($workspaceSection === 'dns' && ! $dnsZonesActive) aria-current="page" @endif>
+                            @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Domains'])
+                            {{ \App\AdminAppearance::text('Domains') }}
+                        </a>
+                        <a href="{{ route('reseller.workspace.show', ['section' => 'dns', 'tab' => 'zones'], absolute: false) }}" @if($dnsZonesActive) aria-current="page" @endif>
+                            @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'DNS'])
+                            {{ \App\AdminAppearance::text('DNS Zone') }}
+                        </a>
+                    </div>
+                </details>
+            @endif
             @if ($resellerNavigation['ssl'])<a href="{{ route('reseller.workspace.show', 'ssl', absolute: false) }}" @if($workspaceSection === 'ssl' || (request()->routeIs('reseller.hosting.show') && request()->query('tab', 'dns') === 'ssl')) aria-current="page" @endif>@include('customer-menu-icon', ['menuIconLabel' => 'Security Center'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('SSL') }}</span></a>@endif
             @if ($resellerNavigation['backups'])<a href="{{ route('reseller.workspace.show', 'backups', absolute: false) }}" @if($workspaceSection === 'backups') aria-current="page" @endif>@include('customer-menu-icon', ['menuIconLabel' => 'Backups & Restore'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Backups & Restore') }}</span></a>@endif
             @if ($resellerNavigation['operations'])<a href="{{ route('reseller.workspace.show', 'operations', absolute: false) }}" @if($workspaceSection === 'operations') aria-current="page" @endif>@include('customer-menu-icon', ['menuIconLabel' => 'Operation History'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Operation History') }}</span></a>@endif
