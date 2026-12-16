@@ -105,11 +105,11 @@ class DomainActions:
             path=self.w.path(p['id']);self.a.root_owned(path)
             if path.read_text()!=self.m.render(p,tls):raise ValueError('Customized website configuration requires administrator review.')
         scope = data['changes'].get('delete_scope')
-        if op['action']=='delete' and scope not in ('website_keep_files_v2', 'website_files_backup_v3'):
+        if op['action']=='delete' and scope not in ('website_keep_files_v2', 'website_files_backup_v3', 'website_keep_files_remove_empty_mail_v1'):
             raise ValueError('Invalid deletion scope.')
         expected = ({'delete_scope': scope, **({'files_confirmation': 'DELETE FILES'} if scope == 'website_files_backup_v3' else {})} if op['action']=='delete' else {})
         if op['action']!='edit_root' and data['changes']!=expected:raise ValueError('Review this action again; deletion scope changed.')
-        if row['kind'] == 'alias' and (op['action'] == 'edit_root' or scope == 'website_files_backup_v3'):
+        if row['kind'] == 'alias' and (op['action'] == 'edit_root' or scope not in (None, 'website_keep_files_v2')):
             raise ValueError('An alias can be removed without changing website files.')
         if op['action'] == 'delete' and self.a.sql(
             "SELECT COUNT(*) FROM hosting_domains WHERE hosting_account_id="+str(row['hosting_account_id'])

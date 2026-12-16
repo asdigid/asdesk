@@ -62,7 +62,7 @@ class DomainOperationController extends Controller
             if ($action === 'ssl' && $domain->ssl_status === 'issued') {
                 throw ValidationException::withMessages(['action' => 'SSL is already issued for this domain.']);
             }
-            if ($domain->kind === 'alias' && ($action === 'edit_root' || ($changes['delete_scope'] ?? '') === 'website_files_backup_v3')) {
+            if ($domain->kind === 'alias' && ($action === 'edit_root' || in_array($changes['delete_scope'] ?? '', ['website_files_backup_v3', 'website_keep_files_remove_empty_mail_v1'], true))) {
                 throw ValidationException::withMessages(['action' => 'An alias shares its target website. Only the alias can be removed.']);
             }
             if ($action === 'edit_root') {

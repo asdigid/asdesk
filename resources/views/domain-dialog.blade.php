@@ -50,7 +50,8 @@
 <p>Remove this alias. The target website and its files are preserved.</p>
 @else
 @if($reseller)
-<input type="hidden" name="delete_scope" value="website_keep_files_v2">
+<input type="hidden" name="delete_scope" value="website_keep_files_remove_empty_mail_v1">
+<p>Deletion also removes an empty local mail registration owned by this account. Mailboxes, aliases, and external mail registrations require administrator review.</p>
 @else
 @include('domain-delete-files-option')
 @endif

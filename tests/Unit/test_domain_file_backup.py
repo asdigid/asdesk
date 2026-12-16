@@ -125,6 +125,47 @@ class DomainFileBackupTest(unittest.TestCase):
             self.assertTrue(target.exists())
             backup.assert_not_called()
 
+    def test_empty_mail_registration_is_removed_for_the_confirmed_scope(self):
+        with self.fixture() as (actions, p, target, _), patch.object(worker, 'dns_plan', return_value=None) as dns:
+            p['account_id'] = 49
+            actions.m.ROOT = ROOT
+            actions.m.identifier.side_effect = int
+            actions.op = {'requested_by': 2}
+            actions.a.sql.side_effect = ['', '81', '', '']
+            mail = Mock()
+            mail.foundation.return_value = True
+            mail.trusted.return_value = ({'routing': 'local'}, {'owner': 49, 'enabled': 1})
+            mail.rows.return_value = []
+            mail.registry = {'domains': {p['name']: {'routing': 'local'}}, 'aliases': {}, 'mailboxes': {}}
+            mail.sql.side_effect = ['', '0']
+            mail.condition.return_value = "CAST(name AS BINARY)=0x6161"
+            actions.m.load.return_value.Manager.return_value = mail
+            configuration = actions.directory / 'site.conf'
+            configuration.write_text('nginx configuration')
+            result = worker.delete(actions, {'changes': worker.RESELLER_MAIL_SCOPE}, {}, p, None, {}, actions.directory / 'domain.json', False, configuration)
+            self.assertIn('Empty mail registration removed', result)
+            self.assertNotIn(p['name'], mail.registry['domains'])
+            dns.assert_called_once_with(actions, p, 81)
+            self.assertTrue(target.exists())
+
+    def test_mail_dependent_domain_is_refused_before_web_or_mail_changes(self):
+        with self.fixture() as (actions, p, target, _):
+            p['account_id'] = 49
+            actions.m.ROOT = ROOT
+            actions.m.identifier.side_effect = int
+            actions.op = {'requested_by': 2}
+            actions.m.DomainDeletionBlocked = ValueError
+            actions.a.sql.return_value = '81'
+            mail = Mock()
+            mail.trusted.return_value = ({'routing': 'local'}, {'owner': 49, 'enabled': 1})
+            mail.rows.return_value = [{'domain': p['name']}]
+            actions.m.load.return_value.Manager.return_value = mail
+            with self.assertRaisesRegex(ValueError, 'mail resources'):
+                worker.empty_reseller_mail_domain(actions, p)
+            mail.sql.assert_not_called()
+            mail.save.assert_not_called()
+            self.assertTrue(target.exists())
+
     def test_worker_refuses_file_removal_without_its_separate_confirmation(self):
         for changes in ({'delete_scope': 'website_files_backup_v3'}, {'delete_scope': 'website_files_backup_v3', 'files_confirmation': 'DELETE'}):
             with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, 'Review and confirm'):
