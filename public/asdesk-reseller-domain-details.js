@@ -63,8 +63,11 @@
         event.preventDefault()
         if (submitting) return
 
-        const url = new URL(form.action)
-        if (url.origin !== location.origin || !/^\/reseller\/domains\/[1-9][0-9]*\/operations$/.test(url.pathname)) return
+        const url = new URL(form.getAttribute('action'), location.href)
+        if (url.origin !== location.origin || !/^\/reseller\/domains\/[1-9][0-9]*\/operations$/.test(url.pathname)) {
+            note.textContent = 'Unexpected form destination. Reopen the domain details and try again.'
+            return
+        }
 
         submitting = true
         closeButton.disabled = true
