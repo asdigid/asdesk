@@ -3,6 +3,7 @@
 @section('content')
     <header>
         <a href="{{ route('reseller.accounts.index', absolute: false) }}">← Hosting Accounts</a>
+        @if ($tab === 'dns')<a class="ml-4 underline" href="{{ route('reseller.workspace.show', ['section' => 'dns', 'tab' => 'zones'], absolute: false) }}">DNS Zones</a>@endif
         <h1>{{ $hosting->username }} · {{ $hosting->primary_domain }}</h1>
     </header>
     <nav aria-label="Account tools" class="flex gap-4">
@@ -13,7 +14,7 @@
         <ul role="alert" class="text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
     @endif
     @if ($tab === 'dns')
-        @foreach ($domains->pluck('name')->prepend($hosting->primary_domain) as $name)
+        @foreach ($names as $name)
             @php($zone = $zones->get($name))
             <section>
                 <h2>{{ $name }}</h2>

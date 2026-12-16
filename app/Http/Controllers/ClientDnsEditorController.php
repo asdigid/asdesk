@@ -69,7 +69,7 @@ class ClientDnsEditorController extends Controller
 
     public function store(Request $request, int $zone): JsonResponse|RedirectResponse
     {
-        $this->ownedZone($request, $zone);
+        $visibleZone = $this->ownedZone($request, $zone);
         $delegated = $request->routeIs('reseller.hosting.dns.*');
         $input = $request->validate([
             'action' => ['required', Rule::in($delegated ? ['add', 'edit', 'delete'] : ['add', 'edit', 'delete', 'multi_add', 'bulk_delete', 'text_edit'])],
@@ -132,7 +132,7 @@ class ClientDnsEditorController extends Controller
         });
 
         if ($delegated) {
-            return to_route('reseller.hosting.show', ['account' => $request->route('account'), 'tab' => 'dns'])
+            return to_route('reseller.hosting.show', ['account' => $request->route('account'), 'tab' => 'dns', 'zone' => $visibleZone->name])
                 ->with('status', 'DNS change queued as operation #'.$operation->id.'.');
         }
 

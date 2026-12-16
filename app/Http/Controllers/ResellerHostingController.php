@@ -31,7 +31,14 @@ class ResellerHostingController extends Controller
         $domains = HostingDomain::query()->where('hosting_account_id', $account)
             ->whereIn('kind', ['addon', 'subdomain'])->whereIn('status', ['active', 'ssl_pending', 'dns_pending'])
             ->orderBy('name')->get();
-        $zones = $tab === 'dns' ? DnsZone::query()->whereIn('name', $domains->pluck('name')->prepend($hosting->primary_domain))
+        $names = $domains->pluck('name')->prepend($hosting->primary_domain);
+        if ($tab === 'dns' && $request->has('zone')) {
+            $name = $request->query('zone');
+            abort_unless($names->containsStrict($name), 404);
+            $names = collect([$name]);
+        }
+
+        $zones = $tab === 'dns' ? DnsZone::query()->whereIn('name', $names)
             ->where('message', '<>', 'Zone deleted from this server.')->get()
             ->filter(fn (DnsZone $zone): bool => $editor->zoneIsExclusive($request, $zone))->keyBy('name') : collect();
         $dnsEditable = $zones->filter(fn (DnsZone $zone): bool => $reseller->allows('dns_edit') && $zone->editable && preg_match('/\A[a-f0-9]{64}\z/', $zone->revision ?? ''))->keys();
@@ -51,7 +58,7 @@ class ResellerHostingController extends Controller
                 ->where('requested_by', $request->user()->id)->where('action', 'ssl')->latest('id')->limit(10)->get()) : collect();
 
         return view('reseller-hosting', compact('reseller', 'hosting', 'tab', 'domains', 'zones', 'canDns', 'canSsl',
-            'sslTargets', 'certificates', 'recentDns', 'recentSsl', 'recentIssuance', 'dnsEditable', 'sharedIp'));
+            'sslTargets', 'certificates', 'recentDns', 'recentSsl', 'recentIssuance', 'dnsEditable', 'sharedIp', 'names'));
     }
 
     public function dnsRecord(Request $request, int $account, int $zone, ClientDnsEditorController $editor): RedirectResponse

@@ -83,6 +83,12 @@ class ResellerDelegationTest extends TestCase
         $record = ['action' => 'add', 'revision' => $zone->revision, 'name' => $owned->primary_domain, 'type' => 'A', 'ttl' => 3600, 'value' => '192.0.2.12'];
 
         $this->actingAs($login)->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))->assertOk()->assertDontSee('Add DNS record');
+        $this->get(route('reseller.workspace.show', ['section' => 'dns']))
+            ->assertOk()->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
+        $this->get(route('reseller.workspace.show', ['section' => 'dns', 'tab' => 'zones', 'q' => $other->primary_domain]))
+            ->assertOk()->assertSee('No domains match these filters.');
+        $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $other->primary_domain]))
+            ->assertNotFound();
         $this->post(route('reseller.hosting.dns.store', ['account' => $owned, 'zone' => $zone]), $record)->assertForbidden();
         $this->post(route('reseller.hosting.ssl.store', $owned), ['target' => 'account-'.$owned->id])->assertForbidden();
         $reseller->forceFill(['privileges' => ['dns_edit', 'ssl']])->save();

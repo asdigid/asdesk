@@ -47,13 +47,17 @@ class ResellerPortalController extends Controller
             return to_route('reseller.support.index');
         }
 
+        if ($section === 'dns') {
+            return $this->domainsAndDns($request, $reseller);
+        }
+
         $data = ['reseller' => $reseller];
         $view = $section;
-        if (in_array($section, ['dns', 'ssl', 'ip'], true)) {
+        if (in_array($section, ['ssl', 'ip'], true)) {
             $data['accounts'] = $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString();
         }
 
-        if (in_array($section, ['dns', 'ssl'], true)) {
+        if ($section === 'ssl') {
             $view = 'certificates';
             $data['tab'] = $section;
             $data['label'] = strtoupper($section);
@@ -71,6 +75,33 @@ class ResellerPortalController extends Controller
         }
 
         return view('reseller-page-'.$view, $data);
+    }
+
+    private function domainsAndDns(Request $request, Reseller $reseller): View
+    {
+        abort_unless($reseller->allows('dns_view') || $reseller->allows('dns_edit'), 403);
+
+        $tab = $request->query('tab') === 'zones' ? 'zones' : 'domains';
+        $search = trim($request->string('q')->substr(0, 253)->toString());
+        $kind = $request->query('kind');
+        $primary = $reseller->accounts()->selectRaw("hosting_accounts.id as account_id, primary_domain as hostname, username, 'primary' as kind, status");
+        $additional = DB::table('hosting_domains as domains')
+            ->join('hosting_accounts as accounts', 'accounts.id', '=', 'domains.hosting_account_id')
+            ->where('accounts.reseller_id', $reseller->id)
+            ->select('accounts.id as account_id', 'domains.name as hostname', 'accounts.username', 'domains.kind', 'domains.status');
+
+        if ($tab === 'zones') {
+            $additional->whereIn('domains.kind', ['addon', 'subdomain'])
+                ->whereIn('domains.status', ['active', 'ssl_pending', 'dns_pending']);
+        }
+
+        $entries = DB::query()->fromSub($primary->unionAll($additional), 'reseller_domains')
+            ->when(in_array($kind, ['primary', 'addon', 'subdomain', 'alias'], true), fn ($query) => $query->where('kind', $kind))
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->whereLike('hostname', '%'.$search.'%')->orWhereLike('username', '%'.$search.'%')))
+            ->orderBy('hostname')->orderBy('account_id')->paginate(20)->withQueryString();
+
+        return view('reseller-page-dns', compact('reseller', 'tab', 'search', 'kind', 'entries'));
     }
 
     private function operations(Reseller $reseller, int $actor, bool $failed): Builder
