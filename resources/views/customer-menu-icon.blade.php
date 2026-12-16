@@ -2,6 +2,7 @@
 $menuIconPaths = match($menuIconLabel ?? '') {
     'Dashboard', 'Overview & usage' => 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     'Domains & DNS' => 'M3 12h18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3c-5 4-5 14 0 18 5-4 5-14 0-18',
+    'DNS' => 'M4 5h16v5H4zM4 14h16v5H4zM7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6',
     'Databases' => 'M4 5c0-4 16-4 16 0s-16 4-16 0v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0',
     'Email Accounts' => 'M3 5h18v14H3zM3 6l9 7 9-7',
     'File Management' => 'M3 6h7l2 3h9v11H3z',

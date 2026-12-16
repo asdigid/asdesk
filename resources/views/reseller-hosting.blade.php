@@ -3,7 +3,7 @@
 @section('content')
     <header>
         <a href="{{ route('reseller.accounts.index', absolute: false) }}">← Hosting Accounts</a>
-        @if ($tab === 'dns')<a class="ml-4 underline" href="{{ route('reseller.workspace.show', ['section' => 'dns', 'tab' => 'zones'], absolute: false) }}">DNS Zones</a>@endif
+        @if ($tab === 'dns')<a class="ml-4 underline" href="{{ route('reseller.workspace.show', 'dns', absolute: false) }}">DNS Zones</a>@endif
         <h1>{{ $hosting->username }} · {{ $hosting->primary_domain }}</h1>
     </header>
     <nav aria-label="Account tools" class="flex gap-4">
