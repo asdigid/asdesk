@@ -19,15 +19,12 @@
 
 @section('content')
     @if ($tab === 'dns')
-        <header class="reseller-dns-heading">
-            <h1 class="text-2xl font-semibold">DNS Records</h1>
-            <p class="mt-1 text-sm" style="color:var(--color-text-secondary)">
-                @if ($dnsEditable->isNotEmpty() && ! request()->boolean('cleanup'))
-                    Click a record to edit it. Add, remove, or export records for your hosting domains.
-                @else
-                    View or export records for your hosting domains.
-                @endif
-            </p>
+        <header class="reseller-dns-heading flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-semibold">DNS Records</h1>
+                <p class="mt-1 text-sm" style="color:var(--color-text-secondary)">Manage DNS records for your hosting domains.</p>
+            </div>
+            <a class="rounded-lg border border-slate-200 px-3 py-2 text-sm" href="{{ route('reseller.workspace.show', 'dns', absolute: false) }}">Back to DNS Zones</a>
         </header>
         @foreach ($names as $name)
             @php($zone = $zones->get($name))
