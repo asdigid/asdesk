@@ -3,7 +3,9 @@
 
 @push('head')
     @if ($tab === 'dns')
-        <link rel="stylesheet" href="{{ asset('asdesk-account-workspace.css') }}?v={{ hash_file('sha256', public_path('asdesk-account-workspace.css')) }}">
+        <style>
+            {!! file_get_contents(public_path('asdesk-account-workspace.css')) !!}
+        </style>
     @endif
     <style>
         #customer-content .reseller-dns-heading { margin-block: 16px 12px; }

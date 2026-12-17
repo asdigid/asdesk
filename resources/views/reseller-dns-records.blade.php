@@ -273,7 +273,9 @@
         .reseller-dns-dialog [hidden] { display: none !important; }
     </style>
     @once
-        <script defer src="{{ asset('asdesk-dns-advanced.js') }}?v={{ hash_file('sha256', public_path('asdesk-dns-advanced.js')) }}"></script>
+        <script>
+            {!! file_get_contents(public_path('asdesk-dns-advanced.js')) !!}
+        </script>
     @endonce
     <script>
         (() => {
