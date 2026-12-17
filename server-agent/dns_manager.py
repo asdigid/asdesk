@@ -51,8 +51,7 @@ class ZoneManager:
         owned = "SELECT a.id FROM hosting_accounts a JOIN users u ON u.id="+str(actor)+" WHERE "+own
         if reseller_account is not None:
             scope = load('asdig_dns_reseller_scope', ROOT/'mail_scope.py')
-            if (op['action'] not in ('add', 'edit', 'delete')
-                    or not scope.authorized_reseller(self.a, actor, reseller_account, 'dns_edit')):
+            if not scope.authorized_reseller(self.a, actor, reseller_account, 'dns_edit'):
                 raise ValueError('Reseller DNS authorization changed.')
             owned = 'SELECT id FROM hosting_accounts WHERE id=' + str(reseller_account)
         exact = "SELECT COUNT(*) FROM (SELECT CONVERT(a.primary_domain USING utf8mb4) COLLATE utf8mb4_unicode_ci AS name FROM hosting_accounts a WHERE a.id IN ("+owned+") UNION ALL SELECT CONVERT(d.name USING utf8mb4) COLLATE utf8mb4_unicode_ci FROM hosting_domains d WHERE d.hosting_account_id IN ("+owned+") AND d.kind IN ('addon','subdomain') AND d.status IN ('active','ssl_pending','dns_pending')) x WHERE x.name="+zone

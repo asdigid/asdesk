@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class ResellerHostingController extends Controller
 {
-    public function show(Request $request, int $account, ClientDnsEditorController $editor): View
+    public function show(Request $request, int $account, ClientDnsEditorController $editor, DnsZoneController $dns): View
     {
         $reseller = Reseller::forLogin($request->user());
         $hosting = $reseller->accounts()->findOrFail($account);
@@ -57,8 +57,10 @@ class ResellerHostingController extends Controller
             ->concat(DomainOperation::query()->whereIn('hosting_domain_id', $domains->pluck('id'))
                 ->where('requested_by', $request->user()->id)->where('action', 'ssl')->latest('id')->limit(10)->get()) : collect();
 
+        $dnsListings = $zones->map(fn (DnsZone $zone): array => $dns->recordListing($request, $zone));
+
         return view('reseller-hosting', compact('reseller', 'hosting', 'tab', 'domains', 'zones', 'canDns', 'canSsl',
-            'sslTargets', 'certificates', 'recentDns', 'recentSsl', 'recentIssuance', 'dnsEditable', 'sharedIp', 'names'));
+            'sslTargets', 'certificates', 'recentDns', 'recentSsl', 'recentIssuance', 'dnsEditable', 'sharedIp', 'names', 'dnsListings'));
     }
 
     public function dnsRecord(Request $request, int $account, int $zone, ClientDnsEditorController $editor): RedirectResponse

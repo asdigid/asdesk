@@ -72,7 +72,7 @@ class ClientDnsEditorController extends Controller
         $visibleZone = $this->ownedZone($request, $zone);
         $delegated = $request->routeIs('reseller.hosting.dns.*');
         $input = $request->validate([
-            'action' => ['required', Rule::in($delegated ? ['add', 'edit', 'delete'] : ['add', 'edit', 'delete', 'multi_add', 'bulk_delete', 'text_edit'])],
+            'action' => ['required', Rule::in(['add', 'edit', 'delete', 'multi_add', 'bulk_delete', 'text_edit'])],
             'revision' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'record_id' => ['required_if:action,edit,delete', 'nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'name' => ['required_if:action,add,edit', 'nullable', 'string', 'max:254', 'not_regex:/[\x00-\x20\x7f]/'],

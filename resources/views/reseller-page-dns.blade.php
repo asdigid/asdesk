@@ -6,9 +6,6 @@
     #reseller-domain-results > :is(p, nav) { padding: 10px 14px; }
     #reseller-domain-results :is(th, td) { padding: 8px 14px; }
     #reseller-domain-results [data-domain-row] { cursor: pointer; }
-    #reseller-zone-dialog { width: min(940px, 96vw); max-height: 90dvh; margin: auto; background: var(--color-surface); color: var(--color-text); border-radius: 12px; }
-    #reseller-zone-dialog::backdrop { background: rgb(15 23 42 / 50%); }
-    #reseller-zone-dialog [data-zone-record][hidden], #reseller-zone-dialog [data-zone-empty][hidden] { display: none; }
     #reseller-domain-filters :is(input[type=search], select) { display: block; margin-top: 4px; }
 </style>
 @endpush
@@ -76,10 +73,10 @@
                             ? route('reseller.hosting.show', ['account' => $entry->account_id, 'tab' => 'dns', 'zone' => $entry->hostname], absolute: false)
                             : route('reseller.domains.dialog', ['kind' => $entry->kind === 'primary' ? 'primary' : 'site', 'id' => $entry->id], absolute: false))
                         <tr data-domain-row class="cursor-pointer">
-                            <td><a class="font-semibold underline" href="{{ $url }}" @if($isDns) data-reseller-zone-link @else data-reseller-domain-details @endif aria-haspopup="dialog">{{ $entry->hostname }}</a></td>
+                            <td><a class="font-semibold underline" href="{{ $url }}" @unless($isDns) data-reseller-domain-details aria-haspopup="dialog" @endunless>{{ $entry->hostname }}</a></td>
                             <td>{{ $entry->username }}</td>
                             @if ($isDns)
-                                <td><a href="{{ $url }}" data-reseller-zone-link aria-haspopup="dialog">{{ $reseller->allows('dns_edit') ? 'Manage records' : 'View records' }}</a></td>
+                                <td><a href="{{ $url }}">{{ $reseller->allows('dns_edit') ? 'Manage records' : 'View records' }}</a></td>
                             @else
                                 <td>{{ ucfirst($entry->kind) }}</td>
                                 <td>{{ ucfirst(str_replace('_', ' ', $entry->ssl_status ?? 'Unavailable')) }}</td>
@@ -94,21 +91,9 @@
         </div>
         {{ $entries->links() }}
     </section>
-    @if ($isDns)
-        <dialog id="reseller-zone-dialog" class="asdig-domain-modal" aria-labelledby="reseller-zone-title">
-            <header class="flex items-center justify-between gap-4 border-b p-4">
-                <h2 id="reseller-zone-title">DNS records</h2>
-                <div class="flex gap-2">
-                    <button type="button" data-zone-refresh>Refresh</button>
-                    <button type="button" data-zone-close>Close</button>
-                </div>
-            </header>
-            <p data-zone-status role="status" class="px-4"></p>
-            <div data-zone-content class="p-4"></div>
-        </dialog>
-    @else
+    @unless ($isDns)
         @include('domain-workspace-dialogs', ['canAddDomain' => $reseller->allows('create')])
-    @endif
+    @endunless
 @endsection
 @push('head')
     @if ($tab === 'domains')
@@ -116,11 +101,6 @@
     @endif
 @endpush
 @push('scripts')
-@if ($tab === 'zones')
-<script>
-{!! file_get_contents(public_path('asdesk-reseller-zone-modal.js')) !!}
-</script>
-@endif
 @if ($tab === 'domains')
     @foreach (['asdesk-creation-flow.js', 'asdesk-domain-create.js', 'asdesk-reseller-domain-details.js'] as $script)
         <script src="{{ asset($script) }}?v={{ hash_file('sha256', public_path($script)) }}" defer></script>

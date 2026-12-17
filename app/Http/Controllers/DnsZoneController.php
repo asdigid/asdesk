@@ -209,10 +209,7 @@ class DnsZoneController extends Controller
 
     public function show(Request $request, DnsZone $dnsZone): View
     {
-        $filters = $this->filters($request, ['name', 'type', 'ttl', 'cleanup_status']);
-        $records = $this->filteredRecords($dnsZone, $filters);
-        $page = (int) ($filters['page'] ?? 1);
-        $perPage = (int) ($filters['per_page'] ?? 25);
+        ['filters' => $filters, 'records' => $records] = $this->recordListing($request, $dnsZone);
 
         $accountReviewId = $request->validate(['account_review' => ['sometimes', 'integer', 'min:1']])['account_review'] ?? null;
         $accountReview = $accountReviewId ? $this->accountBackupReview((int) $accountReviewId, $dnsZone) : null;
@@ -222,7 +219,17 @@ class DnsZoneController extends Controller
         $serverIpv4 = filter_var($facts['primary_ip'] ?? null, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
             ?: filter_var(parse_url(config('app.url'), PHP_URL_HOST), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
 
-        return view('dns-zone-show', ['workerReady' => $state !== null, 'serverIpv4' => $serverIpv4, 'accountReview' => $accountReview, 'zone' => $dnsZone, 'records' => new LengthAwarePaginator($records->forPage($page, $perPage), $records->count(), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()]), 'filters' => $filters, 'canDeleteZone' => $this->createdByPanel($dnsZone), 'operations' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->latest('id')->limit(50)->get(['id', 'action', 'status', 'stage', 'message', 'created_at', 'started_at', 'finished_at']), 'busy' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->whereIn('status', ['queued', 'running'])->exists()]);
+        return view('dns-zone-show', ['workerReady' => $state !== null, 'serverIpv4' => $serverIpv4, 'accountReview' => $accountReview, 'zone' => $dnsZone, 'records' => $records, 'filters' => $filters, 'canDeleteZone' => $this->createdByPanel($dnsZone), 'operations' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->latest('id')->limit(50)->get(['id', 'action', 'status', 'stage', 'message', 'created_at', 'started_at', 'finished_at']), 'busy' => DnsOperation::query()->where('dns_zone_id', $dnsZone->id)->whereIn('status', ['queued', 'running'])->exists()]);
+    }
+
+    public function recordListing(Request $request, DnsZone $dnsZone): array
+    {
+        $filters = $this->filters($request, ['name', 'type', 'ttl', 'cleanup_status']);
+        $records = $this->filteredRecords($dnsZone, $filters);
+        $page = (int) ($filters['page'] ?? 1);
+        $perPage = (int) ($filters['per_page'] ?? 25);
+
+        return ['filters' => $filters, 'records' => new LengthAwarePaginator($records->forPage($page, $perPage), $records->count(), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()])];
     }
 
     private function filteredRecords(DnsZone $dnsZone, array $filters): Collection

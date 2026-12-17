@@ -86,6 +86,9 @@ class ResellerDelegationTest extends TestCase
         $this->actingAs($login)->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))
             ->assertOk()->assertSee('data-reseller-zone', false)->assertSee('192.0.2.12')
             ->assertDontSee('Add DNS record')->assertDontSee('Edit or delete');
+        $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $zone->name, 'type' => 'TXT', 'per_page' => 10]))
+            ->assertOk()->assertSee('Cleanup review')->assertSee('No matching records.')->assertDontSee('192.0.2.12');
+
         $this->get(route('reseller.workspace.show', ['section' => 'domains']))
             ->assertOk()->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
         $this->get(route('reseller.workspace.show', ['section' => 'dns', 'q' => $other->primary_domain]))
@@ -93,7 +96,7 @@ class ResellerDelegationTest extends TestCase
         $this->get('/reseller/workspace/dns?q=example.org&page=2')
             ->assertRedirect('/reseller/dns?page=2&q=example.org')->assertStatus(301);
         $this->get(route('reseller.workspace.show', ['section' => 'dns']))
-            ->assertOk()->assertSee('id="reseller-zone-dialog"', false)->assertSee('View records')
+            ->assertOk()->assertSee('View records')
             ->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $other->primary_domain]))
             ->assertNotFound();
@@ -115,6 +118,9 @@ class ResellerDelegationTest extends TestCase
         foreach ([
             array_replace($record, ['action' => 'edit', 'record_id' => $recordId, 'value' => '192.0.2.13']),
             ['action' => 'delete', 'record_id' => $recordId, 'revision' => $zone->revision, 'confirmation' => 'DELETE'],
+            ['action' => 'multi_add', 'revision' => $zone->revision, 'records_text' => 'www 3600 IN A 192.0.2.14'],
+            ['action' => 'text_edit', 'revision' => $zone->revision, 'zone_text' => 'www 3600 IN A 192.0.2.15', 'acknowledge' => '1'],
+            ['action' => 'bulk_delete', 'revision' => $zone->revision, 'ids' => [$recordId], 'confirmation' => 'DELETE', 'acknowledge' => '1'],
         ] as $change) {
             DB::table('dns_operations')->where('status', 'queued')->update(['status' => 'succeeded']);
             $this->postJson($endpoint, $change)->assertRedirect(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $zone->name]));
