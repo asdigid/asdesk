@@ -82,7 +82,10 @@ class ResellerDelegationTest extends TestCase
         $foreignZone = DnsZone::query()->create(['name' => $other->primary_domain, 'revision' => str_repeat('a', 64), 'editable' => true, 'message' => 'Ready']);
         $record = ['action' => 'add', 'revision' => $zone->revision, 'name' => $owned->primary_domain, 'type' => 'A', 'ttl' => 3600, 'value' => '192.0.2.12'];
 
-        $this->actingAs($login)->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))->assertOk()->assertDontSee('Add DNS record');
+        $zone->update(['records' => [['id' => str_repeat('b', 64), 'name' => 'www.'.$owned->primary_domain, 'type' => 'A', 'ttl' => 3600, 'value' => '192.0.2.12', 'editable' => true]]]);
+        $this->actingAs($login)->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))
+            ->assertOk()->assertSee('data-reseller-zone', false)->assertSee('192.0.2.12')
+            ->assertDontSee('Add DNS record')->assertDontSee('Edit or delete');
         $this->get(route('reseller.workspace.show', ['section' => 'domains']))
             ->assertOk()->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
         $this->get(route('reseller.workspace.show', ['section' => 'dns', 'q' => $other->primary_domain]))
@@ -90,12 +93,16 @@ class ResellerDelegationTest extends TestCase
         $this->get('/reseller/workspace/dns?q=example.org&page=2')
             ->assertRedirect('/reseller/dns?page=2&q=example.org')->assertStatus(301);
         $this->get(route('reseller.workspace.show', ['section' => 'dns']))
-            ->assertOk()->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
+            ->assertOk()->assertSee('id="reseller-zone-dialog"', false)->assertSee('View records')
+            ->assertSee($owned->primary_domain)->assertDontSee($other->primary_domain);
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $other->primary_domain]))
             ->assertNotFound();
         $this->post(route('reseller.hosting.dns.store', ['account' => $owned, 'zone' => $zone]), $record)->assertForbidden();
         $this->post(route('reseller.hosting.ssl.store', $owned), ['target' => 'account-'.$owned->id])->assertForbidden();
         $reseller->forceFill(['privileges' => ['dns_edit', 'ssl']])->save();
+
+        $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))
+            ->assertOk()->assertSee('Add DNS record')->assertSee('Save record')->assertSee('Delete record');
 
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'ssl']))->assertOk()->assertSee('Request SSL');
         $this->post(route('reseller.hosting.dns.store', ['account' => $owned, 'zone' => $foreignZone]), $record)->assertNotFound();
@@ -103,6 +110,16 @@ class ResellerDelegationTest extends TestCase
         $this->post(route('reseller.hosting.dns.store', ['account' => $owned, 'zone' => $zone]), $record)->assertRedirect();
         $dns = DB::table('dns_operations')->sole();
         $this->assertSame($owned->id, json_decode($dns->payload, true)['reseller_account']);
+        $endpoint = route('reseller.hosting.dns.store', ['account' => $owned, 'zone' => $zone]);
+        $recordId = str_repeat('b', 64);
+        foreach ([
+            array_replace($record, ['action' => 'edit', 'record_id' => $recordId, 'value' => '192.0.2.13']),
+            ['action' => 'delete', 'record_id' => $recordId, 'revision' => $zone->revision, 'confirmation' => 'DELETE'],
+        ] as $change) {
+            DB::table('dns_operations')->where('status', 'queued')->update(['status' => 'succeeded']);
+            $this->postJson($endpoint, $change)->assertRedirect(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $zone->name]));
+            $this->assertDatabaseHas('dns_operations', ['dns_zone_id' => $zone->id, 'action' => $change['action'], 'status' => 'queued']);
+        }
 
         $this->post(route('reseller.hosting.ssl.store', $owned), ['target' => 'account-'.$owned->id])->assertRedirect();
         $operation = DB::table('account_operations')->sole();

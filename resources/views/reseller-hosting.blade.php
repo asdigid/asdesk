@@ -16,18 +16,35 @@
     @if ($tab === 'dns')
         @foreach ($names as $name)
             @php($zone = $zones->get($name))
-            <section>
+            <section data-reseller-zone="{{ $name }}">
                 <h2>{{ $name }}</h2>
+                @if (session('status'))<p data-zone-feedback>{{ session('status') }}</p>@endif
                 @if ($zone)
+                    @php($lastChange = $recentDns->firstWhere('dns_zone_id', $zone->id))
+                    @if ($lastChange)
+                        <p class="text-sm">Latest change {{ ucfirst($lastChange->status) }}. {{ $lastChange->message }}</p>
+                    @endif
+                    <div class="flex flex-wrap gap-3" data-zone-filters hidden>
+                        <label>Search records <input type="search" data-zone-search placeholder="Name or value"></label>
+                        <label>Record type
+                            <select data-zone-type>
+                                <option value="">All types</option>
+                                @foreach (collect($zone->records ?? [])->pluck('type')->unique()->sort() as $type)
+                                    <option>{{ $type }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    </div>
                     <div class="overflow-x-auto">
                         <table>
-                            <thead><tr><th>Name</th><th>Type</th><th>TTL</th><th>Value</th><th>Actions</th></tr></thead>
+                            <thead><tr><th>Name</th><th>Type</th><th>TTL</th><th>Value</th>@if ($dnsEditable->contains($name))<th>Actions</th>@endif</tr></thead>
                             <tbody>
                                 @foreach ($zone->records ?? [] as $record)
-                                    <tr>
+                                    <tr data-zone-record="{{ $record['type'] }}">
                                         <td>{{ $record['name'] }}</td><td>{{ $record['type'] }}</td><td>{{ $record['ttl'] }}</td><td class="break-all">{{ $record['value'] }}</td>
+                                        @if ($dnsEditable->contains($name))
                                         <td>
-                                            @if ($dnsEditable->contains($name) && ($record['editable'] ?? false))
+                                            @if ($record['editable'] ?? false)
                                                 <details>
                                                     <summary>Edit or delete</summary>
                                                     <form method="POST" action="{{ route('reseller.hosting.dns.store', ['account' => $hosting, 'zone' => $zone]) }}" class="space-y-2">
@@ -50,8 +67,10 @@
                                                 </details>
                                             @endif
                                         </td>
+                                        @endif
                                     </tr>
                                 @endforeach
+                                <tr data-zone-empty @if (! empty($zone->records)) hidden @endif><td colspan="{{ $dnsEditable->contains($name) ? 5 : 4 }}">No matching records.</td></tr>
                             </tbody>
                         </table>
                     </div>
