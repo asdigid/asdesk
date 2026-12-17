@@ -52,6 +52,7 @@ class ResellerSslController extends Controller
                     ->whereLike('hostname', '%'.$search.'%')->orWhereLike('username', '%'.$search.'%')))
                 ->paginate((int) ($filters['per_page'] ?? 20))->withQueryString();
             $inventory = json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true)['ssl_workspace'] ?? [];
+            $inventory['rows'] = collect($inventory['rows'] ?? [])->keyBy('id');
         }
 
         return view('reseller-page-certificates', compact('reseller', 'tab', 'accounts', 'sites', 'inventory', 'filters'));

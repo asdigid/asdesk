@@ -76,6 +76,11 @@
                                     @php
                                         $target = ($site->kind === 'primary' ? 'account' : 'site').'-'.$site->id;
                                         $certificate = $inventory['rows'][$target] ?? [];
+                                        if (($certificate['hostname'] ?? null) !== $site->hostname || ($certificate['owner'] ?? null) !== $site->username) {
+                                            $certificate = [];
+                                        }
+                                        $expires = isset($certificate['notAfter']) ? strtotime($certificate['notAfter']) : false;
+                                        $remainingDays = $expires === false ? null : (int) ceil(($expires - now()->timestamp) / 86400);
                                         $details = route('reseller.hosting.show', ['account' => $site->account_id, 'tab' => 'ssl'], absolute: false);
                                     @endphp
                                     <tr data-ssl-row>
@@ -87,7 +92,7 @@
                                         <td>{{ ucfirst(str_replace('_', ' ', $site->ssl_status ?? 'not_checked')) }}</td>
                                         <td>{{ $certificate['status'] ?? 'Not collected' }}</td>
                                         <td>{{ $certificate['notAfter'] ?? '—' }}</td>
-                                        <td>{{ $certificate['remaining_days'] ?? '—' }}</td>
+                                        <td>{{ $remainingDays ?? '—' }}</td>
                                         <td>{{ $certificate['renewal'] ?? 'Unavailable' }}</td>
                                     </tr>
                                 @empty

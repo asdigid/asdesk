@@ -23,12 +23,17 @@ class ResellerSslWorkspaceTest extends TestCase
             'document_root' => '/home/example/assigned', 'php_version' => '8.4', 'status' => 'active', 'ssl_status' => 'issued',
         ]);
         $other = HostingAccount::factory()->create(['status' => 'active']);
+        DB::table('server_settings_states')->updateOrInsert(['id' => 1], ['facts' => json_encode(['ssl_workspace' => ['rows' => [[
+            'id' => 'site-'.$site->id, 'hostname' => $site->name, 'owner' => $account->username,
+            'status' => 'Valid', 'renewal' => 'Certbot', 'notAfter' => now('UTC')->addDays(60)->format('M j H:i:s Y').' GMT',
+        ]]]]), 'checked_at' => now()]);
         $index = route('reseller.workspace.show', 'ssl');
 
         $this->withoutVite()->withoutMiddleware(IsolateWorkspaceSession::class)->actingAs($login);
-        $this->get($index.'?ssl=issued&q=assigned')->assertOk()
-            ->assertSee('Auto SSL')->assertSee('Custom SSL')->assertSee($site->name)
+        $response = $this->get($index.'?ssl=issued&q=assigned')->assertOk()
+            ->assertSee('Auto SSL')->assertSee('Custom SSL')->assertSee($site->name)->assertSee('Certbot')
             ->assertDontSee($account->primary_domain)->assertDontSee($other->primary_domain);
+        $this->assertMatchesRegularExpression('/<input[^>]*data-ssl-choice[^>]+value="site-'.$site->id.'"(?:(?!disabled)[^>])*>/', $response->getContent());
         $this->get($index.'?tab=custom')->assertOk()
             ->assertSee('Certificate / intermediate chain')->assertSee($site->name)->assertDontSee($other->primary_domain);
 
