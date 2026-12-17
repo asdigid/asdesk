@@ -96,6 +96,42 @@ class ClientBackupWorkspaceTest extends TestCase
         $this->assertDatabaseMissing('hosting_accounts', ['username' => 'testbackup']);
     }
 
+    public function test_reseller_backup_workspace_requires_current_delegation(): void
+    {
+        $user = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $user->id, 'login_enabled' => true, 'is_active' => true,
+            'privileges' => ['backup'], 'hosting_feature_set_id' => null,
+        ]);
+        $assigned = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $other = HostingAccount::factory()->create(['status' => 'active']);
+        $foreign = AccountOperation::query()->forceCreate([
+            'hosting_account_id' => $other->id, 'account_username' => $other->username,
+            'requested_by' => $user->id, 'action' => 'backup', 'status' => 'succeeded', 'payload' => [],
+        ]);
+
+        $this->actingAs($user)->get('/reseller/backups')->assertOk()
+            ->assertSee('Restore Backups')->assertSee($assigned->username)->assertDontSee($other->username);
+        $this->getJson('/reseller/backups?read=backup&account='.$other->id)->assertNotFound();
+        $this->getJson('/reseller/backups?progress='.$foreign->id)->assertNotFound();
+        $this->get('/reseller/backups?download='.$foreign->id)->assertNotFound();
+        $this->postJson('/reseller/backups', [
+            'page' => 'restore', 'operation' => 'review', 'account' => $assigned->id, 'backup_id' => $foreign->id,
+        ])->assertNotFound();
+        $this->postJson('/reseller/backups', [
+            'page' => 'backup', 'operation' => 'create', 'account' => $assigned->id,
+        ])->assertAccepted();
+        $backup = AccountOperation::query()->where('hosting_account_id', $assigned->id)->sole();
+        $this->assertSame(['reseller_backup' => true], $backup->payload['changes']);
+        $this->getJson('/reseller/backups?progress='.$backup->id)->assertOk()->assertJsonPath('id', $backup->id);
+
+        $reseller->forceFill(['privileges' => []])->save();
+        $this->getJson('/reseller/backups?progress='.$backup->id)->assertForbidden();
+        $this->postJson('/reseller/backups', [
+            'page' => 'restore', 'operation' => 'review', 'account' => $assigned->id, 'backup_id' => $backup->id,
+        ])->assertForbidden();
+    }
+
     public function test_backup_types_follow_schedule_membership_and_removed_backups_are_not_downloadable(): void
     {
         [$user,$account] = $this->client();

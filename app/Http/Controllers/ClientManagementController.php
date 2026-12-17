@@ -17,8 +17,64 @@ class ClientManagementController extends Controller
 {
     private const PAGES = ['disk', 'sftp', 'protection', 'backup', 'restore', 'cron', 'ssh-keys', 'shell'];
 
+    private function reseller(Request $request, bool $lock = false): ?Reseller
+    {
+        if (! $request->routeIs('reseller.backup-workspace.*')) {
+            return null;
+        }
+
+        $reseller = Reseller::forLogin($request->user(), $lock);
+        abort_unless($reseller->allows('backup'), 403);
+
+        return $reseller;
+    }
+
+    public function resellerWorkspace(Request $request)
+    {
+        $reseller = Reseller::forLogin($request->user());
+        if (! $reseller->allows('backup')) {
+            abort_if($request->hasAny(['read', 'progress', 'download']), 403);
+
+            return response()->view('reseller-page-backups', ['reseller' => $reseller, 'accounts' => collect(), 'page' => 'backup']);
+        }
+
+        if ($request->has('progress')) {
+            return $this->progress($request, (int) $request->validate(['progress' => 'required|integer|min:1'])['progress']);
+        }
+        if ($request->has('download')) {
+            return $this->download($request, (int) $request->validate(['download' => 'required|integer|min:1'])['download']);
+        }
+        if ($request->has('read')) {
+            return $this->read($request, $request->validate(['read' => 'required|in:backup,restore'])['read']);
+        }
+
+        return response()->view('reseller-page-backups', [
+            'reseller' => $reseller,
+            'page' => 'backup',
+            'accounts' => $this->accounts($request)->orderBy('username')->get(['id', 'username', 'primary_domain']),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function resellerStore(Request $request)
+    {
+        $page = $request->validate(['page' => 'required|in:backup,restore'])['page'];
+
+        return DB::transaction(function () use ($request, $page) {
+            $reseller = $this->reseller($request, true);
+            $accountId = $request->validate(['account' => 'required|integer|min:1'])['account'];
+            $account = $reseller->accounts()->lockForUpdate()->findOrFail($accountId);
+            abort_unless($account->clientBackupEnabled(), 403);
+
+            return $this->store($request, $page);
+        }, 3);
+    }
+
     private function accounts(Request $request)
     {
+        if ($reseller = $this->reseller($request)) {
+            return $reseller->accounts()->whereIn('status', ['active', 'ssl_pending', 'suspended']);
+        }
+
         abort_unless($request->user() && ! $request->user()->is_admin && $request->user()->canAccessWorkspace('client'), 403);
 
         return $request->user()->clientAccounts()->whereIn('status', HostingAccount::CLIENT_LOGIN_STATUSES);
@@ -35,6 +91,13 @@ class ClientManagementController extends Controller
         $user = $request->user();
         abort_unless($user && $user->is_active && ! $user->is_admin, 403);
         $account = HostingAccount::query()->findOrFail($operation->hosting_account_id);
+        if ($reseller = $this->reseller($request)) {
+            abort_unless((int) $account->reseller_id === $reseller->id, 404);
+            abort_unless(in_array($operation->action, ['backup', 'restore_review', 'restore_components', 'restore_database', 'restore_mailbox'], true), 404);
+
+            return $operation;
+        }
+
         $owned = $user->linux_hosting_account_id !== null
             ? (int) $user->linux_hosting_account_id === (int) $account->id
             : ((int) $account->login_user_id === (int) $user->id
@@ -70,8 +133,10 @@ class ClientManagementController extends Controller
             $rows = AccountOperation::query()->where('hosting_account_id', $account->id)
                 ->whereIn('action', ['backup', 'restore_review', 'restore_components', 'restore_database', 'restore_mailbox'])
                 ->latest('id')->limit(200)->get();
-            foreach ($rows->where('action', 'backup') as $backup) {
-                $this->reconcileBackupFile($backup);
+            if (! $request->routeIs('reseller.backup-workspace.*')) {
+                foreach ($rows->where('action', 'backup') as $backup) {
+                    $this->reconcileBackupFile($backup);
+                }
             }
             $memberships = DB::table('asdig_scheduled_backup_copies')->whereIn('account_operation_id', $rows->modelKeys())->get(['account_operation_id', 'frequency'])->groupBy('account_operation_id');
             $operations = $rows->map(function ($row) use ($memberships) {
@@ -142,6 +207,11 @@ class ClientManagementController extends Controller
         if ($page === 'backup' && $input['operation'] === 'create') {
             if (! $account->clientBackupEnabled()) {
                 throw ValidationException::withMessages(['backup' => 'Backups are disabled for this hosting package.']);
+            }
+            if ($request->routeIs('reseller.backup-workspace.*')) {
+                $operation = $controller->enqueueDelegatedBackup($account, $request->user()->id);
+
+                return response()->json(['operation_id' => $operation->id], 202)->header('Cache-Control', 'no-store, private');
             }
             $request->replace(['hosting_account_ids' => [(int) $account->id]]);
             $response = $controller->backupAccount($request);

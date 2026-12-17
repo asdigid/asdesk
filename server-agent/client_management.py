@@ -353,8 +353,15 @@ def validate_backup_client(agent_module, operation):
     """Only own-account data actions; called again by root at execution time."""
     if operation.get('action') not in {'backup','restore_review','restore_components','restore_database','restore_mailbox'}:
         return False
-    if not client_file_scope.authorized_actor(agent_module,operation.get('requested_by'),operation.get('hosting_account_id'),client_only=True):
-        return False
+    actor, account = operation.get('requested_by'), operation.get('hosting_account_id')
+    if not client_file_scope.authorized_actor(agent_module, actor, account, client_only=True):
+        from mail_scope import authorized_reseller
+        if operation['action'] == 'backup' or not authorized_reseller(agent_module, actor, account, 'backup', allow_suspended=True):
+            return False
+        raw = agent_module.sql('SELECT package_snapshot FROM hosting_accounts WHERE id=' + str(account))
+        package = json.loads(raw) if raw and raw != 'NULL' else {}
+        if not (package.get('backup_enabled', True) and package.get('reseller_backup_enabled', True)):
+            return False
     if operation['action']=='restore_components':
         payload=operation.get('payload')
         if isinstance(payload,str):payload=json.loads(payload)

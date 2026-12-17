@@ -57,16 +57,13 @@
                         @if ($delegated)
                             <button name="action" value="note">Add internal note</button>
                             @unless ($ticket->escalated_at)<button name="action" value="escalate">Escalate to Admin</button>@endunless
-                        @else
-                        <button form="asdig-support-close-form" class="rounded border border-slate-300 px-3 py-2" name="action" value="close">{{ $staff ? 'Close ticket' : 'Resolve and close ticket' }}</button>
                         @endif
+                        <button form="asdig-support-close-form" class="rounded border border-slate-300 px-3 py-2" name="action" value="close">{{ $staff || $delegated ? 'Close ticket' : 'Resolve and close ticket' }}</button>
                     </div>
                 </form>
-                @unless ($delegated)
                 <form id="asdig-support-close-form" data-support-close method="POST" action="{{ route($area.'.update', $ticket->id, absolute: false) }}">
                     @csrf
                 </form>
-                @endunless
             @endif
             <h3 class="pt-2 font-semibold">Conversation</h3>
             <div class="space-y-3" data-support-thread>

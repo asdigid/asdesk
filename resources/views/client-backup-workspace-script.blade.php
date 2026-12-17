@@ -2,6 +2,10 @@
 (() => {
 'use strict';
 const root=document.getElementById('cm-root'),base=root.dataset.base;let page=root.dataset.page,tab=page,historyData=null;
+const resellerBackups=root.dataset.resellerBackups;
+const backupRead=(mode,id)=>resellerBackups?resellerBackups+'?'+new URLSearchParams({read:mode,account:id}):base+'/'+mode+'/data?account='+encodeURIComponent(id);
+const backupProgress=id=>resellerBackups?resellerBackups+'?progress='+id:base+'/operations/'+id;
+const backupDownload=id=>resellerBackups?resellerBackups+'?download='+id:base+'/backups/'+id+'/download';
 const dialogs=Array.from(root.querySelectorAll('dialog'));
 for(const dialog of dialogs){dialog.dataset.clientBackupDialog='true';document.body.append(dialog);}
 const q=s=>root.querySelector(s)||dialogs.find(dialog=>dialog.matches(s))||dialogs.map(dialog=>dialog.querySelector(s)).find(Boolean), account=q('#cm-account'), content=q('#cm-content'), status=q('#cm-status');
@@ -41,7 +45,7 @@ async function submit(body){
  q('[data-close-progress]').hidden=true;
  if(!progressDialog.open)progressDialog.showModal();
  try{
-  const result=await request(base+'/'+page,{...body,account:Number(account.value)});
+  const result=await request(resellerBackups||base+'/'+page,{...body,account:Number(account.value),...(resellerBackups?{page}: {})});
   dirty=false;
   if(result.operation_id){message('Operation queued.');watch(result.operation_id);}
   else{progressDialog.querySelector('h2').textContent='Operation completed';progressBar.max=1;progressBar.value=1;progressDialog.querySelector('[data-progress-message]').textContent=result.message||'Changes saved.';q('[data-close-progress]').textContent='Done';message(result.message||'Changes saved.');if(page==='protection')q('[name=password]').value='';await load();}
@@ -59,7 +63,7 @@ function renderHistory(data){historyData=data;
 
  table(q('#cm-history'),['ID','Action','Status','Last stage','Archive','Created','Actions'],data.operations.filter(row=>!q('#cb-search').value||JSON.stringify([row.id,row.action,row.status]).toLowerCase().includes(q('#cb-search').value.toLowerCase())).map(row=>{
   const actions=el('div');actions.append(action('Progress',()=>watch(row.id)));
-  if(row.downloadable){const a=el('a','Download');a.href=base+'/backups/'+row.id+'/download';actions.append(a);}
+  if(row.downloadable){const a=el('a','Download');a.href=backupDownload(row.id);actions.append(a);}
   if(page==='restore'&&row.action==='restore_review'&&row.status==='succeeded')actions.append(action('Open review',()=>openReview(row.id)));
   return ['#'+row.id,row.action.replaceAll('_',' '),row.status,row.stage?.replaceAll('_',' ')||'—',row.archive_status||'—',row.created_at?new Date(row.created_at).toLocaleString():'',actions];
  }));
@@ -71,7 +75,7 @@ function renderBackupChoices(data){
  const select=q('[name=backup_id]'),previous=select.value,type=q('#cb-backup-type').value,rows=eligibleBackups(data,type);select.replaceChildren(el('option',rows.length?'Choose backup':'No backups available for this type'));select.firstChild.value='';
  for(const row of rows){const option=el('option','#'+row.id+' · '+(row.backup_types||['manual']).join(', ')+' · '+new Date(row.created_at).toLocaleString());option.value=String(row.id);select.append(option);}if(rows.some(row=>String(row.id)===previous))select.value=previous;
  q('[data-backup-review]').disabled=!rows.length;
- table(q('#cb-backup-list'),['Backup','Type','Created','Actions'],rows.map(row=>{const actions=el('div'),download=el('a','Download');download.href=base+'/backups/'+row.id+'/download';actions.append(download,action('Review / Restore',async()=>{await switchTab('restore');q('[name=backup_id]').value=String(row.id);q('#cm-review-form').scrollIntoView({block:'center',behavior:'smooth'});}));return ['#'+row.id,(row.backup_types||['manual']).join(', '),new Date(row.created_at).toLocaleString(),actions];}));
+ table(q('#cb-backup-list'),['Backup','Type','Created','Actions'],rows.map(row=>{const actions=el('div'),download=el('a','Download');download.href=backupDownload(row.id);actions.append(download,action('Review / Restore',async()=>{await switchTab('restore');q('[name=backup_id]').value=String(row.id);q('#cm-review-form').scrollIntoView({block:'center',behavior:'smooth'});}));return ['#'+row.id,(row.backup_types||['manual']).join(', '),new Date(row.created_at).toLocaleString(),actions];}));
  q('#cb-empty-backups').textContent=rows.length?'Review verifies the archive before restoring.':'No available backups for this selection. See operation history for failed or removed backups.';
 }
 function render(data){
@@ -101,7 +105,7 @@ async function load(){
  const turn=++generation;const id=account.value;
  if(!id){content.hidden=true;message('Choose a hosting account.');return;}
  message(page==='disk'?'Scanning readable home files…':'Loading settings…');content.hidden=true;
- try{const data=await request(base+'/'+page+'/data?account='+encodeURIComponent(id));if(turn!==generation)return;render(data);content.hidden=false;message('Settings are up to date.');}
+ try{const data=await request(backupRead(page,id));if(turn!==generation)return;render(data);content.hidden=false;message('Settings are up to date.');}
  catch(error){if(turn===generation)message(error.message,true);}
 
         } finally { finishFilteredTable(); }
@@ -109,7 +113,7 @@ async function load(){
 async function openReview(id){
  const selected=account.value;
  try{
-  const data=await request(base+'/operations/'+id);if(selected!==account.value)return;
+  const data=await request(backupProgress(id));if(selected!==account.value)return;
   if(data.action!=='restore_review'||data.status!=='succeeded')throw Error('Review is not completed.');
   reviewId=id;
   const target=q('#cm-review-contents');
@@ -257,7 +261,7 @@ function watch(id){
  if(!dialog.open)dialog.showModal();
  async function poll(){
   try{
-   const data=await request(base+'/operations/'+id);if(selected!==account.value||token!==pollGeneration)return;
+   const data=await request(backupProgress(id));if(selected!==account.value||token!==pollGeneration)return;
    dialog.querySelector('[data-progress-message]').textContent=data.message;
    dialog.querySelector('[data-progress-details]').textContent='Operation #'+id+'\nAction: '+data.action+'\nStage: '+data.stage+'\nStatus: '+data.status;
    if(['succeeded','failed'].includes(data.status)){

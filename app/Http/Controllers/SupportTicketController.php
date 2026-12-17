@@ -128,7 +128,7 @@ class SupportTicketController extends Controller
         }
 
         $input = $request->validate([
-            'action' => ['required', Rule::in($delegated ? ['reply', 'note', 'escalate'] : ['reply', 'close'])],
+            'action' => ['required', Rule::in($delegated ? ['reply', 'note', 'escalate', 'close'] : ['reply', 'close'])],
             'body' => ['required_if:action,reply,note,escalate', 'nullable', 'string', 'max:10000'],
         ]);
         $action = $input['action'];
@@ -159,6 +159,7 @@ class SupportTicketController extends Controller
             $reseller?->record($request->user()->id, match ($action) {
                 'escalate' => 'Escalated support ticket #'.$ticket.' to Admin',
                 'note' => 'Added an internal note to support ticket #'.$ticket,
+                'close' => 'Closed support ticket #'.$ticket,
                 default => 'Replied to support ticket #'.$ticket,
             });
 

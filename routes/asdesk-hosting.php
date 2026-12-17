@@ -8,6 +8,7 @@ use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\BackupConfigurationController;
 use App\Http\Controllers\BackupDeletionController;
 use App\Http\Controllers\BackupRestoreController;
+use App\Http\Controllers\ClientManagementController;
 use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\ClientSettingsController;
 use App\Http\Controllers\CreationProgressController;
@@ -157,6 +158,10 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
             ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.ip.assign');
         Route::post('hosting/{account}/backup', [ResellerHostingController::class, 'backup'])
             ->whereNumber('account')->middleware('throttle:5,1')->name('hosting.backup.store');
+        Route::get('backups', [ClientManagementController::class, 'resellerWorkspace'])->name('backup-workspace.index');
+        Route::post('backups', [ClientManagementController::class, 'resellerStore'])
+            ->middleware('throttle:12,1')->name('backup-workspace.store');
+        Route::post('operations', [ResellerPortalController::class, 'reviewOperations'])->middleware('throttle:20,1')->name('operations.review');
         Route::post('nameservers', [ResellerHostingController::class, 'nameservers'])->name('nameservers.save');
         Route::get('support', [SupportTicketController::class, 'index'])->name('support.index');
         Route::get('support/{ticket}', [SupportTicketController::class, 'index'])->whereNumber('ticket')->name('support.show');

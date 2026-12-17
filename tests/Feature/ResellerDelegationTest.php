@@ -72,6 +72,45 @@ class ResellerDelegationTest extends TestCase
         $this->get(route('reseller.support.index', ['awaiting_reply' => 1]))->assertForbidden();
     }
 
+    public function test_reseller_reviews_assigned_operations_and_closes_only_assigned_tickets(): void
+    {
+        $user = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $user->id, 'login_enabled' => true, 'is_active' => true,
+            'privileges' => ['support'], 'hosting_feature_set_id' => null,
+        ]);
+        $assigned = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $other = HostingAccount::factory()->create(['status' => 'active']);
+        $operations = [];
+        $tickets = [];
+        foreach ([$assigned, $other] as $account) {
+            $operations[] = AccountOperation::query()->forceCreate([
+                'hosting_account_id' => $account->id, 'account_username' => $account->username,
+                'requested_by' => $user->id, 'action' => 'backup', 'status' => 'failed', 'payload' => [],
+            ])->id;
+            $tickets[] = DB::table('support_tickets')->insertGetId([
+                'hosting_account_id' => $account->id, 'user_id' => $user->id, 'subject' => 'Support fixture',
+                'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($user)->get('/reseller/operations?status=needs_review')->assertOk()
+            ->assertSee('value="accounts:'.$operations[0].'"', false)
+            ->assertDontSee('value="accounts:'.$operations[1].'"', false);
+        $this->post('/reseller/operations', [
+            'action' => 'resolve', 'selection' => ['accounts:'.$operations[0], 'accounts:'.$operations[1]],
+        ])->assertNotFound();
+        $this->assertDatabaseMissing('operation_resolutions', ['module' => 'accounts', 'operation_id' => $operations[0]]);
+        $this->post('/reseller/operations', [
+            'action' => 'resolve', 'selection' => ['accounts:'.$operations[0]],
+        ])->assertRedirect();
+        $this->assertDatabaseHas('operation_resolutions', ['module' => 'accounts', 'operation_id' => $operations[0], 'resolved_by' => $user->id]);
+        $this->post('/reseller/support/'.$tickets[1], ['action' => 'close'])->assertNotFound();
+        $this->get('/reseller/support/'.$tickets[0])->assertOk()->assertSee('Close ticket');
+        $this->post('/reseller/support/'.$tickets[0], ['action' => 'close'])->assertRedirect();
+        $this->assertDatabaseHas('support_tickets', ['id' => $tickets[0], 'status' => 'closed']);
+    }
+
     public function test_dns_and_ssl_actions_require_current_ownership_and_delegated_permissions(): void
     {
         $login = User::factory()->create(['is_active' => true, 'is_admin' => false]);

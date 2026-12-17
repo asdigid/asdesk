@@ -51,6 +51,15 @@ class ResellerPortalController extends Controller
         return redirect()->to($url.($query !== null ? '?'.$query : ''), 301);
     }
 
+    private const HISTORY_MODULES = [
+        'accounts' => ['account_operations', 'hosting_account_id', 'Accounts & Backups'],
+        'domains' => ['domain_operations', 'payload->before->hosting_account_id', 'Domains'],
+        'dns' => ['dns_operations', 'payload->reseller_account', 'DNS'],
+        'database' => ['sql_operations', 'hosting_account_id', 'Database'],
+        'email' => ['mail_operations', 'hosting_account_id', 'Email'],
+        'ssl' => ['server_settings_operations', 'payload->reseller_account', 'SSL'],
+    ];
+
     public function workspace(Request $request, string $section, ResellerSslController $ssl): View|JsonResponse
     {
         $reseller = Reseller::forLogin($request->user());
@@ -72,13 +81,7 @@ class ResellerPortalController extends Controller
             $data['sharedIp'] = json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true)['primary_ip'] ?? null;
             $data['dedicatedIps'] = DB::table('dedicated_hosting_ips')->where('reseller_id', $reseller->id)->orderBy('address')->get();
         } elseif ($section === 'operations') {
-            $data['showFailedOperations'] = $request->boolean('failed_operations');
-            $data['operations'] = $this->operations($reseller, $request->user()->id, $data['showFailedOperations'])
-                ->latest('id')->paginate(15, ['id', 'account_username', 'action', 'status', 'message', 'created_at'])->withQueryString();
-        } elseif ($section === 'backups') {
-            $data['backups'] = $reseller->allows('backup') ? AccountOperation::query()
-                ->whereIn('hosting_account_id', $reseller->accounts()->select('id'))
-                ->where('action', 'backup')->latest('id')->paginate(15, ['id', 'account_username', 'status', 'created_at']) : null;
+            $data += $this->operationHistory($request, $reseller);
         }
 
         return view('reseller-page-'.$view, $data);
@@ -121,6 +124,104 @@ class ResellerPortalController extends Controller
             ->paginate(in_array($size, [10, 20, 50, 100], true) ? $size : 20)->withQueryString();
 
         return view('reseller-page-dns', compact('reseller', 'section', 'tab', 'search', 'kind', 'direction', 'entries'));
+    }
+
+    private function accountOperationRows(string $module, Reseller $reseller): \Illuminate\Database\Query\Builder
+    {
+        [$table, $account] = self::HISTORY_MODULES[$module];
+        $query = DB::table($table.' as operation')
+            ->whereIn('operation.'.$account, $reseller->accounts()->select('id'));
+        if ($module === 'ssl') {
+            $query->whereIn('operation.action', ['ssl_website_renew', 'client_ssl_inventory', 'ssl_generate', 'ssl_preview', 'ssl_install']);
+        }
+
+        return $query;
+    }
+
+    private function operationHistory(Request $request, Reseller $reseller): array
+    {
+        $input = $request->validate([
+            'module' => ['nullable', Rule::in(array_keys(self::HISTORY_MODULES))],
+            'status' => 'nullable|in:queued,running,succeeded,completed,failed,needs_review,resolved',
+            'q' => 'nullable|string|max:100',
+            'per_page' => 'nullable|in:10,20,50',
+        ]);
+        $failed = $request->boolean('failed_operations');
+        $module = $input['module'] ?? null;
+        $status = $input['status'] ?? ($failed ? 'failed' : null);
+        $search = trim($input['q'] ?? '');
+        $queries = [];
+        foreach ($module ? [$module] : array_keys(self::HISTORY_MODULES) as $key) {
+            $query = $this->accountOperationRows($key, $reseller)
+                ->leftJoin('operation_resolutions as resolution', fn ($join) => $join->on('resolution.operation_id', '=', 'operation.id')->where('resolution.module', $key))
+                ->select(['operation.id', 'operation.action', 'operation.status', 'operation.stage', 'operation.created_at', 'operation.updated_at', 'resolution.resolved_at'])
+                ->selectRaw('? as operation_module', [$key]);
+            if ($status === 'resolved' || $status === 'needs_review') {
+                $query->where('operation.status', 'failed');
+                $status === 'resolved' ? $query->whereNotNull('resolution.resolved_at') : $query->whereNull('resolution.resolved_at');
+            } elseif ($status !== null) {
+                $query->where('operation.status', $status);
+            }
+            if ($failed) {
+                $query->where('operation.created_at', '>=', now()->subDays(7));
+            }
+            if ($search !== '') {
+                $pattern = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+                $query->where(function ($matching) use ($pattern, $search): void {
+                    $matching->whereRaw("operation.action LIKE ? ESCAPE '!'", [$pattern]);
+                    if (ctype_digit(ltrim($search, '#'))) {
+                        $matching->orWhere('operation.id', (int) ltrim($search, '#'));
+                    }
+                });
+            }
+            $queries[] = $query;
+        }
+        $query = array_shift($queries);
+        foreach ($queries as $other) {
+            $query->unionAll($other);
+        }
+
+        return [
+            'operations' => DB::query()->fromSub($query, 'history')->orderByDesc('updated_at')->orderByDesc('id')->orderBy('operation_module')
+                ->paginate((int) ($input['per_page'] ?? 20))->withQueryString(),
+            'historyModules' => self::HISTORY_MODULES,
+            'historyFilters' => $input,
+            'showFailedOperations' => $failed,
+        ];
+    }
+
+    public function reviewOperations(Request $request): RedirectResponse
+    {
+        $input = $request->validate([
+            'selection' => 'required|array|list|min:1|max:50',
+            'selection.*' => 'required|string|distinct|regex:/\A[a-z]+:[1-9][0-9]{0,17}\z/',
+            'action' => 'required|in:resolve,reopen',
+            'note' => 'nullable|string|max:1000',
+        ]);
+        sort($input['selection']);
+        DB::transaction(function () use ($request, $input): void {
+            $reseller = Reseller::forLogin($request->user(), true);
+            foreach ($input['selection'] as $selection) {
+                [$module, $id] = explode(':', $selection);
+                abort_unless(isset(self::HISTORY_MODULES[$module]), 404);
+                $operation = $this->accountOperationRows($module, $reseller)->where('operation.id', $id)
+                    ->where('operation.status', 'failed')->lockForUpdate()->first(['operation.id']);
+                abort_unless($operation, 404);
+
+                if ($input['action'] === 'reopen') {
+                    DB::table('operation_resolutions')->where('module', $module)->where('operation_id', $id)
+                        ->where('resolved_by', $request->user()->id)->delete();
+                } else {
+                    DB::table('operation_resolutions')->insertOrIgnore([
+                        'module' => $module, 'operation_id' => $id,
+                        'resolved_by' => $request->user()->id, 'resolved_at' => now(),
+                        'note' => $input['note'] ?? null,
+                    ]);
+                }
+            }
+        }, 3);
+
+        return back()->with('status', 'Operation review updated.');
     }
 
     private function operations(Reseller $reseller, int $actor, bool $failed): Builder
