@@ -85,6 +85,7 @@
                                     @endphp
                                     <tr data-ssl-row>
                                         <td><input type="checkbox" data-ssl-choice value="{{ $target }}" data-hostname="{{ $site->hostname }}"
+                                            data-ssl-action="{{ $site->ssl_status === 'issued' ? 'Check renewal' : 'Request AutoSSL' }}"
                                             data-endpoint="{{ route('reseller.hosting.ssl.store', $site->account_id, absolute: false) }}"
                                             @disabled($site->ssl_status === 'issued' && ($certificate['renewal'] ?? null) !== 'Certbot') aria-label="Select {{ $site->hostname }}"></td>
                                         <td><a data-ssl-details class="font-semibold" href="{{ $details }}">{{ $site->hostname }}</a></td>
@@ -108,7 +109,7 @@
                 <h2 id="reseller-ssl-details-title">Certificate details</h2>
                 <dl data-ssl-details-fields class="client-domain-facts"></dl>
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <a data-ssl-manage class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Manage Certificates</a>
+                    <button type="button" data-ssl-details-action hidden></button>
                     <form method="dialog"><button>Close</button></form>
                 </div>
             </dialog>

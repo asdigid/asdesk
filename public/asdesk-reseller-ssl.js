@@ -10,6 +10,11 @@
     const close = dialog.querySelector('[data-ssl-close]');
     const details = root.querySelector('[data-ssl-details-dialog]');
     const inventory = root.querySelector('[data-ssl-inventory]');
+    const detailsAction = details.querySelector('[data-ssl-details-action]');
+    let detailsChoice;
+    const targetFor = box => ({
+        name: box.dataset.hostname, endpoint: box.dataset.endpoint, key: 'target', value: box.value,
+    });
     const choices = () => [...root.querySelectorAll('[data-ssl-choice]:enabled')];
     let batch = [];
     let busy = false;
@@ -111,15 +116,12 @@
             selection();
         }
         if (event.target.closest('[data-ssl-bulk]')) {
-            show(choices().filter(box => box.checked).map(box => ({
-                name: box.dataset.hostname, endpoint: box.dataset.endpoint, key: 'target', value: box.value,
-            })), 'Review AutoSSL requests', true);
+            show(choices().filter(box => box.checked).map(targetFor), 'Review AutoSSL requests', true);
         }
         const row = event.target.closest('[data-ssl-row]');
         if (!row || event.target.closest('button,input,label') || window.getSelection()?.toString() ||
             event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        const link = row.querySelector('[data-ssl-details]');
         const labels = ['Domain', 'Account', 'SSL state', 'Certificate', 'Expires (UTC)', 'Days left', 'Renewal'];
         details.querySelector('[data-ssl-details-fields]').replaceChildren(...labels.map((label, index) => {
             const field = document.createElement('div');
@@ -130,8 +132,16 @@
             field.append(term, value);
             return field;
         }));
-        details.querySelector('[data-ssl-manage]').href = link.href;
+        detailsChoice = row.querySelector('[data-ssl-choice]');
+        detailsAction.hidden = detailsChoice.disabled;
+        detailsAction.textContent = detailsChoice.dataset.sslAction;
         details.showModal();
+    });
+    detailsAction.addEventListener('click', () => {
+        if (busy || detailsChoice.disabled) return;
+        details.close();
+        show([targetFor(detailsChoice)], detailsAction.textContent, false);
+        void run();
     });
     inventory.addEventListener('submit', event => {
         event.preventDefault();
