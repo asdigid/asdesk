@@ -144,6 +144,7 @@ class ResellerPortalController extends Controller
             'module' => ['nullable', Rule::in(array_keys(self::HISTORY_MODULES))],
             'status' => 'nullable|in:queued,running,succeeded,completed,failed,needs_review,resolved',
             'q' => 'nullable|string|max:100',
+            'account' => 'nullable|integer|min:1',
             'per_page' => 'nullable|in:10,20,50',
         ]);
         $failed = $request->boolean('failed_operations');
@@ -151,10 +152,14 @@ class ResellerPortalController extends Controller
         $status = $input['status'] ?? ($failed ? 'failed' : null);
         $search = trim($input['q'] ?? '');
         $queries = [];
+        $accounts = $reseller->accounts()->orderBy('username')->pluck('username', 'id');
+        abort_if(isset($input['account']) && ! $accounts->has((int) $input['account']), 404);
         foreach ($module ? [$module] : array_keys(self::HISTORY_MODULES) as $key) {
+            $accountColumn = 'operation.'.self::HISTORY_MODULES[$key][1];
             $query = $this->accountOperationRows($key, $reseller)
                 ->leftJoin('operation_resolutions as resolution', fn ($join) => $join->on('resolution.operation_id', '=', 'operation.id')->where('resolution.module', $key))
-                ->select(['operation.id', 'operation.action', 'operation.status', 'operation.stage', 'operation.created_at', 'operation.updated_at', 'resolution.resolved_at'])
+                ->select(['operation.id', 'operation.action', 'operation.status', 'operation.stage', 'operation.created_at', 'operation.updated_at', 'resolution.resolved_at', $accountColumn.' as account_id'])
+                ->when(isset($input['account']), fn ($rows) => $rows->whereIn($accountColumn, [(int) $input['account']]))
                 ->selectRaw('? as operation_module', [$key]);
             if ($status === 'resolved' || $status === 'needs_review') {
                 $query->where('operation.status', 'failed');
@@ -185,6 +190,7 @@ class ResellerPortalController extends Controller
             'operations' => DB::query()->fromSub($query, 'history')->orderByDesc('updated_at')->orderByDesc('id')->orderBy('operation_module')
                 ->paginate((int) ($input['per_page'] ?? 20))->withQueryString(),
             'historyModules' => self::HISTORY_MODULES,
+            'historyAccounts' => $accounts,
             'historyFilters' => $input,
             'showFailedOperations' => $failed,
         ];

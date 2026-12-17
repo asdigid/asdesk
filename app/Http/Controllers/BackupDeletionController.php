@@ -25,11 +25,11 @@ class BackupDeletionController extends Controller
     }
 
     /** @param list<int> $ids */
-    public function queueDeletion(array $ids, string $scope, int $administratorId, bool $deletedAccountRetention = false): int
+    public function queueDeletion(array $ids, string $scope, int $administratorId, bool $deletedAccountRetention = false, ?int $resellerAccount = null): int
     {
         sort($ids);
 
-        return DB::transaction(function () use ($ids, $scope, $administratorId, $deletedAccountRetention): int {
+        return DB::transaction(function () use ($ids, $scope, $administratorId, $deletedAccountRetention, $resellerAccount): int {
             DB::table('server_settings_states')->where('id', 1)->lockForUpdate()->first();
             if (DB::table('server_settings_operations')->whereIn('status', ['queued', 'running'])->exists()) {
                 throw ValidationException::withMessages(['ids' => 'Another server operation is pending. Wait for it to finish.']);
@@ -39,6 +39,7 @@ class BackupDeletionController extends Controller
                 throw ValidationException::withMessages(['ids' => 'A selected backup no longer exists. Refresh the results.']);
             }
             foreach ($backups as $backup) {
+                abort_if($resellerAccount !== null && (int) $backup->hosting_account_id !== $resellerAccount, 404);
                 if ($backup->action !== 'backup' || $backup->status !== 'succeeded' || data_get($backup->payload, 'backup_deletion.pending_operation_id')) {
                     throw ValidationException::withMessages(['ids' => 'Select completed backups without a pending deletion.']);
                 }
@@ -52,6 +53,7 @@ class BackupDeletionController extends Controller
                 'payload' => json_encode([
                     'ids' => $ids, 'scope' => $scope, 'confirmation' => 'DELETE',
                     ...($deletedAccountRetention ? ['deleted_account_retention' => true] : []),
+                    ...($resellerAccount !== null ? ['reseller_backup_account' => $resellerAccount] : []),
                 ], JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);

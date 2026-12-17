@@ -33,11 +33,27 @@ class ClientManagementController extends Controller
     {
         $reseller = Reseller::forLogin($request->user());
         if (! $reseller->allows('backup')) {
-            abort_if($request->hasAny(['read', 'progress', 'download']), 403);
+            abort_if($request->hasAny(['read', 'progress', 'download', 'deletion_progress']), 403);
 
             return response()->view('reseller-page-backups', ['reseller' => $reseller, 'accounts' => collect(), 'page' => 'backup']);
         }
 
+        if ($request->has('deletion_progress')) {
+            $id = $request->validate(['deletion_progress' => 'required|integer|min:1'])['deletion_progress'];
+            $operation = DB::table('server_settings_operations')->where('id', $id)->where('action', 'backup_delete')
+                ->where('requested_by', $request->user()->id)->whereIn('payload->reseller_backup_account', $reseller->accounts()->select('id'))
+                ->first(['status', 'stage']);
+            abort_unless($operation, 404);
+
+            return response()->json([
+                'status' => $operation->status, 'stage' => $operation->stage, 'action' => 'backup_delete',
+                'message' => match ($operation->status) {
+                    'succeeded' => 'Selected backup copies removed. Operation history retained.',
+                    'failed' => 'Backup deletion stopped. Check the updated history before retrying.',
+                    default => 'Removing the selected backup copies.',
+                },
+            ])->header('Cache-Control', 'no-store, private');
+        }
         if ($request->has('progress')) {
             return $this->progress($request, (int) $request->validate(['progress' => 'required|integer|min:1'])['progress']);
         }
@@ -64,6 +80,17 @@ class ClientManagementController extends Controller
             $accountId = $request->validate(['account' => 'required|integer|min:1'])['account'];
             $account = $reseller->accounts()->lockForUpdate()->findOrFail($accountId);
             abort_unless($account->clientBackupEnabled(), 403);
+            if ($request->input('operation') === 'delete') {
+                $input = $request->validate([
+                    'backup_id' => 'required|integer|min:1', 'scope' => 'required|in:local,remote,both',
+                    'confirmation' => 'required|in:DELETE',
+                ]);
+                $id = app(BackupDeletionController::class)->queueDeletion(
+                    [(int) $input['backup_id']], $input['scope'], $request->user()->id, resellerAccount: $account->id,
+                );
+
+                return response()->json(['operation_id' => $id, 'backup_deletion' => true], 202)->header('Cache-Control', 'no-store, private');
+            }
 
             return $this->store($request, $page);
         }, 3);

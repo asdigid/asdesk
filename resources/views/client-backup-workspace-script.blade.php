@@ -19,9 +19,10 @@ async function request(url,body){
  if(!response.ok)throw Error(data.errors?Object.values(data.errors).flat().join(' '):data.message||'Request failed.');
  return data;
 }
-function confirmChange(text){return new Promise(resolve=>{
+function confirmChange(text, extra){return new Promise(resolve=>{
  const dialog=q('#cm-confirm');dialog.querySelector('[data-confirm-message]').textContent=text;
- const finish=value=>{dialog.close();dialog.oncancel=null;resolve(value);};
+ if(extra)dialog.querySelector('[data-confirm-message]').after(extra);
+ const finish=value=>{extra?.remove();dialog.close();dialog.oncancel=null;resolve(value);};
  dialog.querySelector('[data-confirm-yes]').onclick=()=>finish(true);
  dialog.querySelector('[data-confirm-no]').onclick=()=>finish(false);
  dialog.oncancel=event=>{event.preventDefault();finish(false);};dialog.showModal();
@@ -47,7 +48,7 @@ async function submit(body){
  try{
   const result=await request(resellerBackups||base+'/'+page,{...body,account:Number(account.value),...(resellerBackups?{page}: {})});
   dirty=false;
-  if(result.operation_id){message('Operation queued.');watch(result.operation_id);}
+  if(result.operation_id){message('Operation queued.');watch(result.operation_id,result.backup_deletion);}
   else{progressDialog.querySelector('h2').textContent='Operation completed';progressBar.max=1;progressBar.value=1;progressDialog.querySelector('[data-progress-message]').textContent=result.message||'Changes saved.';q('[data-close-progress]').textContent='Done';message(result.message||'Changes saved.');if(page==='protection')q('[name=password]').value='';await load();}
  }catch(error){
   message(error.message,true);progressDialog.querySelector('h2').textContent='Operation submission failed';progressBar.hidden=true;
@@ -75,7 +76,16 @@ function renderBackupChoices(data){
  const select=q('[name=backup_id]'),previous=select.value,type=q('#cb-backup-type').value,rows=eligibleBackups(data,type);select.replaceChildren(el('option',rows.length?'Choose backup':'No backups available for this type'));select.firstChild.value='';
  for(const row of rows){const option=el('option','#'+row.id+' · '+(row.backup_types||['manual']).join(', ')+' · '+new Date(row.created_at).toLocaleString());option.value=String(row.id);select.append(option);}if(rows.some(row=>String(row.id)===previous))select.value=previous;
  q('[data-backup-review]').disabled=!rows.length;
- table(q('#cb-backup-list'),['Backup','Type','Created','Actions'],rows.map(row=>{const actions=el('div'),download=el('a','Download');download.href=backupDownload(row.id);actions.append(download,action('Review / Restore',async()=>{await switchTab('restore');q('[name=backup_id]').value=String(row.id);q('#cm-review-form').scrollIntoView({block:'center',behavior:'smooth'});}));return ['#'+row.id,(row.backup_types||['manual']).join(', '),new Date(row.created_at).toLocaleString(),actions];}));
+ table(q('#cb-backup-list'),['Backup','Type','Created','Actions'],rows.map(row=>{const actions=el('div'),download=el('a','Download');download.href=backupDownload(row.id);actions.append(download,action('Review / Restore',async()=>{await switchTab('restore');q('[name=backup_id]').value=String(row.id);q('#cm-review-form').scrollIntoView({block:'center',behavior:'smooth'});}));if(resellerBackups&&data.backup_enabled)actions.append(action('Delete copies',async()=>{
+  const label=el('label','Copies to remove'),select=el('select');
+  for(const [value,text] of [['local','Local'],['remote','Remote'],['both','Local and remote']]){
+   const option=el('option',text);option.value=value;select.append(option);
+  }
+  label.append(select);
+  if(await confirmChange('Delete the selected copies of backup #'+row.id+'?',label)){
+   await submit({operation:'delete',backup_id:row.id,scope:select.value,confirmation:'DELETE'});
+  }
+ }));return ['#'+row.id,(row.backup_types||['manual']).join(', '),new Date(row.created_at).toLocaleString(),actions];}));
  q('#cb-empty-backups').textContent=rows.length?'Review verifies the archive before restoring.':'No available backups for this selection. See operation history for failed or removed backups.';
 }
 function render(data){
@@ -252,7 +262,7 @@ function updateRestoreFields(){
  confirmation.disabled=!selected.length;
  q('[data-restore-submit]').disabled=!selected.length;
 }
-function watch(id){
+function watch(id,deletion=false){
  clearTimeout(pollTimer);const token=++pollGeneration,selected=account.value,dialog=q('#cm-progress');
  delete dialog.dataset.failedOperation;
  dialog.querySelector('h2').textContent='Operation progress';q('[data-close-progress]').hidden=false;
@@ -261,7 +271,7 @@ function watch(id){
  if(!dialog.open)dialog.showModal();
  async function poll(){
   try{
-   const data=await request(backupProgress(id));if(selected!==account.value||token!==pollGeneration)return;
+   const data=await request(deletion?resellerBackups+'?deletion_progress='+id:backupProgress(id));if(selected!==account.value||token!==pollGeneration)return;
    dialog.querySelector('[data-progress-message]').textContent=data.message;
    dialog.querySelector('[data-progress-details]').textContent='Operation #'+id+'\nAction: '+data.action+'\nStage: '+data.stage+'\nStatus: '+data.status;
    if(['succeeded','failed'].includes(data.status)){

@@ -94,7 +94,7 @@ def record(agent, identifier, state):
 
 def apply(worker, payload):
     fields = {'ids', 'scope', 'confirmation'}
-    if not isinstance(payload, dict) or set(payload) not in (fields, fields | {'deleted_account_retention'}) or payload['confirmation'] != 'DELETE' or payload['scope'] not in ('local', 'remote', 'both'):
+    if not isinstance(payload, dict) or set(payload) not in (fields, fields | {'deleted_account_retention'}, fields | {'reseller_backup_account'}) or payload['confirmation'] != 'DELETE' or payload['scope'] not in ('local', 'remote', 'both'):
         raise ValueError('Invalid backup deletion request.')
     retention = payload.get('deleted_account_retention', False)
     if 'deleted_account_retention' in payload and (retention is not True or payload['scope'] != 'local'):
@@ -103,12 +103,21 @@ def apply(worker, payload):
     if not isinstance(ids, list) or not 1 <= len(ids) <= 50 or any(type(key) is not int or key < 1 for key in ids) or len(set(ids)) != len(ids):
         raise ValueError('Invalid backup deletion selection.')
     agent = worker.a
+    reseller_account = payload.get('reseller_backup_account')
+    if 'reseller_backup_account' in payload:
+        from mail_scope import authorized_reseller
+        if not authorized_reseller(agent, worker.operation['requested_by'], reseller_account, 'backup', allow_suspended=True):
+            raise ValueError('Reseller backup authorization changed.')
+        raw = agent.sql('SELECT package_snapshot FROM hosting_accounts WHERE id=' + str(reseller_account))
+        package = json.loads(raw) if raw and raw != 'NULL' else {}
+        if not (package.get('backup_enabled', True) and package.get('reseller_backup_enabled', True)):
+            raise ValueError('Backups are disabled for this account.')
     storage = worker.backup_storage()
     results = []
     for key in ids:
         state = {}
         try:
-            raw = agent.sql("SELECT JSON_OBJECT('action',action,'status',status,'payload',payload,'username',account_username) FROM account_operations WHERE id="+str(key))
+            raw = agent.sql("SELECT JSON_OBJECT('action',action,'status',status,'payload',payload,'username',account_username,'account',hosting_account_id) FROM account_operations WHERE id="+str(key))
             source = json.loads(raw)
             value = source['payload']
             if isinstance(value, str):
@@ -116,6 +125,8 @@ def apply(worker, payload):
             state = value.get('backup_deletion', {})
             if source['action'] != 'backup' or source['status'] != 'succeeded' or state.get('pending_operation_id') != worker.operation['id']:
                 raise ValueError('Backup selection changed. Refresh history before retrying.')
+            if reseller_account is not None and (source['account'] != reseller_account or value.get('deleted_account_recovery')):
+                raise ValueError('Backup is outside the currently assigned account.')
             busy = agent.sql("SELECT COUNT(*) FROM account_operations WHERE action IN ('restore_review','restore_files','restore_database','restore_mailbox','restore_components') AND status IN ('queued','running') AND JSON_EXTRACT(payload,'$.changes.backup_id')="+str(key))
             if busy != '0':
                 raise ValueError('Backup is in use by a restore operation.')

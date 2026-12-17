@@ -1407,6 +1407,17 @@ class Worker:
                         raise ValueError('Requesting client is no longer authorized.')
                 elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':
                     raise ValueError('Requesting administrator is no longer authorized.')
+            elif self.operation['action'] == 'backup_delete':
+                candidate = self.operation['payload']
+                candidate = json.loads(candidate) if isinstance(candidate, str) else candidate
+                if not isinstance(candidate, dict):
+                    raise ValueError('Invalid backup deletion request.')
+                if 'reseller_backup_account' in candidate:
+                    from mail_scope import authorized_reseller
+                    if not authorized_reseller(self.a, actor, candidate['reseller_backup_account'], 'backup', allow_suspended=True):
+                        raise ValueError('Reseller backup authorization changed.')
+                elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':
+                    raise ValueError('Requesting administrator is no longer authorized.')
             elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':
                 raise ValueError('Requesting administrator is no longer authorized.')
             payload = self.operation['payload']

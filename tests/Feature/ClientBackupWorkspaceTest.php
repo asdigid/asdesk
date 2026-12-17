@@ -132,6 +132,35 @@ class ClientBackupWorkspaceTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_reseller_can_queue_deletion_only_for_assigned_backup_copies(): void
+    {
+        $user = User::factory()->create(['is_admin' => false, 'is_active' => true]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $user->id, 'login_enabled' => true, 'is_active' => true,
+            'privileges' => ['backup'], 'hosting_feature_set_id' => null,
+        ]);
+        $assigned = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $other = HostingAccount::factory()->create(['status' => 'active']);
+        $archives = [];
+        foreach ([$assigned, $other] as $account) {
+            $archives[] = AccountOperation::query()->forceCreate([
+                'hosting_account_id' => $account->id, 'account_username' => $account->username,
+                'requested_by' => $user->id, 'action' => 'backup', 'status' => 'succeeded', 'payload' => [],
+            ])->id;
+        }
+        $input = ['page' => 'backup', 'operation' => 'delete', 'account' => $assigned->id, 'scope' => 'both', 'confirmation' => 'DELETE'];
+        $this->actingAs($user)->postJson('/reseller/backups', $input + ['backup_id' => $archives[1]])->assertNotFound();
+        $this->assertDatabaseCount('server_settings_operations', 0);
+        $result = $this->postJson('/reseller/backups', $input + ['backup_id' => $archives[0]])->assertAccepted();
+        $id = $result->json('operation_id');
+        $row = DB::table('server_settings_operations')->where('id', $id)->first();
+        $this->assertSame('backup_delete', $row->action);
+        $this->assertSame($assigned->id, json_decode($row->payload, true)['reseller_backup_account']);
+        $this->getJson('/reseller/backups?deletion_progress='.$id)->assertOk()->assertJsonPath('status', 'queued');
+        $assigned->forceFill(['reseller_id' => null])->save();
+        $this->getJson('/reseller/backups?deletion_progress='.$id)->assertNotFound();
+    }
+
     public function test_backup_types_follow_schedule_membership_and_removed_backups_are_not_downloadable(): void
     {
         [$user,$account] = $this->client();

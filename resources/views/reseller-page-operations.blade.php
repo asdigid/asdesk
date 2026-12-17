@@ -12,6 +12,12 @@
         @endif
         <form method="get" action="{{ $workspace }}" class="flex flex-wrap items-end gap-3">
             <label>Search<input name="q" value="{{ $historyFilters['q'] ?? '' }}" placeholder="Operation ID or action"></label>
+            <label>Hosting account<select name="account">
+                <option value="">All assigned accounts</option>
+                @foreach ($historyAccounts as $id => $username)
+                    <option value="{{ $id }}" @selected((int) ($historyFilters['account'] ?? 0) === $id)>{{ $username }}</option>
+                @endforeach
+            </select></label>
             <label>Module<select name="module">
                 <option value="">All modules</option>
                 @foreach ($historyModules as $key => $definition)
@@ -34,19 +40,20 @@
         <form method="post" action="{{ route('reseller.operations.review', absolute: false) }}" class="space-y-4">
             @csrf
             <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-                <thead><tr><th class="p-2">Select</th><th class="p-2">Operation</th><th class="p-2">Module</th><th class="p-2">Status</th><th class="p-2">Stage</th><th class="p-2">Updated (UTC)</th></tr></thead>
+                <thead><tr><th class="p-2">Select</th><th class="p-2">Operation</th><th class="p-2">Module</th><th class="p-2">Account</th><th class="p-2">Status</th><th class="p-2">Stage</th><th class="p-2">Updated (UTC)</th></tr></thead>
                 <tbody class="divide-y">
                     @forelse ($operations as $operation)
                         <tr>
                             <td class="p-2">@if ($operation->status === 'failed')<input type="checkbox" name="selection[]" value="{{ $operation->operation_module }}:{{ $operation->id }}" aria-label="Select {{ $operation->operation_module }} operation {{ $operation->id }}">@endif</td>
                             <td class="p-2">#{{ $operation->id }} · {{ ucfirst(str_replace('_', ' ', $operation->action)) }}</td>
                             <td class="p-2">{{ $historyModules[$operation->operation_module][2] }}</td>
+                            <td class="p-2">{{ $historyAccounts->get((int) $operation->account_id, '—') }}</td>
                             <td class="p-2">{{ $operation->resolved_at ? 'Resolved' : ucfirst($operation->status) }}</td>
                             <td class="p-2">{{ $operation->stage ? ucfirst(str_replace('_', ' ', $operation->stage)) : '—' }}</td>
                             <td class="p-2">{{ $operation->updated_at }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="p-2">No operations match these filters.</td></tr>
+                        <tr><td colspan="7" class="p-2">No operations match these filters.</td></tr>
                     @endforelse
                 </tbody>
             </table></div>
