@@ -515,7 +515,7 @@
                 form.append(status);
                 submitting = true;
                 try {
-                    const response = await fetch(form.action, {method: 'POST', body: data, redirect: 'error', headers: {Accept: 'application/json'}});
+                    const response = await fetch(form.getAttribute('action'), {method: 'POST', body: data, redirect: 'error', headers: {Accept: 'application/json'}});
                     const result = await response.json();
                     if (!response.ok) throw Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'DNS submission failed.');
                     const progress = new URL(result.progress_url, location.href);
