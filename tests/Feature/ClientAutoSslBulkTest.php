@@ -8,6 +8,7 @@ use App\Models\HostingAccount;
 use App\Models\HostingDomain;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ClientAutoSslBulkTest extends TestCase
@@ -50,6 +51,44 @@ class ClientAutoSslBulkTest extends TestCase
         $this->postJson('/client/domains/'.$one->id.'/operations', ['action' => 'ssl', 'ids' => [$one->id, $two->id]])->assertAccepted()->assertJsonCount(2, 'operations');
         $this->assertDatabaseCount('domain_operations', 2);
         $this->assertSame([$u->id], DomainOperation::pluck('requested_by')->unique()->values()->all());
+    }
+
+    public function test_issued_certbot_site_can_be_selected_and_queues_a_scoped_renewal(): void
+    {
+        [$user, $account] = $this->fixture();
+        $issued = $this->site($account, 'renew.example.com', 'issued');
+        DB::table('server_settings_states')->insert([
+            'id' => 1,
+            'checked_at' => now(),
+            'facts' => json_encode(['ssl_workspace' => ['rows' => [[
+                'id' => 'site-'.$issued->id,
+                'owner' => $account->username,
+                'hostname' => $issued->name,
+                'renewal' => 'Certbot',
+            ]]]], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->get('/client/domains?workspace=ssl&tab=autossl')
+            ->assertOk()
+            ->assertSee('data-domain-renewable="true" data-domain-eligible="true"', false);
+        $response = $this->postJson('/client/domains/'.$issued->id.'/operations', [
+            'action' => 'ssl',
+            'ids' => [$issued->id],
+        ])->assertAccepted();
+        $operation = DB::table('server_settings_operations')->sole();
+        $this->assertSame('ssl_website_renew', $operation->action);
+        $this->assertSame($user->id, (int) $operation->requested_by);
+        $this->assertSame([
+            'target' => 'site-'.$issued->id,
+            'client_account' => $account->id,
+            'client_hostname' => $issued->name,
+        ], json_decode($operation->payload, true, flags: JSON_THROW_ON_ERROR));
+        $progress = $response->json('operations.0.progress_url');
+        $this->getJson($progress)->assertOk()->assertJsonPath('done', false);
+        DB::table('server_settings_operations')->where('id', $operation->id)->update(['status' => 'succeeded']);
+        $this->getJson($progress)->assertOk()->assertJsonPath('done', true)->assertJsonPath('failed', false);
+        $this->fixture();
+        $this->getJson($progress)->assertNotFound();
     }
 
     public function test_issued_or_foreign_site_aborts_entire_bulk_request(): void

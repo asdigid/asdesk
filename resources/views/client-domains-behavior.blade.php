@@ -86,7 +86,7 @@ function bulkSelected(){return bulkBoxes().filter(box=>box.checked&&!box.disable
 function refreshBulkSelection(){
  const toolbar=document.querySelector('[data-client-domain-toolbar]');if(!toolbar)return;
  const action=toolbar.querySelector('[data-client-domain-action]').value;
- for(const box of bulkBoxes()){box.disabled=box.dataset.domainEligible!=='true'||(action==='ssl'&&box.dataset.domainSsl==='issued');if(box.disabled)box.checked=false;}
+ for(const box of bulkBoxes()){box.disabled=box.dataset.domainEligible!=='true'||(action==='ssl'&&box.dataset.domainSsl==='issued'&&box.dataset.domainRenewable!=='true');if(box.disabled)box.checked=false;}
  const selected=bulkSelected(),eligible=bulkBoxes().filter(box=>!box.disabled),all=document.querySelector('[data-client-domain-select-page]');
  toolbar.querySelector('[data-client-domain-count]').textContent=selected.length+' selected';toolbar.querySelector('[data-client-domain-review]').disabled=!selected.length||selected.length>20;
  toolbar.querySelector('[data-client-domain-selection-note]').textContent=selected.length>20?'Select at most 20 domains.':'Select managed domains on this page.';
@@ -97,7 +97,7 @@ function reviewBulkDomains(){
  const action=document.querySelector('[data-client-domain-action]').value;open(action==='delete'?'Review domain deletion':'Review SSL requests');
  const form=document.createElement('form');form.dataset.clientDomainBulk='';form.method='post';form.action=boxes[0].dataset.operationUrl;
  const field=(name,value)=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);};field('action',action);for(const box of boxes)field('ids[]',box.value);
- const explanation=document.createElement('p');explanation.textContent=action==='delete'?'Delete the selected website configurations. Managed DNS records will be removed. Website files are kept by default; removing them requires a private recovery backup and typing DELETE FILES. Shared directories are refused. Remove subdomains before their parent domain.':'Check DNS and retry free SSL for these managed domains.';form.append(explanation);
+ const explanation=document.createElement('p');explanation.textContent=action==='delete'?'Delete the selected website configurations. Managed DNS records will be removed. Website files are kept by default; removing them requires a private recovery backup and typing DELETE FILES. Shared directories are refused. Remove subdomains before their parent domain.':'Check DNS, request AutoSSL, or check whether issued Certbot certificates are due for renewal.';form.append(explanation);
  const list=document.createElement('ul');list.className='client-domain-bulk-list';for(const box of boxes){const item=document.createElement('li');item.textContent=box.dataset.domainName;list.append(item);}form.append(list);
  let confirmation,acknowledge,fileScope,fileConfirmation;if(action==='delete'){
   const scopeLabel=document.createElement('label');scopeLabel.textContent='Website files';fileScope=document.createElement('select');fileScope.name='delete_scope';for(const [value,text] of [['website_keep_files_v2','Keep website files (default)'],['website_files_backup_v3','Remove website files with a private recovery backup']]){const option=document.createElement('option');option.value=value;option.textContent=text;fileScope.append(option);}scopeLabel.append(fileScope);form.append(scopeLabel);

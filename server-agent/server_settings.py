@@ -1140,6 +1140,25 @@ class Worker:
             except Exception as error:
                 print(f'Retired config cleanup {identifier}: {error}', file=sys.stderr, flush=True)
 
+    def authorize_client_certificate_renewal(self, actor, payload):
+        if set(payload) != {'target', 'client_account', 'client_hostname'}:
+            raise ValueError('Unexpected client certificate renewal payload.')
+        target = re.fullmatch(r'site-([1-9][0-9]{0,17})', str(payload['target']))
+        account = payload['client_account']
+        scope_path = ROOT / 'mail_scope.py'
+        self.a.trusted_chain(scope_path)
+        loader = importlib.util.spec_from_file_location('asdesk_ssl_client_scope', scope_path)
+        scope = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(scope)
+        if not target or not scope.authorized_actor(self.a, actor, account, client_only=True):
+            raise ValueError('Client certificate authorization changed.')
+        hostname = self.a.sql("SELECT name FROM hosting_domains WHERE id=" + target[1]
+                              + " AND hosting_account_id=" + str(account)
+                              + " AND kind IN ('addon','subdomain') AND status='active' AND ssl_status='issued'")
+        if not hostname or hostname != payload['client_hostname']:
+            raise ValueError('The client certificate target changed.')
+        return {'target': payload['target']}
+
     def authorize_reseller_certificate(self, actor, action, payload):
         scope_path = ROOT / 'mail_scope.py'
         self.a.trusted_chain(scope_path)
@@ -1381,6 +1400,8 @@ class Worker:
                     raise ValueError('Invalid certificate request.')
                 if 'reseller_account' in candidate:
                     self.operation['payload'] = self.authorize_reseller_certificate(actor, action, candidate)
+                elif action == 'ssl_website_renew' and 'client_account' in candidate:
+                    self.operation['payload'] = self.authorize_client_certificate_renewal(actor, candidate)
                 elif action == 'client_ssl_inventory':
                     if type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=0 AND is_active=1')!='1':
                         raise ValueError('Requesting client is no longer authorized.')

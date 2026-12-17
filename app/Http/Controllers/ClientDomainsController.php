@@ -306,8 +306,22 @@ class ClientDomainsController extends Controller
             foreach ($accountIds as $accountId) {
                 $request->user()->clientAccounts()->lockForUpdate()->findOrFail($accountId);
             }
+            $renewals = $action === 'ssl' ? array_filter($domains, fn (HostingDomain $domain): bool => $domain->ssl_status === 'issued') : [];
+            if ($renewals !== []) {
+                DB::table('server_settings_states')->where('id', 1)->lockForUpdate()->first();
+                if (DB::table('server_settings_operations')->whereIn('status', ['queued', 'running'])->exists()) {
+                    throw ValidationException::withMessages(['action' => 'Another server operation is pending. Retry after it finishes.']);
+                }
+            }
             $operations = [];
             foreach ($domains as $domain) {
+                $domain = HostingDomain::query()->lockForUpdate()->findOrFail($domain->id);
+                if ($renewals !== [] && $domain->ssl_status === 'issued') {
+                    $operations[] = $this->queueCertificateRenewal($request, $domain);
+
+                    continue;
+                }
+
                 $operation = $this->queue($domain->id, $action, $action === 'delete' ? $request->safe()->only(['delete_scope', 'files_confirmation']) : [], $action === 'delete' ? $domain->name : '', $request->user()->id);
                 $operations[] = ['name' => $domain->name, 'progress_url' => route('client.domains.operation-progress', $operation->id, absolute: false)];
             }
@@ -316,6 +330,43 @@ class ClientDomainsController extends Controller
         });
 
         return response()->json(['operations' => $operations], 202)->header('Cache-Control', 'no-store, private');
+    }
+
+    /** @return array{name: string, progress_url: string} */
+    private function queueCertificateRenewal(ClientDomainOperationRequest $request, HostingDomain $domain): array
+    {
+        $account = $request->user()->clientAccounts()->findOrFail($domain->hosting_account_id);
+        $target = 'site-'.$domain->id;
+        $snapshot = $this->certificateSnapshot([(object) [
+            'source' => 'site',
+            'id' => $domain->id,
+            'name' => $domain->name,
+            'owner' => $account->username,
+        ]]);
+        if (! in_array($domain->kind, ['addon', 'subdomain'], true)
+            || $domain->status !== 'active'
+            || ! in_array($account->status, ['active', 'ssl_pending'], true)
+            || ($snapshot['rows'][$target]['renewal'] ?? null) !== 'Certbot') {
+            throw ValidationException::withMessages(['action' => 'Only active add-on domains and subdomains with managed Certbot certificates can be renewed.']);
+        }
+        if (DomainOperation::query()->where('hosting_domain_id', $domain->id)->whereIn('status', ['queued', 'running'])->exists()
+            || AccountOperation::query()->where('hosting_account_id', $account->id)->whereIn('status', ['queued', 'running'])->exists()) {
+            throw ValidationException::withMessages(['action' => 'Another operation is queued or running for this domain or its account.']);
+        }
+
+        $operation = DB::table('server_settings_operations')->insertGetId([
+            'action' => 'ssl_website_renew',
+            'requested_by' => $request->user()->id,
+            'payload' => json_encode(['target' => $target, 'client_account' => $account->id, 'client_hostname' => $domain->name], JSON_THROW_ON_ERROR),
+            'status' => 'queued',
+            'stage' => 'queued',
+            'message' => 'Waiting for the certificate worker.',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        WorkerWake::afterCommit('server-settings');
+
+        return ['name' => $domain->name, 'progress_url' => route('client.ssl-inventory.progress', $operation, absolute: false)];
     }
 
     public function setup(Request $request, int $id): JsonResponse
