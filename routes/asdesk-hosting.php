@@ -27,6 +27,7 @@ use App\Http\Controllers\ResellerNavigationController;
 use App\Http\Controllers\ResellerPackageController;
 use App\Http\Controllers\ResellerPortalController;
 use App\Http\Controllers\ResellerSettingsController;
+use App\Http\Controllers\ResellerSslController;
 use App\Http\Controllers\SupportTicketController;
 use App\Http\Middleware\RequireResellerWorkspace;
 use App\Http\Middleware\RespectPanelMaintenance;
@@ -163,6 +164,8 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
             ->whereNumber('ticket')->middleware('throttle:30,1')->name('support.update');
         Route::post('password', [ResellerPortalController::class, 'changePassword'])->middleware('throttle:5,1')->name('password.update');
         Route::post('logout', [AdminSessionController::class, 'destroy'])->withoutMiddleware(RequireResellerWorkspace::class)->name('logout');
+        Route::post('ssl', [ResellerSslController::class, 'store'])
+            ->middleware('throttle:30,1')->name('ssl.store');
         $workspaceSections = ['nameservers', 'ip', 'domains', 'dns', 'ssl', 'backups', 'operations', 'profile'];
         Route::get('{section}', [ResellerPortalController::class, 'workspace'])
             ->whereIn('section', $workspaceSections)->name('workspace.show');

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sqlite3
 import unittest
+from unittest.mock import patch
 
 scope_path = Path(__file__).resolve().parents[2] / 'server-agent' / 'mail_scope.py'
 spec = importlib.util.spec_from_file_location('reseller_worker_scope', scope_path)
@@ -31,7 +32,8 @@ class Database:
         """)
 
     def sql(self, query):
-        return str(self.connection.execute(query).fetchone()[0])
+        row = self.connection.execute(query).fetchone()
+        return str(row[0]) if row else ""
 
     @staticmethod
     def sql_text(value):
@@ -110,3 +112,42 @@ class ResellerWorkerScopeTest(unittest.TestCase):
             UPDATE hosting_accounts SET reseller_id=6 WHERE id=10;
         """)
         self.assertFalse(scope.authorized_reseller(database, 1, 10, 'backup'))
+
+    def test_certificate_worker_checks_current_scope_and_rejects_cross_website_references(self):
+        database = Database()
+        self.addCleanup(database.connection.close)
+        database.connection.executescript("""
+            ALTER TABLE hosting_accounts ADD COLUMN primary_domain TEXT;
+            UPDATE hosting_accounts SET primary_domain='assigned.example.net' WHERE id=10;
+            CREATE TABLE hosting_domains (id INT, hosting_account_id INT, name TEXT, kind TEXT, status TEXT);
+            INSERT INTO hosting_domains VALUES (30, 10, 'addon.example.net', 'addon', 'active'),
+                (31, 11, 'other.example.net', 'addon', 'active');
+            CREATE TABLE server_settings_operations (id INT, requested_by INT, action TEXT, status TEXT, payload TEXT);
+        """)
+        database.trusted_chain = lambda path: None
+        worker_path = scope_path.with_name('server_settings.py')
+        spec = importlib.util.spec_from_file_location('certificate_worker_scope', worker_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        worker = module.Worker.__new__(module.Worker)
+        worker.a = database
+        delegated = {'reseller_account': 10, 'reseller_target': 'site-30', 'reseller_hostname': 'addon.example.net'}
+        database.connection.execute('INSERT INTO server_settings_operations VALUES (?, ?, ?, ?, ?)',
+                                    (20, 1, 'ssl_generate', 'succeeded', json.dumps(delegated)))
+        with patch.object(module, 'ROOT', scope_path.parent):
+            generation = {**delegated, 'hostname': 'addon.example.net', 'kind': 'csr'}
+            self.assertEqual(worker.authorize_reseller_certificate(1, 'ssl_generate', generation),
+                             {'hostname': 'addon.example.net', 'kind': 'csr'})
+            preview = {**delegated, 'target': 'site-30', 'source': 'generated', 'generated': 20}
+            self.assertEqual(worker.authorize_reseller_certificate(1, 'ssl_preview', preview),
+                             {'target': 'site-30', 'source': 'generated', 'generated': 20})
+            with self.assertRaises(ValueError):
+                worker.authorize_reseller_certificate(1, 'ssl_preview', {**preview, 'target': 'site-31'})
+            with self.assertRaises(ValueError):
+                worker.authorize_reseller_certificate(1, 'ssl_preview', {
+                    **preview, 'target': 'account-10', 'reseller_target': 'account-10',
+                    'reseller_hostname': 'assigned.example.net',
+                })
+            database.connection.execute('UPDATE hosting_accounts SET reseller_id=6 WHERE id=10')
+            with self.assertRaises(ValueError):
+                worker.authorize_reseller_certificate(1, 'ssl_generate', generation)

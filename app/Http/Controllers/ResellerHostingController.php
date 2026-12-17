@@ -87,13 +87,13 @@ class ResellerHostingController extends Controller
         return $dns->export($request, $visibleZone);
     }
 
-    public function ssl(Request $request, int $account, AccountOperationController $operations): RedirectResponse
+    public function ssl(Request $request, int $account, AccountOperationController $operations): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'target' => ['required', 'string', 'regex:/\A(?:account|site)-[1-9][0-9]{0,17}\z/'],
         ]);
         $actor = $request->user()->id;
-        DB::transaction(function () use ($request, $account, $operations, $data, $actor): void {
+        $tracking = DB::transaction(function () use ($request, $account, $operations, $data, $actor): array {
             $hosting = HostingAccount::query()->lockForUpdate()->findOrFail($account);
             $reseller = Reseller::forLogin($request->user(), true);
             abort_unless($hosting->reseller_id === $reseller->id, 404);
@@ -120,28 +120,37 @@ class ResellerHostingController extends Controller
                 if (DB::table('server_settings_operations')->whereIn('status', ['queued', 'running'])->exists()) {
                     throw ValidationException::withMessages(['target' => 'A server operation is in progress. Try again after it finishes.']);
                 }
-                DB::table('server_settings_operations')->insert([
+                $operationId = DB::table('server_settings_operations')->insertGetId([
                     'requested_by' => $actor, 'action' => 'ssl_website_renew', 'status' => 'queued', 'stage' => 'queued',
                     'message' => 'Waiting for certificate renewal verification.',
                     'payload' => json_encode(['target' => $data['target'], 'reseller_account' => $account], JSON_THROW_ON_ERROR),
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
                 WorkerWake::afterCommit('server-settings');
+                $queue = 'server';
             } elseif ($kind === 'account') {
-                $operations->enqueueDelegatedSsl($hosting, $actor);
+                $operationId = $operations->enqueueDelegatedSsl($hosting, $actor)->id;
+                $queue = 'account';
             } else {
-                DomainOperation::query()->create([
+                $operationId = DomainOperation::query()->create([
                     'hosting_domain_id' => $target->id, 'domain_name' => $target->name, 'action' => 'ssl',
                     'status' => 'queued', 'stage' => 'queued', 'message' => 'Waiting for the certificate worker.', 'requested_by' => $actor,
                     'payload' => [
                         'before' => $target->only(['id', 'hosting_account_id', 'name', 'kind', 'document_root', 'php_version', 'ssl_requested', 'parent_domain']),
                         'changes' => ['reseller_account' => $account], 'confirmation' => '',
                     ],
-                ]);
+                ])->id;
                 WorkerWake::afterCommit('domains');
+                $queue = 'domain';
             }
             $reseller->record($actor, 'SSL operation queued for '.$data['target'].' on '.$hosting->username);
+
+            return ['queue' => $queue, 'operation' => $operationId, 'account' => $account];
         }, 3);
+
+        if ($request->expectsJson()) {
+            return response()->json(['progress_url' => route('reseller.workspace.show', ['section' => 'ssl', ...$tracking], absolute: false)], 202);
+        }
 
         return to_route('reseller.hosting.show', ['account' => $account, 'tab' => 'ssl'])->with('status', 'SSL operation queued.');
     }

@@ -51,24 +51,24 @@ class ResellerPortalController extends Controller
         return redirect()->to($url.($query !== null ? '?'.$query : ''), 301);
     }
 
-    public function workspace(Request $request, string $section): View
+    public function workspace(Request $request, string $section, ResellerSslController $ssl): View|JsonResponse
     {
         $reseller = Reseller::forLogin($request->user());
         if (in_array($section, ['domains', 'dns'], true)) {
             return $this->domainsAndDns($request, $reseller, $section);
         }
 
+        if ($section === 'ssl') {
+            return $ssl->show($request, $reseller);
+        }
+
         $data = ['reseller' => $reseller];
         $view = $section;
-        if (in_array($section, ['ssl', 'ip'], true)) {
+        if ($section === 'ip') {
             $data['accounts'] = $reseller->accounts()->orderBy('username')->paginate(20)->withQueryString();
         }
 
-        if ($section === 'ssl') {
-            $view = 'certificates';
-            $data['tab'] = $section;
-            $data['label'] = strtoupper($section);
-        } elseif ($section === 'ip') {
+        if ($section === 'ip') {
             $data['sharedIp'] = json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true)['primary_ip'] ?? null;
             $data['dedicatedIps'] = DB::table('dedicated_hosting_ips')->where('reseller_id', $reseller->id)->orderBy('address')->get();
         } elseif ($section === 'operations') {

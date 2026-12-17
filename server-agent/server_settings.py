@@ -1140,6 +1140,68 @@ class Worker:
             except Exception as error:
                 print(f'Retired config cleanup {identifier}: {error}', file=sys.stderr, flush=True)
 
+    def authorize_reseller_certificate(self, actor, action, payload):
+        scope_path = ROOT / 'mail_scope.py'
+        self.a.trusted_chain(scope_path)
+        loader = importlib.util.spec_from_file_location('asdesk_ssl_reseller_scope', scope_path)
+        scope = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(scope)
+        account = payload['reseller_account']
+        if not scope.authorized_reseller(self.a, actor, account, 'ssl'):
+            raise ValueError('Reseller certificate authorization changed.')
+        if action == 'client_ssl_inventory':
+            if set(payload) != {'reseller_account'}:
+                raise ValueError('Unexpected certificate refresh payload.')
+            return {}
+
+        target_name = payload.get('target') if action == 'ssl_website_renew' else payload.get('reseller_target')
+        target = re.fullmatch(r'(account|site)-([1-9][0-9]{0,17})', str(target_name))
+        if not target:
+            raise ValueError('Invalid reseller certificate target.')
+        kind, identifier = target.groups()
+        if kind == 'account':
+            if int(identifier) != account:
+                raise ValueError('Certificate target is outside the assigned account.')
+            hostname = self.a.sql('SELECT primary_domain FROM hosting_accounts WHERE id=' + identifier)
+        else:
+            statuses = "'active'" if action == 'ssl_website_renew' else "'active','ssl_pending','dns_pending'"
+            hostname = self.a.sql("SELECT name FROM hosting_domains WHERE id=" + identifier
+                                  + " AND hosting_account_id=" + str(account)
+                                  + " AND kind IN ('addon','subdomain') AND status IN (" + statuses + ")")
+        if not hostname:
+            raise ValueError('Certificate target is outside the assigned account.')
+        if action != 'ssl_website_renew':
+            keys = ('reseller_account', 'reseller_target', 'reseller_hostname')
+            if payload.get('reseller_hostname') != hostname:
+                raise ValueError('The certificate hostname has changed.')
+            if action == 'ssl_generate':
+                if payload.get('hostname') != hostname:
+                    raise ValueError('Invalid certificate hostname.')
+            else:
+                preview = action == 'ssl_preview'
+                key = 'generated' if preview else 'review'
+                reference = payload.get(key)
+                if type(reference) is not int or not 1 <= reference < 10**18:
+                    raise ValueError('Invalid certificate reference.')
+                expected = 'ssl_generate' if preview else 'ssl_preview'
+                raw = self.a.sql("SELECT payload FROM server_settings_operations WHERE id=" + str(reference)
+                                 + " AND requested_by=" + str(actor) + " AND status='succeeded' AND action="
+                                 + self.a.sql_text(expected))
+                previous = json.loads(raw) if raw else {}
+                if any(previous.get(key) != payload.get(key) for key in keys):
+                    raise ValueError('Certificate reference belongs to a different website.')
+                if preview and (payload.get('target') != target_name or payload.get('source') != 'generated'):
+                    raise ValueError('Invalid certificate preview target.')
+                if not preview and (previous.get('target') != target_name or previous.get('source') != 'generated'):
+                    raise ValueError('Invalid certificate installation target.')
+                if not preview:
+                    review = self.ssl_workspace().reference(self, reference, 'ssl_preview', recent=True) / 'review.json'
+                    self.a.root_owned(review, True)
+                    if json.loads(review.read_text()).get('target') != target_name:
+                        raise ValueError('The reviewed certificate belongs to a different website.')
+        return {key: value for key, value in payload.items()
+                if key not in ('reseller_account', 'reseller_target', 'reseller_hostname')}
+
     def dispatch(self, allow_mutations=True):
         self.a.sql("UPDATE server_settings_operations SET result=NULL WHERE action IN ('web_log_read','web_log_enable','monitoring_log_read','sar_today','sar_yesterday','netdata_read',"
                    "'monit_summary','screen_list','shell_uptime','shell_disk','shell_memory','shell_failed_units',"
@@ -1311,31 +1373,17 @@ class Worker:
                 loader.loader.exec_module(client_redirects)
                 candidate = self.operation['payload']
                 client_redirects.resolve(self, json.loads(candidate) if isinstance(candidate, str) else candidate)
-            elif self.operation['action'] == 'client_ssl_inventory':
-                if type(actor) is not int or actor<1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=0 AND is_active=1')!='1':
-                    raise ValueError('Requesting client is no longer authorized.')
-            elif self.operation['action'] == 'ssl_website_renew':
+            elif self.operation['action'] in ('client_ssl_inventory', 'ssl_website_renew', 'ssl_generate', 'ssl_preview', 'ssl_install'):
+                action = self.operation['action']
                 candidate = self.operation['payload']
                 candidate = json.loads(candidate) if isinstance(candidate, str) else candidate
                 if not isinstance(candidate, dict):
-                    raise ValueError('Invalid renewal request.')
+                    raise ValueError('Invalid certificate request.')
                 if 'reseller_account' in candidate:
-                    scope_path = ROOT / 'mail_scope.py'
-                    self.a.trusted_chain(scope_path)
-                    loader = importlib.util.spec_from_file_location('asdesk_ssl_reseller_scope', scope_path)
-                    scope = importlib.util.module_from_spec(loader)
-                    loader.loader.exec_module(scope)
-                    account = candidate['reseller_account']
-                    target = re.fullmatch(r'(account|site)-([1-9][0-9]{0,17})', str(candidate.get('target', '')))
-                    if not target or not scope.authorized_reseller(self.a, actor, account, 'ssl'):
-                        raise ValueError('Reseller certificate authorization changed.')
-                    kind, identifier = target.groups()
-                    if ((kind == 'account' and int(identifier) != account) or
-                            (kind == 'site' and self.a.sql("SELECT COUNT(*) FROM hosting_domains WHERE id="
-                             + identifier + " AND hosting_account_id=" + str(account)
-                             + " AND kind IN ('addon','subdomain') AND status='active'") != '1')):
-                        raise ValueError('Certificate target is outside the assigned account.')
-                    self.operation['payload'] = {k: v for k, v in candidate.items() if k != 'reseller_account'}
+                    self.operation['payload'] = self.authorize_reseller_certificate(actor, action, candidate)
+                elif action == 'client_ssl_inventory':
+                    if type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=0 AND is_active=1')!='1':
+                        raise ValueError('Requesting client is no longer authorized.')
                 elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':
                     raise ValueError('Requesting administrator is no longer authorized.')
             elif type(actor) is not int or actor < 1 or self.a.sql('SELECT COUNT(*) FROM users WHERE id='+str(actor)+' AND is_admin=1 AND is_active=1') != '1':

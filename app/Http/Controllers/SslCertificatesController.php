@@ -55,7 +55,7 @@ class SslCertificatesController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, array $delegation = []): JsonResponse
     {
         $input = $request->validate([
             'action' => ['required', Rule::in(self::ACTIONS)],
@@ -72,7 +72,7 @@ class SslCertificatesController extends Controller
             'acknowledge' => ['accepted_if:action,ssl_install,ssl_delete,ssl_website_renew,ssl_renew_check'],
         ]);
         $actor = $request->user()->id;
-        $id = DB::transaction(function () use ($input, $actor): int {
+        $id = DB::transaction(function () use ($input, $actor, $delegation): int {
             DB::table('server_settings_states')->insertOrIgnore(['id' => 1, 'facts' => '{}', 'checked_at' => now()->subMinutes(5)]);
             DB::table('server_settings_states')->where('id', 1)->lockForUpdate()->first();
             if (DB::table('server_settings_operations')->whereIn('status', ['queued', 'running'])->exists()) {
@@ -102,7 +102,7 @@ class SslCertificatesController extends Controller
 
             return DB::table('server_settings_operations')->insertGetId([
                 'requested_by' => $actor, 'action' => $action, 'status' => 'queued', 'stage' => 'queued',
-                'message' => 'Waiting for the certificate worker.', 'payload' => json_encode((object) $payload, JSON_THROW_ON_ERROR),
+                'message' => 'Waiting for the certificate worker.', 'payload' => json_encode((object) ($payload + $delegation), JSON_THROW_ON_ERROR),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
