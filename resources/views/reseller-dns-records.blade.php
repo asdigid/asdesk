@@ -6,6 +6,8 @@
     $editable = $canEdit && ! $cleanup;
     $bulkId = 'dns-bulk-'.$zone->id;
     $recordDialogId = 'reseller-dns-record-'.$zone->id;
+    $serverIpv4 = filter_var($sharedIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+        ?: filter_var(parse_url(config('app.url'), PHP_URL_HOST), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
     $deleteDialogId = 'reseller-dns-delete-'.$zone->id;
     $fieldClass = 'mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2';
     $dialogStyle = 'position:fixed;inset:0;margin:auto;width:min(94vw,680px);max-height:90vh;overflow:auto;border:1px solid var(--color-border);border-radius:12px;padding:24px;background:var(--color-surface);color:var(--color-text)';
@@ -216,7 +218,7 @@
 {{ $records->appends(['tab' => 'dns', 'zone' => $zone->name])->links() }}
 
 @if ($editable)
-    <dialog id="{{ $recordDialogId }}" aria-labelledby="{{ $recordDialogId }}-title" class="reseller-dns-dialog" style="{{ $dialogStyle }}">
+    <dialog id="{{ $recordDialogId }}" aria-labelledby="{{ $recordDialogId }}-title" data-server-ipv4="{{ $serverIpv4 }}" class="reseller-dns-dialog reseller-dns-editor" style="{{ $dialogStyle }}">
         <form method="POST" action="{{ $endpoint }}">
             @csrf
             <input type="hidden" name="revision" value="{{ $zone->revision }}">
@@ -236,15 +238,16 @@
                     </select>
                 </label>
                 <label class="text-sm">TTL (seconds)
-                    <input name="ttl" required type="number" min="60" max="604800" value="3600" class="{{ $fieldClass }}">
+                    <input name="ttl" required type="number" min="60" max="604800" value="300" class="{{ $fieldClass }}">
                 </label>
             </div>
             <label class="mt-4 block text-sm">Value (DNS record data)
-                <textarea name="value" required maxlength="8192" rows="3" class="{{ $fieldClass }} font-mono"></textarea>
+                <textarea name="value" required maxlength="8192" rows="3" aria-describedby="{{ $recordDialogId }}-example" class="{{ $fieldClass }} font-mono"></textarea>
             </label>
-            <p class="mt-2 text-xs">Use a trailing dot for external hostnames. Enclose TXT values in double quotes. Long TXT values can use multiple quoted chunks.</p>
+            <p id="{{ $recordDialogId }}-example" data-dns-example aria-live="polite" class="mt-2 break-all text-xs">{{ $serverIpv4 ? 'Example: '.$serverIpv4 : 'Example: 192.0.2.10' }}</p>
+            <p class="mt-2 text-xs">Use a trailing dot for external hostnames. Enclose TXT values in double quotes. Long TXT values can use multiple quoted chunks. TTL controls resolver cache duration.</p>
             <div class="mt-5 flex flex-wrap gap-3">
-                <button type="submit" data-dns-save>Add Record</button>
+                <button type="submit" data-dns-save>Queue Change</button>
                 <button type="button" data-dns-delete-current hidden style="{{ $deleteStyle }}">Delete Record</button>
                 <button type="button" data-dns-close>Cancel</button>
             </div>
@@ -271,6 +274,9 @@
     <style>
         .reseller-dns-dialog::backdrop { background: color-mix(in srgb, var(--color-overlay) 45%, transparent); }
         .reseller-dns-dialog [hidden] { display: none !important; }
+        #customer-content .reseller-dns-editor { padding: 1rem !important; }
+        #customer-content .reseller-dns-editor form > .grid { margin-top: .75rem; gap: .625rem; }
+        #customer-content .reseller-dns-editor .asdig-dialog-close { min-width: 2rem; min-height: 2rem; border: 0; padding: 0 .375rem; font-size: 1.125rem; }
     </style>
     @once
         <script>
@@ -284,6 +290,19 @@
             const zoneSection = editor.closest('[data-reseller-zone]');
             const fields = editor.querySelector('form').elements;
             const deleteCurrent = editor.querySelector('[data-dns-delete-current]');
+            const examples = {
+                A: editor.dataset.serverIpv4 || '192.0.2.10',
+                AAAA: '2001:db8::1',
+                CNAME: 'target.example.com.',
+                MX: '10 mail.example.com.',
+                TXT: '"example verification text"',
+                CAA: '0 issue "letsencrypt.org"',
+                SRV: '10 5 443 service.example.com.',
+            };
+            function updateExample() {
+                editor.querySelector('[data-dns-example]').textContent = 'Example: ' + examples[fields.type.value];
+            }
+            fields.type.addEventListener('change', updateExample);
             let currentRecord = null;
 
             function openEditor(record) {
@@ -292,10 +311,10 @@
                 fields.record_id.value = record?.id ?? '';
                 fields.name.value = record?.name ?? '';
                 fields.type.value = record?.type ?? 'A';
-                fields.ttl.value = record?.ttl ?? 3600;
+                fields.ttl.value = record?.ttl ?? 300;
                 fields.value.value = record?.value ?? '';
                 editor.querySelector('h2').textContent = record ? 'Edit DNS Record' : 'Add DNS Record';
-                editor.querySelector('[data-dns-save]').textContent = record ? 'Queue Change' : 'Add Record';
+                updateExample();
                 deleteCurrent.hidden = !record;
                 editor.showModal();
             }
