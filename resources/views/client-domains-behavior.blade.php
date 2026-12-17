@@ -177,6 +177,9 @@ let debounce;
 document.addEventListener('change',e=>{if(e.target.closest('[data-client-domain-filter]'))e.target.form.requestSubmit();if(e.target.closest('[data-client-domain-create]')){dirty=true;syncCreate();}});
 document.addEventListener('input',e=>{if(e.target.matches('[data-client-path-input]')){e.target.dataset.custom='true';dirty=true;}if(e.target.closest('[data-client-domain-create]'))syncCreate();if(e.target.matches('[data-client-domain-filter] input[name=q]')){clearTimeout(debounce);debounce=setTimeout(()=>{const form=document.querySelector('[data-client-domain-filter]');form?.requestSubmit();},450);}});
 document.addEventListener('submit',async e=>{const form=e.target;if(form.matches('[data-client-domain-filter]')){e.preventDefault();clearTimeout(debounce);const url=new URL(form.getAttribute('action'),location.href);url.search=new URLSearchParams(new FormData(form)).toString();await listing(url,true,true);return;}if(!form.matches('[data-client-domain-create],[data-client-domain-operation]'))return;e.preventDefault();if(submitting)return;submitting=true;const submitted=new FormData(form);form.querySelectorAll('button').forEach(b=>b.disabled=true);try{message('');const result=await json(form.getAttribute('action'),{method:'POST',body:submitted});dirty=false;openDomainProgress();track(result.progress_url,false);}catch(err){message(err.message);}finally{submitting=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);}});
+document.addEventListener('asdig-client-dns-refresh', () => {
+    if (document.querySelector('.client-dns')) void listing(currentList(), false);
+});
 window.addEventListener('popstate',()=>listing(currentList(),false));
 })();
 </script>

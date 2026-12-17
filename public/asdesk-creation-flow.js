@@ -22,6 +22,15 @@
             return operation ? {kind: 'account-operation', id: Number(operation[1]), reseller: true, account, endpoint: candidate.pathname + candidate.search}
                 : {kind: 'account', id: account, reseller: true, endpoint: candidate.pathname};
         }
+        const resellerDns = /^\/reseller\/hosting\/[1-9][0-9]*\/dns\/[1-9][0-9]*$/.test(candidate.pathname);
+        if (resellerDns) {
+            const operation = /^\?operation=([1-9][0-9]*)$/.exec(candidate.search);
+            const zoneURL = new URL(candidate.href);
+            zoneURL.search = '';
+            checkedURL(zoneURL.href, /^\/reseller\/hosting\/[1-9][0-9]*\/dns\/[1-9][0-9]*$/);
+            if (!operation || candidate.hash) throw Error('Unexpected DNS progress URL.');
+            return {kind: 'dns-operation', id: Number(operation[1]), reseller: true, endpoint: candidate.pathname + candidate.search};
+        }
         const resellerDomain = /^\/reseller\/(domains|domain-operations)\/([1-9][0-9]*)$/.exec(candidate.pathname);
         if (resellerDomain) {
             checkedURL(value, /^\/reseller\/(domains|domain-operations)\/[1-9][0-9]*$/);

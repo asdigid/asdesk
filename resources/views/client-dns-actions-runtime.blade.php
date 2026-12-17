@@ -17,10 +17,16 @@ let dialog, opener;
 function close(){if(dialog?.dataset.busy==='true')return;dialog?.close();dialog?.remove();opener?.focus();}
 function open(button,row){
 const root=button.closest('.client-dns'),template=root?.querySelector('[data-dns-editor-template]');if(!template)return;
-close();opener=button;dialog=document.createElement('dialog');dialog.className='client-domain-modal';dialog.setAttribute('aria-label',row?'Edit DNS record':'Add DNS record');
-const heading=document.createElement('h2');heading.textContent=row?'Edit DNS record':'Add DNS record';dialog.append(heading,template.content.cloneNode(true));document.body.append(dialog);
+close();opener=button;dialog=document.createElement('dialog');dialog.className='client-domain-modal client-dns-record-modal';dialog.setAttribute('aria-labelledby','client-dns-record-title');
+const header=document.createElement('header'), heading=document.createElement('h2'), dismiss=document.createElement('button');
+heading.id='client-dns-record-title';heading.textContent=row?'Edit DNS Record':'Add DNS Record';
+dismiss.type='button';dismiss.textContent='×';dismiss.setAttribute('aria-label','Close DNS editor');dismiss.addEventListener('click',close);
+header.append(heading,dismiss);dialog.append(header,template.content.cloneNode(true));document.body.append(dialog);
 const form=dialog.querySelector('form');if(row){for(const key of ['name','type','ttl','value'])form.elements[key].value=row[key];form.elements.record_id.value=row.id;}
 else{form.elements.action.value='add';form.querySelector('[data-dns-delete]').hidden=true;}
+const examples={A:form.dataset.serverIpv4||'192.0.2.10',AAAA:'2001:db8::1',CNAME:'target.example.com.',MX:'10 mail.example.com.',TXT:'"example verification text"',CAA:'0 issue "letsencrypt.org"',SRV:'10 5 443 service.example.com.'};
+const showExample=()=>{form.querySelector('[data-dns-example]').textContent='Example: '+examples[form.elements.type.value];};
+form.elements.type.addEventListener('change',showExample);showExample();
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.showModal();form.elements.name.focus();
 }
 function updateSelection(root) {
@@ -118,7 +124,7 @@ queued=true;
 for(let attempt=0;attempt<180;attempt++){
 await new Promise(resolve=>setTimeout(resolve,2000));const result=await dnsJson(body.progress_url);status.textContent=result.message;
 if(result.status==='failed')throw Error(result.message);
-if(result.status==='completed'){form.querySelector('[data-dns-editor-progress]').value=1;form.querySelector('[data-dns-editor-progress]').max=1;dialog.dataset.busy='false';form.dataset.completed='true';form.querySelectorAll('button').forEach(button=>{button.hidden=true;});const done=document.createElement('button');done.type='button';done.textContent='Done';done.onclick=()=>{close();const link=document.querySelector('.client-dns [data-dns-refresh]');if(link){link.click();}else location.reload();};form.append(done);return;}
+if(result.status==='completed'){form.querySelector('[data-dns-editor-progress]').value=1;form.querySelector('[data-dns-editor-progress]').max=1;dialog.dataset.busy='false';form.dataset.completed='true';form.querySelectorAll('button').forEach(button=>{button.hidden=true;});const done=document.createElement('button');done.type='button';done.textContent='Done';done.onclick=close;form.append(done);document.dispatchEvent(new Event('asdig-client-dns-refresh'));return;}
 }throw Error('Still processing. Refresh the zone before retrying.');
 }catch(error){form.querySelector('[data-dns-editor-progress]').hidden=true;status.textContent=error.message;dialog.dataset.busy='false';if(queued){form.querySelector('[data-dns-cancel]').disabled=false;form.querySelector('[data-dns-cancel]').textContent='Close';}else form.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=false);}
 });

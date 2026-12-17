@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClientDnsController extends Controller
@@ -124,7 +125,10 @@ class ClientDnsController extends Controller
         $page = min((int) ($filters['page'] ?? 1), max(1, (int) ceil($filtered->count() / $perPage)));
         $records = new LengthAwarePaginator($filtered->slice(($page - 1) * $perPage, $perPage)->values(), $filtered->count(), $perPage, $page, ['path' => $request->url(), 'query' => $request->except(['page', 'download'])]);
         $dnsCanEdit = $zone && app(ClientDnsEditorController::class)->canEdit($request, $zone);
-        $data = compact('dnsCanEdit', 'filters', 'accounts', 'dnsZones', 'zone', 'records') + ['canOpenReseller' => $request->user()->canAccessWorkspace('reseller')];
+        $facts = $dnsCanEdit ? json_decode(DB::table('server_settings_states')->where('id', 1)->value('facts') ?? '{}', true) : [];
+        $serverIpv4 = filter_var($facts['primary_ip'] ?? null, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+            ?: filter_var(parse_url(config('app.url'), PHP_URL_HOST), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
+        $data = compact('dnsCanEdit', 'filters', 'accounts', 'dnsZones', 'zone', 'records', 'serverIpv4') + ['canOpenReseller' => $request->user()->canAccessWorkspace('reseller')];
         if ($request->expectsJson()) {
             return response()->json(['html' => view('client-domains-content', $data)->render()])->header('Cache-Control', 'no-store, private');
         }

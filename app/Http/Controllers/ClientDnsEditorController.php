@@ -131,6 +131,12 @@ class ClientDnsEditorController extends Controller
             return $operation;
         });
 
+        if ($delegated && $request->expectsJson()) {
+            return response()->json(['progress_url' => route('reseller.hosting.dns.export', [
+                'account' => $request->route('account'), 'zone' => $visibleZone, 'operation' => $operation->id,
+            ], absolute: false)], 202)->header('Cache-Control', 'no-store, private');
+        }
+
         if ($delegated) {
             return to_route('reseller.hosting.show', ['account' => $request->route('account'), 'tab' => 'dns', 'zone' => $visibleZone->name])
                 ->with('status', 'DNS change queued as operation #'.$operation->id.'.');

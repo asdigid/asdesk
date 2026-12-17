@@ -74,15 +74,23 @@
         <p class="client-domain-note">{{ $dnsCanEdit ? 'SOA, NS and infrastructure records are protected.' : 'Editing is unavailable for this zone. Ask your administrator to review it.' }} Parent zones shared with other accounts are not included.</p>
         @if($dnsCanEdit)
         <template data-dns-editor-template>
-        <form data-dns-edit-form action="{{ route('client.dns-editor.store',$zone->id,absolute:false) }}">@csrf
-        <input type="hidden" name="revision" value="{{ $zone->revision }}"><input type="hidden" name="record_id"><input type="hidden" name="action" value="edit">
-        <p>Zone: <strong>{{ $zone->name }}</strong></p>
-        <div class="client-domain-form-grid"><label>Name<input name="name" required maxlength="254" placeholder="@ or www"></label><label>Type<select name="type">@foreach(['A','AAAA','CNAME','MX','TXT','CAA','SRV'] as $type)<option>{{ $type }}</option>@endforeach</select></label><label>TTL (seconds)<input type="number" name="ttl" value="3600" min="60" max="604800" required></label></div>
-        <label>Value<textarea name="value" required rows="4" maxlength="8192" style="width:100%"></textarea></label>
-        <p class="client-domain-note">MX: priority hostname · SRV: priority weight port hostname · TXT: use double quotes. DNS changes can affect your website and email.</p>
-        <label data-dns-delete-confirm hidden>Type DELETE to remove this record<input name="confirmation" autocomplete="off"></label>
-        <progress data-dns-editor-progress hidden style="width:100%"></progress><div role="status" aria-live="polite" data-dns-editor-status></div>
-        <div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px"><div><button type="submit">Save Record</button> <button type="button" data-dns-cancel>Cancel</button></div><button type="button" data-dns-delete hidden style="color:var(--color-danger)">Delete Record</button></div>
+        <form data-dns-edit-form data-server-ipv4="{{ $serverIpv4 }}" action="{{ route('client.dns-editor.store', $zone->id, absolute: false) }}">@csrf
+            <input type="hidden" name="revision" value="{{ $zone->revision }}"><input type="hidden" name="record_id"><input type="hidden" name="action" value="edit">
+            <div class="client-domain-form-grid">
+                <label>Name<input name="name" required maxlength="254" placeholder="@ or www"></label>
+                <label>Type<select name="type">@foreach (['A','AAAA','CNAME','MX','TXT','CAA','SRV'] as $type)<option>{{ $type }}</option>@endforeach</select></label>
+                <label>TTL (seconds)<input type="number" name="ttl" value="300" min="60" max="604800" required></label>
+            </div>
+            <label class="mt-4 block">Value (DNS record data)<textarea name="value" required rows="3" maxlength="8192" class="mt-2 block w-full font-mono" aria-describedby="client-dns-record-example"></textarea></label>
+            <p id="client-dns-record-example" data-dns-example aria-live="polite" class="mt-2 text-xs"></p>
+            <p class="mt-2 text-xs">Use a trailing dot for external hostnames. Enclose TXT values in double quotes. TTL controls resolver cache duration.</p>
+            <label data-dns-delete-confirm hidden>Type DELETE to remove this record<input name="confirmation" autocomplete="off"></label>
+            <progress data-dns-editor-progress hidden style="width:100%"></progress><div role="status" aria-live="polite" data-dns-editor-status></div>
+            <div class="mt-5 flex flex-wrap gap-3">
+                <button type="submit">Queue Change</button>
+                <button type="button" data-dns-delete hidden style="color:var(--color-danger)">Delete Record</button>
+                <button type="button" data-dns-cancel>Cancel</button>
+            </div>
         </form></template>
         @endif
     @else

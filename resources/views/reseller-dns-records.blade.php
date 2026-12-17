@@ -16,7 +16,7 @@
     $exportFilters = collect($filters)->except(['page', 'per_page'])->all();
     $deleteStyle = 'color:var(--color-danger)';
 @endphp
-<p class="mb-2 text-sm">Last checked {{ $zone->checked_at ? $zone->checked_at->utc()->format('Y-m-d H:i:s').' UTC' : '—' }}</p>
+<p data-dns-checked class="mb-2 text-sm">Last checked {{ $zone->checked_at ? $zone->checked_at->utc()->format('Y-m-d H:i:s').' UTC' : '—' }}</p>
 <p class="mb-2 rounded-lg px-3 py-2 text-sm" style="background:var(--color-surface-subtle)">{{ $zone->message }}</p>
 <style>
     .reseller-dns-filters { display: grid; grid-template-columns: minmax(180px,2fr) repeat(4,minmax(100px,1fr)) auto; gap: 12px; align-items: end; }
@@ -177,7 +177,7 @@
         </details>
     </div>
 </div>
-<div role="region" aria-label="DNS records" tabindex="0" style="max-height:60vh;overflow:auto" class="rounded-xl border border-slate-200">
+<div data-dns-results role="region" aria-label="DNS records" tabindex="0" style="max-height:60vh;overflow:auto" class="rounded-xl border border-slate-200">
     <table class="reseller-dns-table w-full text-left text-sm">
         <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr>
             @if ($editable)<th class="p-4" scope="col"><input type="checkbox" data-dns-select-page aria-label="Select editable records on this page" disabled></th>@endif
@@ -215,7 +215,8 @@
         </tbody>
     </table>
 </div>
-{{ $records->appends(['tab' => 'dns', 'zone' => $zone->name])->links() }}
+<div data-dns-pagination>{{ $records->appends(['tab' => 'dns', 'zone' => $zone->name])->links() }}</div>
+<p data-dns-refresh-status role="status" class="mt-2 text-sm" hidden></p>
 
 @if ($editable)
     <dialog id="{{ $recordDialogId }}" aria-labelledby="{{ $recordDialogId }}-title" data-server-ipv4="{{ $serverIpv4 }}" class="reseller-dns-dialog reseller-dns-editor" style="{{ $dialogStyle }}">
@@ -328,17 +329,14 @@
             }
 
             zoneSection.querySelector('[data-reseller-dns-add]').addEventListener('click', () => openEditor(null));
-            zoneSection.querySelectorAll('[data-reseller-dns-record]').forEach(actions => {
+            zoneSection.addEventListener('click', event => {
+                const actions = event.target.closest('tr')?.querySelector('[data-reseller-dns-record]');
+                if (!actions) return;
                 const record = JSON.parse(actions.dataset.resellerDnsRecord);
-                actions.querySelector('[data-reseller-dns-edit]').addEventListener('click', () => openEditor(record));
-                actions.querySelector('[data-reseller-dns-delete]').addEventListener('click', () => openDeletion(record));
-                actions.closest('tr').addEventListener('click', event => {
-                    if (!event.target.closest('button, a, input, label') && !window.getSelection()?.toString()) {
-                        openEditor(record);
-                    }
-                });
+                if (event.target.closest('[data-reseller-dns-delete]')) openDeletion(record);
+                else if (event.target.closest('[data-reseller-dns-edit]') ||
+                    (!event.target.closest('button, a, input, label') && !window.getSelection()?.toString())) openEditor(record);
             });
-
             deleteCurrent.addEventListener('click', () => openDeletion(currentRecord));
             const batch = document.getElementById(editor.id + '-multiple');
             const batchForm = batch.querySelector('form');
@@ -409,20 +407,20 @@
 
             const bulk = document.getElementById(@json($bulkId) + '-dialog');
             const bulkForm = bulk.querySelector('form');
-            const selectPage = zoneSection.querySelector('[data-dns-select-page]');
+            const selectPage = () => zoneSection.querySelector('[data-dns-select-page]');
             const clearSelection = zoneSection.querySelector('[data-dns-clear-selection]');
             const deleteSelected = zoneSection.querySelector('[data-dns-bulk-delete]');
             const selectionCount = zoneSection.querySelector('[data-dns-selection-count]');
-            const recordBoxes = [...zoneSection.querySelectorAll('[data-dns-select-record]')];
-            const selectedBoxes = () => recordBoxes.filter(box => box.checked);
+            const recordBoxes = () => [...zoneSection.querySelectorAll('[data-dns-select-record]')];
+            const selectedBoxes = () => recordBoxes().filter(box => box.checked);
             const bulkReview = bulk.querySelector('[data-dns-bulk-review]');
             const bulkSubmit = bulk.querySelector('[data-dns-bulk-submit]');
 
             function updateSelection() {
                 const count = selectedBoxes().length;
-                selectPage.disabled = !recordBoxes.length;
-                selectPage.checked = count > 0 && count === recordBoxes.length;
-                selectPage.indeterminate = count > 0 && count < recordBoxes.length;
+                selectPage().disabled = !recordBoxes().length;
+                selectPage().checked = count > 0 && count === recordBoxes().length;
+                selectPage().indeterminate = count > 0 && count < recordBoxes().length;
                 clearSelection.disabled = deleteSelected.disabled = !count;
                 selectionCount.textContent = count + ' selected (this page)';
             }
@@ -432,15 +430,14 @@
                 bulkSubmit.textContent = 'Review Changes';
             }
 
-            selectPage.addEventListener('change', () => {
-                recordBoxes.forEach(box => box.checked = selectPage.checked);
-                updateSelection();
+            zoneSection.addEventListener('change', event => {
+                if (event.target === selectPage()) recordBoxes().forEach(box => box.checked = selectPage().checked);
+                if (event.target.matches('[data-dns-select-page], [data-dns-select-record]')) updateSelection();
             });
             clearSelection.addEventListener('click', () => {
-                recordBoxes.forEach(box => box.checked = false);
+                recordBoxes().forEach(box => box.checked = false);
                 updateSelection();
             });
-            recordBoxes.forEach(box => box.addEventListener('change', updateSelection));
             updateSelection();
 
             deleteSelected.addEventListener('click', () => {
@@ -467,6 +464,72 @@
                 bulkReview.textContent = 'Confirm deletion of the ' + count + ' selected record(s) listed above.';
                 bulkReview.hidden = false;
                 bulkSubmit.textContent = 'Apply Deletion';
+            });
+
+            let submitting = false;
+            let pendingOperation = null;
+            const refreshStatus = zoneSection.querySelector('[data-dns-refresh-status]');
+
+            document.addEventListener('asdig-dns-list-refresh', async event => {
+                if (pendingOperation === null || event.detail?.id !== pendingOperation) return;
+                pendingOperation = null;
+                try {
+                    const response = await fetch(location.href, {cache: 'no-store', redirect: 'error'});
+                    if (!response.ok) throw Error();
+                    const updated = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    const next = [...updated.querySelectorAll('[data-reseller-zone]')]
+                        .find(section => section.dataset.resellerZone === zoneSection.dataset.resellerZone);
+                    const history = updated.querySelector('[data-reseller-dns-history]');
+                    if (history) document.querySelector('[data-reseller-dns-history]').replaceChildren(...history.childNodes);
+                    const revision = next?.querySelector('input[name="revision"]')?.value;
+                    if (!revision || !next.querySelector('[data-dns-results]')) throw Error();
+                    for (const selector of ['[data-dns-results]', '[data-dns-pagination]', '[data-dns-checked]']) {
+                        zoneSection.querySelector(selector).replaceChildren(...next.querySelector(selector).childNodes);
+                    }
+                    for (const field of zoneSection.querySelectorAll('input[name="revision"]')) {
+                        if (event.detail.completed || !field.closest('dialog[open]')) field.value = revision;
+                    }
+                    const zoneText = zoneSection.querySelector('[name="zone_text"]');
+                    if (event.detail.completed || !zoneText.closest('dialog[open]')) {
+                        zoneText.value = next.querySelector('[name="zone_text"]').value;
+                    }
+                    updateSelection();
+                    refreshStatus.hidden = true;
+                    document.dispatchEvent(new CustomEvent('asdig-creation-list-refreshed', {detail: {kind: 'dns-operation'}}));
+                } catch {
+                    refreshStatus.textContent = 'The operation finished. Refresh the page to see the latest DNS records.';
+                    refreshStatus.hidden = false;
+                }
+            });
+
+            zoneSection.addEventListener('submit', async event => {
+                if (!event.target.closest('.reseller-dns-dialog') || event.defaultPrevented || !window.asdigCreationProgress) return;
+                event.preventDefault();
+                if (submitting || pendingOperation !== null) return;
+                const form = event.target;
+                const data = new FormData(form, event.submitter);
+                const status = form.querySelector('[data-dns-submit-status]') ?? document.createElement('p');
+                status.dataset.dnsSubmitStatus = '';
+                status.setAttribute('role', 'status');
+                status.textContent = 'Submitting DNS change…';
+                form.append(status);
+                submitting = true;
+                try {
+                    const response = await fetch(form.action, {method: 'POST', body: data, redirect: 'error', headers: {Accept: 'application/json'}});
+                    const result = await response.json();
+                    if (!response.ok) throw Error(Object.values(result.errors ?? {}).flat().join(' ') || result.message || 'DNS submission failed.');
+                    const progress = new URL(result.progress_url, location.href);
+                    const operation = Number(progress.searchParams.get('operation'));
+                    if (!Number.isSafeInteger(operation) || operation < 1) throw Error('Refresh the page before retrying. The DNS operation may have queued.');
+                    pendingOperation = operation;
+                    window.asdigCreationProgress(progress.href);
+                    status.textContent = '';
+                } catch (error) {
+                    pendingOperation = null;
+                    status.textContent = error.message || 'Could not confirm submission. Refresh the page before retrying.';
+                } finally {
+                    submitting = false;
+                }
             });
 
             zoneSection.querySelectorAll('[data-dns-open]').forEach(button => {

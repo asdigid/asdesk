@@ -5,6 +5,7 @@
     @if ($tab === 'dns')
         <style>
             {!! file_get_contents(public_path('asdesk-account-workspace.css')) !!}
+            {!! file_get_contents(public_path('asdesk-creation-flow.css')) !!}
         </style>
     @endif
     <style>
@@ -72,7 +73,7 @@
             </div>
         </section>
     @endif
-    <section>
+    <section data-reseller-dns-history>
         <h2>Recent operations</h2>
         @forelse ($recentDns->concat($recentIssuance)->concat($recentSsl)->sortByDesc('created_at') as $operation)
             <p class="mb-2">#{{ $operation->id }} · {{ ucfirst($operation->status) }} · {{ $operation->message }}</p>
@@ -81,3 +82,11 @@
         @endforelse
     </section>
 @endsection
+
+@push('scripts')
+    @if ($tab === 'dns')
+        <script>
+            {!! file_get_contents(public_path('asdesk-creation-flow.js')) !!}
+        </script>
+    @endif
+@endpush

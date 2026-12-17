@@ -123,7 +123,7 @@ class ResellerDelegationTest extends TestCase
             ['action' => 'bulk_delete', 'revision' => $zone->revision, 'ids' => [$recordId], 'confirmation' => 'DELETE', 'acknowledge' => '1'],
         ] as $change) {
             DB::table('dns_operations')->where('status', 'queued')->update(['status' => 'succeeded']);
-            $this->postJson($endpoint, $change)->assertRedirect(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $zone->name]));
+            $this->postJson($endpoint, $change)->assertAccepted()->assertJsonStructure(['progress_url']);
             $this->assertDatabaseHas('dns_operations', ['dns_zone_id' => $zone->id, 'action' => $change['action'], 'status' => 'queued']);
         }
 
@@ -186,6 +186,34 @@ class ResellerDelegationTest extends TestCase
         $reseller->forceFill(['privileges' => ['dns_view']])->save();
         $this->get('/reseller/domains/create')->assertForbidden();
         $this->get('/reseller/domains')->assertOk()->assertDontSee('data-domain-add', false);
+    }
+
+    public function test_reseller_can_follow_its_dns_operation_through_completion(): void
+    {
+        $login = User::factory()->create(['is_active' => true, 'is_admin' => false]);
+        $otherLogin = User::factory()->create(['is_active' => true, 'is_admin' => false]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'is_active' => true, 'login_enabled' => true, 'privileges' => ['dns_edit'],
+        ]);
+        $account = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $zone = DnsZone::query()->create([
+            'name' => $account->primary_domain, 'revision' => str_repeat('a', 64), 'editable' => true, 'message' => 'Ready',
+        ]);
+        $params = ['account' => $account, 'zone' => $zone];
+        $submission = $this->actingAs($login)->postJson(route('reseller.hosting.dns.store', $params), [
+            'action' => 'add', 'revision' => $zone->revision, 'name' => 'www', 'type' => 'A', 'ttl' => 300, 'value' => '192.0.2.12',
+        ])->assertAccepted();
+        $operation = DB::table('dns_operations')->sole();
+        $progress = route('reseller.hosting.dns.export', $params + ['operation' => $operation->id], absolute: false);
+
+        $submission->assertJsonPath('progress_url', $progress);
+        $this->getJson($progress)->assertOk()->assertJsonPath('kind', 'dns-operation')->assertJsonPath('status', 'queued');
+        DB::table('dns_operations')->where('id', $operation->id)->update(['status' => 'failed', 'message' => 'DNS validation stopped.']);
+        $this->getJson($progress)->assertOk()->assertJsonPath('failed', true)->assertJsonPath('message', 'DNS validation stopped.');
+        DB::table('dns_operations')->where('id', $operation->id)->update(['status' => 'completed', 'stage' => 'complete']);
+        $this->getJson($progress)->assertOk()->assertJsonPath('completed', true);
+        DB::table('dns_operations')->where('id', $operation->id)->update(['requested_by' => $otherLogin->id]);
+        $this->getJson($progress)->assertNotFound();
     }
 
     public function test_read_only_reseller_can_export_only_their_assigned_dns_zone(): void

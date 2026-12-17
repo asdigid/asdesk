@@ -64,15 +64,25 @@ class ResellerHostingController extends Controller
             'sslTargets', 'certificates', 'recentDns', 'recentSsl', 'recentIssuance', 'dnsEditable', 'sharedIp', 'names', 'dnsListings'));
     }
 
-    public function dnsRecord(Request $request, int $account, int $zone, ClientDnsEditorController $editor): RedirectResponse
+    public function dnsRecord(Request $request, int $account, int $zone, ClientDnsEditorController $editor): JsonResponse|RedirectResponse
     {
         return $editor->store($request, $zone);
     }
 
-    public function exportDns(Request $request, int $account, int $zone, ClientDnsEditorController $editor, DnsZoneController $dns): StreamedResponse
+    public function exportDns(Request $request, int $account, int $zone, ClientDnsEditorController $editor, DnsZoneController $dns): StreamedResponse|JsonResponse
     {
         $visibleZone = $editor->ownedZone($request, $zone);
         abort_unless($editor->zoneIsExclusive($request, $visibleZone), 404);
+
+        if ($request->has('operation')) {
+            $input = $request->validate(['operation' => ['required', 'integer', 'min:1']]);
+            $operation = DnsOperation::query()->where('dns_zone_id', $visibleZone->id)
+                ->where('requested_by', $request->user()->id)
+                ->where('payload->reseller_account', $account)
+                ->findOrFail($input['operation']);
+
+            return $dns->setupProgress($operation);
+        }
 
         return $dns->export($request, $visibleZone);
     }
