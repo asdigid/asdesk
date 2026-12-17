@@ -97,6 +97,9 @@ class ResellerDelegationTest extends TestCase
         $this->actingAs($user)->get('/reseller/operations?status=needs_review')->assertOk()
             ->assertSee('value="accounts:'.$operations[0].'"', false)
             ->assertDontSee('value="accounts:'.$operations[1].'"', false);
+        $this->get('/reseller/operations?detail=accounts:'.$operations[0])->assertOk()->assertSee('Operation #'.$operations[0]);
+        $this->get('/reseller/operations?detail=accounts:'.$operations[1])->assertNotFound();
+        $this->get('/reseller/operations?account='.$other->id)->assertNotFound();
         $this->post('/reseller/operations', [
             'action' => 'resolve', 'selection' => ['accounts:'.$operations[0], 'accounts:'.$operations[1]],
         ])->assertNotFound();

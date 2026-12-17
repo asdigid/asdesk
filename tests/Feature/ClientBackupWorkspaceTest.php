@@ -124,6 +124,13 @@ class ClientBackupWorkspaceTest extends TestCase
         $backup = AccountOperation::query()->where('hosting_account_id', $assigned->id)->sole();
         $this->assertSame(['reseller_backup' => true], $backup->payload['changes']);
         $this->getJson('/reseller/backups?progress='.$backup->id)->assertOk()->assertJsonPath('id', $backup->id);
+        $backup->forceFill(['status' => 'succeeded'])->save();
+        $review = $this->postJson('/reseller/backups', [
+            'page' => 'restore', 'operation' => 'review', 'account' => $assigned->id, 'backup_id' => $backup->id,
+        ])->assertAccepted();
+        $reviewOperation = AccountOperation::findOrFail($review->json('operation_id'));
+        $this->assertSame('restore_review', $reviewOperation->action);
+        $this->assertSame($backup->id, $reviewOperation->payload['changes']['backup_id']);
 
         $reseller->forceFill(['privileges' => []])->save();
         $this->getJson('/reseller/backups?progress='.$backup->id)->assertForbidden();

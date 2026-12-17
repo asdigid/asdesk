@@ -145,6 +145,7 @@ class ResellerPortalController extends Controller
             'status' => 'nullable|in:queued,running,succeeded,completed,failed,needs_review,resolved',
             'q' => 'nullable|string|max:100',
             'account' => 'nullable|integer|min:1',
+            'detail' => 'nullable|string|regex:/\A[a-z]+:[1-9][0-9]{0,17}\z/',
             'per_page' => 'nullable|in:10,20,50',
         ]);
         $failed = $request->boolean('failed_operations');
@@ -154,6 +155,20 @@ class ResellerPortalController extends Controller
         $queries = [];
         $accounts = $reseller->accounts()->orderBy('username')->pluck('username', 'id');
         abort_if(isset($input['account']) && ! $accounts->has((int) $input['account']), 404);
+        $detail = null;
+        if (isset($input['detail'])) {
+            [$detailModule, $id] = explode(':', $input['detail']);
+            abort_unless(isset(self::HISTORY_MODULES[$detailModule]), 404);
+            $detail = $this->accountOperationRows($detailModule, $reseller)->where('operation.id', $id)
+                ->first(['operation.id', 'operation.action', 'operation.status', 'operation.stage', 'operation.created_at', 'operation.updated_at',
+                    'operation.'.self::HISTORY_MODULES[$detailModule][1].' as account_id']);
+            abort_unless($detail, 404);
+            $detail->module = self::HISTORY_MODULES[$detailModule][2];
+            $detail->account = $accounts->get((int) $detail->account_id);
+            $detail->note = DB::table('operation_resolutions')->where('module', $detailModule)
+                ->where('operation_id', $id)->where('resolved_by', $request->user()->id)->value('note');
+        }
+
         foreach ($module ? [$module] : array_keys(self::HISTORY_MODULES) as $key) {
             $accountColumn = 'operation.'.self::HISTORY_MODULES[$key][1];
             $query = $this->accountOperationRows($key, $reseller)
@@ -191,6 +206,7 @@ class ResellerPortalController extends Controller
                 ->paginate((int) ($input['per_page'] ?? 20))->withQueryString(),
             'historyModules' => self::HISTORY_MODULES,
             'historyAccounts' => $accounts,
+            'historyDetail' => $detail,
             'historyFilters' => $input,
             'showFailedOperations' => $failed,
         ];
