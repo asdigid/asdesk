@@ -85,7 +85,7 @@ class ResellerDelegationTest extends TestCase
         $zone->update(['records' => [['id' => str_repeat('b', 64), 'name' => 'www.'.$owned->primary_domain, 'type' => 'A', 'ttl' => 3600, 'value' => '192.0.2.12', 'editable' => true]]]);
         $this->actingAs($login)->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))
             ->assertOk()->assertSee('data-reseller-zone', false)->assertSee('192.0.2.12')
-            ->assertDontSee('Add DNS record')->assertDontSee('Edit or delete');
+            ->assertDontSee('Add Record')->assertDontSee('Edit or delete');
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns', 'zone' => $zone->name, 'type' => 'TXT', 'per_page' => 10]))
             ->assertOk()->assertSee('Cleanup review')->assertSee('No matching records.')->assertDontSee('192.0.2.12');
 
@@ -105,7 +105,7 @@ class ResellerDelegationTest extends TestCase
         $reseller->forceFill(['privileges' => ['dns_edit', 'ssl']])->save();
 
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'dns']))
-            ->assertOk()->assertSee('Add DNS record')->assertSee('Save record')->assertSee('Delete record');
+            ->assertOk()->assertSee('Add Record')->assertSee('Details / Edit')->assertSee('Delete Record');
 
         $this->get(route('reseller.hosting.show', ['account' => $owned, 'tab' => 'ssl']))->assertOk()->assertSee('Request SSL');
         $this->post(route('reseller.hosting.dns.store', ['account' => $owned, 'zone' => $foreignZone]), $record)->assertNotFound();
@@ -186,6 +186,34 @@ class ResellerDelegationTest extends TestCase
         $reseller->forceFill(['privileges' => ['dns_view']])->save();
         $this->get('/reseller/domains/create')->assertForbidden();
         $this->get('/reseller/domains')->assertOk()->assertDontSee('data-domain-add', false);
+    }
+
+    public function test_read_only_reseller_can_export_only_their_assigned_dns_zone(): void
+    {
+        $login = User::factory()->create(['is_active' => true, 'is_admin' => false]);
+        $reseller = Reseller::factory()->create([
+            'login_user_id' => $login->id, 'is_active' => true, 'login_enabled' => true, 'privileges' => ['dns_view'],
+        ]);
+        $owned = HostingAccount::factory()->create(['reseller_id' => $reseller->id, 'status' => 'active']);
+        $other = HostingAccount::factory()->create(['status' => 'active']);
+        $zone = DnsZone::query()->create(['name' => $owned->primary_domain, 'message' => 'Ready', 'records' => [
+            ['name' => 'demo.'.$owned->primary_domain.'.', 'type' => 'TXT', 'ttl' => 300, 'value' => '"export fixture"'],
+            ['name' => $owned->primary_domain.'.', 'type' => 'NS', 'ttl' => 300, 'value' => 'ns.example.net.'],
+        ]]);
+        $foreignZone = DnsZone::query()->create(['name' => $other->primary_domain, 'message' => 'Ready']);
+        $params = ['account' => $owned, 'zone' => $zone];
+
+        $csv = $this->actingAs($login)->get(route('reseller.hosting.dns.export', $params + ['format' => 'csv', 'type' => 'TXT']))
+            ->assertOk()->assertDownload($zone->name.'.csv')->streamedContent();
+        $this->assertStringContainsString('export fixture', $csv);
+        $this->assertStringNotContainsString('ns.example.net.', $csv);
+
+        $text = $this->get(route('reseller.hosting.dns.export', $params + ['format' => 'txt', 'type' => 'TXT']))
+            ->assertOk()->assertDownload($zone->name.'.txt')->streamedContent();
+        $this->assertStringContainsString('ns.example.net.', $text);
+
+        $this->get(route('reseller.hosting.dns.export', ['account' => $owned, 'zone' => $foreignZone, 'format' => 'txt']))
+            ->assertNotFound();
     }
 
     public function test_side_menu_defaults_backup_and_addon_certificate_requests(): void

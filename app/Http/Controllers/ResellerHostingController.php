@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ResellerHostingController extends Controller
 {
@@ -66,6 +67,14 @@ class ResellerHostingController extends Controller
     public function dnsRecord(Request $request, int $account, int $zone, ClientDnsEditorController $editor): RedirectResponse
     {
         return $editor->store($request, $zone);
+    }
+
+    public function exportDns(Request $request, int $account, int $zone, ClientDnsEditorController $editor, DnsZoneController $dns): StreamedResponse
+    {
+        $visibleZone = $editor->ownedZone($request, $zone);
+        abort_unless($editor->zoneIsExclusive($request, $visibleZone), 404);
+
+        return $dns->export($request, $visibleZone);
     }
 
     public function ssl(Request $request, int $account, AccountOperationController $operations): RedirectResponse

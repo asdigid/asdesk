@@ -146,6 +146,8 @@ Route::prefix('reseller')->name('reseller.')->middleware([RespectPanelMaintenanc
         Route::get('/', [ResellerPortalController::class, 'index'])->name('dashboard');
         Route::post('appearance', [ClientSettingsController::class, 'updateResellerAppearance'])->middleware('throttle:10,1')->name('appearance.update');
         Route::get('hosting/{account}', [ResellerHostingController::class, 'show'])->whereNumber('account')->name('hosting.show');
+        Route::get('hosting/{account}/dns/{zone}', [ResellerHostingController::class, 'exportDns'])
+            ->whereNumber(['account', 'zone'])->middleware('throttle:30,1')->name('hosting.dns.export');
         Route::post('hosting/{account}/dns/{zone}', [ResellerHostingController::class, 'dnsRecord'])
             ->whereNumber(['account', 'zone'])->middleware('throttle:20,1')->name('hosting.dns.store');
         Route::post('hosting/{account}/ssl', [ResellerHostingController::class, 'ssl'])

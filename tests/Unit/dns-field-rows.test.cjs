@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const context = {module: {exports: {}}};
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/asdig-dns-advanced.js'), 'utf8'), context);
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/asdesk-dns-advanced.js'), 'utf8'), context);
 const {serializeRows} = context.module.exports;
 const empty = () => ({name: '', type: 'A', ttl: '300', value: ''});
 test('ten initial blank rows are skipped when two records are filled', () => {

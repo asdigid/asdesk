@@ -1,24 +1,36 @@
 @extends('reseller-layout')
-@section('title', $tab === 'dns' ? 'DNS Zones' : 'SSL / TLS')
-@section('content')
-    <header>
-        <a href="{{ route('reseller.accounts.index', absolute: false) }}">← Hosting Accounts</a>
-        @if ($tab === 'dns')<a class="ml-4 underline" href="{{ route('reseller.workspace.show', 'dns', absolute: false) }}">DNS Zones</a>@endif
-        <h1>{{ $hosting->username }} · {{ $hosting->primary_domain }}</h1>
-    </header>
-    <nav aria-label="Account tools" class="flex gap-4">
-        @if ($canDns)<a href="{{ route('reseller.hosting.show', ['account' => $hosting, 'tab' => 'dns']) }}" @if ($tab === 'dns') aria-current="page" @endif>DNS Zones</a>@endif
-        @if ($canSsl)<a href="{{ route('reseller.hosting.show', ['account' => $hosting, 'tab' => 'ssl']) }}" @if ($tab === 'ssl') aria-current="page" @endif>SSL / TLS</a>@endif
-    </nav>
-    @if ($errors->any())
-        <ul role="alert" class="text-red-800">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-    @endif
+@section('title', $tab === 'dns' ? 'DNS Records' : 'SSL / TLS')
+
+@push('head')
     @if ($tab === 'dns')
+        <link rel="stylesheet" href="{{ asset('asdesk-account-workspace.css') }}?v={{ hash_file('sha256', public_path('asdesk-account-workspace.css')) }}">
+    @endif
+    <style>
+        #customer-content .reseller-dns-heading { margin-block: 16px 12px; }
+        #customer-content [data-reseller-zone] { padding: 14px; margin-block: 12px; }
+        #customer-content [data-reseller-zone] > h2 { margin-bottom: 4px; }
+        #customer-content .reseller-dns-table :is(th, td) { padding: 8px 12px; vertical-align: middle; }
+        #customer-content [data-reseller-zone] :is(.reseller-dns-toolbar, .reseller-dns-add-actions, .reseller-dns-table) button { padding: 6px 10px; font-size: .8125rem; }
+        #customer-content [data-reseller-zone] .reseller-dns-toolbar summary { padding: 6px 10px; font-size: .8125rem; }
+    </style>
+@endpush
+
+@section('content')
+    @if ($tab === 'dns')
+        <header class="reseller-dns-heading">
+            <h1 class="text-2xl font-semibold">DNS Records</h1>
+            <p class="mt-1 text-sm" style="color:var(--color-text-secondary)">
+                @if ($dnsEditable->isNotEmpty() && ! request()->boolean('cleanup'))
+                    Click a record to edit it. Add, remove, or export records for your hosting domains.
+                @else
+                    View or export records for your hosting domains.
+                @endif
+            </p>
+        </header>
         @foreach ($names as $name)
             @php($zone = $zones->get($name))
             <section data-reseller-zone="{{ $name }}">
                 <h2>{{ $name }}</h2>
-                @if (session('status'))<p data-zone-feedback>{{ session('status') }}</p>@endif
                 @if ($zone)
                     @include('reseller-dns-records', $dnsListings->get($name) + ['canEdit' => $dnsEditable->contains($name)])
                 @else
@@ -28,6 +40,10 @@
             </section>
         @endforeach
     @else
+        <header class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-2xl font-semibold">SSL / TLS</h1>
+            <a class="rounded-lg border border-slate-200 px-3 py-2 text-sm" href="{{ route('reseller.workspace.show', 'ssl', absolute: false) }}">Back to SSL</a>
+        </header>
         <section>
             <h2>Certificates</h2>
             <div class="overflow-x-auto">

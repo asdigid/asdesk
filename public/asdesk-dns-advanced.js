@@ -19,6 +19,7 @@
     }
     if (typeof module !== 'undefined' && module.exports) module.exports = {serializeRows};
     if (typeof document === 'undefined') return;
+    window.asdigSerializeDnsRows = serializeRows;
     const workspaceSignal = window.asdigWorkspaceSignal?.();
     const onWorkspace = (target, type, listener, options) =>
         target.addEventListener(type, listener, {...options, signal: workspaceSignal});
