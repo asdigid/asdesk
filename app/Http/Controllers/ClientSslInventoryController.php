@@ -32,11 +32,12 @@ class ClientSslInventoryController extends Controller
         return response()->json(['progress_url' => route('client.ssl-inventory.progress', $id, absolute: false)], 202);
     }
 
-    public function progress(Request $request, int $operation): JsonResponse
+    public function progress(Request $request, int $operation, bool $renewalOnly = false): JsonResponse
     {
         $this->authorizeClient($request);
         $row = DB::table('server_settings_operations')->where('id', $operation)
             ->where('requested_by', $request->user()->id)
+            ->when($renewalOnly, fn ($query) => $query->where('action', 'ssl_website_renew'))
             ->where(function ($query) use ($request): void {
                 $query->where('action', 'client_ssl_inventory')
                     ->orWhere(function ($query) use ($request): void {

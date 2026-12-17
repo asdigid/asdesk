@@ -366,7 +366,7 @@ class ClientDomainsController extends Controller
         ]);
         WorkerWake::afterCommit('server-settings');
 
-        return ['name' => $domain->name, 'progress_url' => route('client.ssl-inventory.progress', $operation, absolute: false)];
+        return ['name' => $domain->name, 'progress_url' => route('client.domains.operation-progress', ['id' => $operation, 'type' => 'ssl-renewal'], absolute: false)];
     }
 
     public function setup(Request $request, int $id): JsonResponse
@@ -379,6 +379,10 @@ class ClientDomainsController extends Controller
 
     public function operationProgress(Request $request, int $id): JsonResponse
     {
+        if ($request->query('type') === 'ssl-renewal') {
+            return app(ClientSslInventoryController::class)->progress($request, $id, renewalOnly: true);
+        }
+
         $this->authorizeClient($request);
         $operation = DomainOperation::query()->findOrFail($id);
         $owner = data_get($operation->payload, 'before.hosting_account_id');

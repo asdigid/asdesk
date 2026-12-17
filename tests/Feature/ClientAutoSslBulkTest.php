@@ -84,7 +84,10 @@ class ClientAutoSslBulkTest extends TestCase
             'client_hostname' => $issued->name,
         ], json_decode($operation->payload, true, flags: JSON_THROW_ON_ERROR));
         $progress = $response->json('operations.0.progress_url');
-        $this->getJson($progress)->assertOk()->assertJsonPath('done', false);
+        $this->assertSame('/client/domain-operations/'.$operation->id.'/progress?type=ssl-renewal', $progress);
+        $this->getJson($progress)->assertOk()->assertJsonPath('status', 'queued')->assertJsonPath('done', false);
+        DB::table('server_settings_operations')->where('id', $operation->id)->update(['status' => 'running', 'stage' => 'certificate']);
+        $this->getJson($progress)->assertOk()->assertJsonPath('stage', 'certificate')->assertJsonPath('done', false);
         DB::table('server_settings_operations')->where('id', $operation->id)->update(['status' => 'succeeded']);
         $this->getJson($progress)->assertOk()->assertJsonPath('done', true)->assertJsonPath('failed', false);
         $this->fixture();
