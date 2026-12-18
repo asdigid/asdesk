@@ -256,11 +256,17 @@ return [
         'sidebar_self' => false,
         'icon' => 'M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4',
     ],
+    'migration-overview' => [
+        'sidebar_parent' => 'migration',
+        'label' => 'Migration Overview',
+        'route' => 'admin.migration.index',
+        'matches' => ['admin.migration.index'],
+    ],
     'cwp-migration' => [
         'sidebar_parent' => 'migration',
         'label' => 'CWP Migration',
-        'route' => 'admin.cwp-migration.index',
-        'matches' => ['admin.cwp-migration.*', 'admin.migration.cwp'],
+        'route' => 'admin.migration.cwp',
+        'matches' => ['admin.cwp-migration.*', 'admin.migration.cwp', 'admin.migration.cwp.guide'],
     ],
     'cpanel-migration' => [
         'sidebar_parent' => 'migration',

@@ -59,7 +59,7 @@ class CwpMigrationController extends Controller
         $rules = match ($operation) {
             'plan' => [
                 'archive' => ['required', 'string', 'max:512', 'regex:~\A/root/cwp-migration/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:tar\.gz|tgz|tar)\z~'],
-                'account' => ['required', 'integer', 'min:1'],
+                'account' => ['required', 'integer', 'min:1', Rule::exists('hosting_accounts', 'id')->whereIn('status', ['active', 'ssl_pending', 'suspended'])],
             ],
             'initialize' => [
                 'plan' => ['required', 'integer', 'min:1'],
@@ -128,6 +128,6 @@ class CwpMigrationController extends Controller
             return $identifier;
         });
 
-        return to_route('admin.cwp-migration.index', ['operation' => $identifier]);
+        return to_route('admin.migration.cwp', ['operation' => $identifier]);
     }
 }

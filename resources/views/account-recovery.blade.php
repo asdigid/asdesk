@@ -9,6 +9,7 @@
         <p class="mt-2 text-sm text-slate-600">{{ $native ? 'Verify an ASDesk backup and stage its components in a private directory.' : 'Review a website archive and stage regular files under an existing ASDesk account.' }}</p>
     </div>
     @if ($mode === 'cwp')
+    <a class="text-sm text-blue-700 underline" href="{{ route('admin.migration.cwp', absolute: false) }}">Open CWP Migration</a>
     <section class="space-y-3 rounded-lg border border-slate-200 bg-white p-5 text-sm">
         <h2 class="text-base font-semibold">Run a checkpointed migration</h2>
         <p>Use the archive checksum and paths from the migration plan to prepare a root-owned mode-0600 JSON mapping. The package includes a template and the full step sequence.</p>
@@ -20,7 +21,7 @@
     @endif
     <section class="space-y-4 rounded-lg border border-slate-200 bg-white p-5 text-sm">
         <h2 class="text-base font-semibold">Review the archive</h2>
-        <p>Place the archive in a root-controlled directory on Medina. Use a root-owned file with mode 0600.</p>
+        <p>Place the archive in a root-controlled directory on this server. Use a root-owned file with mode 0600.</p>
         @if ($native)
             <pre class="overflow-x-auto rounded bg-slate-50 p-3"><code>clear
 /usr/bin/python3 /usr/local/libexec/asdig-agent/account_recovery.py native-review /root/account.tar.gz</code></pre>

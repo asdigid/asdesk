@@ -5,14 +5,14 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="font-semibold">Import CWP Backup</h2>
         <div class="flex flex-wrap items-center gap-3 text-xs">
-            <a href="{{ route('admin.cwp-migration.index', $operation ? ['operation' => $operation->id] : []) }}" class="text-blue-700">Refresh backup list</a>
+            <a href="{{ route('admin.migration.cwp', $operation ? ['operation' => $operation->id] : []) }}" class="text-blue-700">Refresh backup list</a>
             <a href="{{ route('admin.hosting-accounts.create') }}" class="text-blue-700">Create destination account</a>
         </div>
     </div>
     <form method="post" action="{{ route('admin.cwp-migration.store') }}" class="flex flex-wrap items-end gap-3">
         @csrf
         <input type="hidden" name="operation" value="plan">
-        <label class="block min-w-0 max-w-full text-sm">Backup on Medina
+        <label class="block min-w-0 max-w-full text-sm">Backup on this server
             <select name="archive" required @disabled(empty($backups)) class="mt-2 block max-w-full rounded-lg border border-slate-300 px-3 py-2">
                 <option value="">Choose backup</option>
                 @foreach ($backups ?? [] as $backup)
@@ -42,11 +42,11 @@
     <section class="mb-4 space-y-1 rounded-xl border border-slate-200 bg-white p-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold">Migration request #{{ $operation->id }} · <span data-cwp-status>{{ ucfirst($operation->status) }}</span></h2>
-            <a href="{{ route('admin.cwp-migration.index', ['operation' => $operation->id]) }}" class="text-sm text-blue-700">Refresh progress</a>
+            <a href="{{ route('admin.migration.cwp', ['operation' => $operation->id]) }}" class="text-sm text-blue-700">Refresh progress</a>
         </div>
         <p role="status" data-cwp-progress class="text-sm">{{ $operation->message }}</p>
         @if (in_array($operation->status, ['queued', 'running'], true))
-            <span data-cwp-poll data-url="{{ route('admin.cwp-migration.index', ['operation' => $operation->id], absolute: false) }}" hidden></span>
+            <span data-cwp-poll data-url="{{ route('admin.migration.cwp', ['operation' => $operation->id], absolute: false) }}" hidden></span>
             @push('scripts')
                 <script src="{{ asset('asdesk-cwp-restore-progress.js') }}" defer></script>
             @endpush
@@ -228,7 +228,7 @@
     </form>
     <ul class="mt-3 space-y-2 text-sm">
         @foreach ($history as $entry)
-            <li><a class="text-blue-700" href="{{ route('admin.cwp-migration.index', ['operation' => $entry->id]) }}">Request #{{ $entry->id }} · {{ $entry->status }}</a> · {{ $entry->message }}</li>
+            <li><a class="text-blue-700" href="{{ route('admin.migration.cwp', ['operation' => $entry->id]) }}">Request #{{ $entry->id }} · {{ $entry->status }}</a> · {{ $entry->message }}</li>
         @endforeach
     </ul>
 </details>
