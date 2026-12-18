@@ -90,6 +90,14 @@
                 credentials: 'same-origin', cache: 'no-store',
                 headers: {Accept: 'text/html'}, signal: controller.signal,
             });
+            if (pending !== controller) return;
+            if (response.redirected) {
+                const destination = new URL(response.url);
+                if (destination.origin === location.origin && /^\/admin\/(?:login|mfa)\/?$/.test(destination.pathname)) {
+                    location.assign(url.href);
+                    return;
+                }
+            }
             if (response.redirected || !response.ok) throw Error('The tab could not be loaded. Check your session and retry.');
             const page = new DOMParser().parseFromString(await response.text(), 'text/html');
             const next = page.getElementById('main-content');

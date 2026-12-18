@@ -86,7 +86,7 @@
     @endif
     <link rel="stylesheet" href="{{ asset('asdesk-soft-progress-navigation.css') }}?v={{ hash_file('sha256', public_path('asdesk-soft-progress-navigation.css')) }}">
     <script src="{{ asset('asdesk-server-file-verification.js') }}?v={{ hash_file('sha256', public_path('asdesk-server-file-verification.js')) }}" defer></script>
-    <script src="/asdesk-workspace-tabs.js?v=backup-scheduled-ajax-2" defer></script>
+    <script src="/asdesk-workspace-tabs.js?v={{ hash_file('sha256', public_path('asdesk-workspace-tabs.js')) }}" defer></script>
     <script src="/asdesk-dns-zone-search.js?v=editor-boot-1" defer></script>
     @if ($workspaceKey === 'resellers')
         <script src="{{ asset('asdesk-reseller-list.js') }}?v=filtered-tables-1" defer></script>
