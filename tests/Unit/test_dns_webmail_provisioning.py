@@ -158,7 +158,7 @@ class WebmailProvisioningTest(unittest.TestCase):
 
     def test_deleted_account_cleanup_removes_known_service_aliases_and_its_parent_delegation(self):
         original = self.canonical() + ''.join(name + '.fia.customer.example. 300 IN A 8.8.8.8\n' for name in ('mail', 'manage', 'webmail')) + 'fia.customer.example. 300 IN NS ns1.provider.example.\n'
-        updated, changed = dns.child_zone_records(original, 'customer.example', 'fia.customer.example', ['ns1.provider.example', 'ns2.provider.example'], '8.8.8.8', True)
+        updated, changed = dns.child_zone_records(original, 'customer.example', 'fia.customer.example', ['ns1.provider.example.', 'ns2.provider.example.'], '8.8.8.8', True)
         self.assertTrue(changed)
         self.assertNotIn('fia.customer.example.', updated)
         self.assertIn('unrelated.customer.example. 300 IN A 1.1.1.1', updated)

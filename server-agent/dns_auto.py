@@ -168,7 +168,7 @@ def child_zone_records(canonical, parent, domain, nameservers, ip=None, remove=F
     if any(kind in ('DNSKEY', 'RRSIG', 'NSEC', 'NSEC3', 'NSEC3PARAM') for _, kind, _ in parsed):
         raise ValueError('Signed parent zones require DNSSEC-aware administration.')
     owner = domain + '.'
-    expected_ns = {hostname(name).lower() + '.' for name in nameservers}
+    expected_ns = {hostname(name.removesuffix('.')).lower() + '.' for name in nameservers}
     wanted = [item for item in parsed if item[0] == owner or item[0].endswith('.' + owner)]
     for name, kind, values in wanted:
         valid_ns = name == owner and kind == 'NS' and len(values) == 1 and values[0].lower() in expected_ns
@@ -420,9 +420,10 @@ class DNS:
         self.backup([change[0]])
         try:
             self.publish_parent(change)
+            self.agent.run(['/usr/sbin/rndc', 'reload', zone])
         except Exception:
             self.atomic(change[0], change[1])
-            self.agent.run(['/usr/sbin/rndc', 'reconfig'])
+            self.agent.run(['/usr/sbin/rndc', 'reload', zone])
             raise
 
     def edit_existing(self, zone, domain, ip, *, address_only=False):
