@@ -1,0 +1,36 @@
+"""Mail operation authorization and mailbox quota policy."""
+import json
+from workspace_scope import authorized_actor
+
+
+CLIENT_ACTIONS = frozenset(['check', 'rdns_check', 'domain_create', 'domain_route', 'domain_delete', 'dkim_prepare', 'dns_check', 'mailbox_create', 'mailbox_password', 'mailbox_quota', 'mailbox_suspend', 'mailbox_resume', 'mailbox_delete', 'mailbox_delegate_update', 'mailbox_delegate_revoke', 'alias_create', 'alias_update', 'alias_delete', 'mailbox_auto_forward', 'mailbox_autoresponder', 'mailbox_explore', 'mailbox_sending_limit'])
+
+def authorize_operation(agent, operation):
+    actor = operation.get("requested_by")
+    if type(actor) is int and 1 <= actor < 10**18 and agent.sql("SELECT COUNT(*) FROM users WHERE id="+str(actor)+" AND is_admin=1 AND is_active=1") == "1":
+        return False
+    if operation.get("action") not in CLIENT_ACTIONS or not authorized_actor(agent,actor,operation.get("hosting_account_id"),client_only=True):
+        raise ValueError("The requesting client no longer has access to this mail operation.")
+    return True
+
+
+def validate_lower_limit(mode, requested, current):
+    if mode == 'inherit' and requested is None:
+        return
+    if mode != 'custom' or type(requested) is not int or not 1 <= requested <= 100000 or type(current) is not int or current < 0 or (current and requested > current):
+        raise ValueError('Clients may only lower the current mailbox sending limit.')
+
+
+def validate_client_quota(registry, snapshot, owner, name, quota_mb):
+    if type(quota_mb) is not int or not 1 <= quota_mb <= 1048576 or not isinstance(snapshot, dict):
+        raise ValueError('Invalid mailbox quota or package settings.')
+    limit = snapshot.get('disk_space_mb', 0)
+    if type(limit) is not int or limit < 0:
+        raise ValueError('The account disk allowance requires administrator review.')
+    quota = quota_mb * 1048576
+    existing = registry.get('mailboxes', {}).get(name, {})
+    if existing.get('owner') == owner and type(existing.get('quota_bytes')) is int and quota <= existing['quota_bytes']:
+        return
+    reserved = sum(row.get('quota_bytes', 0) for key, row in registry.get('mailboxes', {}).items() if row.get('owner') == owner and key != name)
+    if limit and reserved + quota > limit * 1048576:
+        raise ValueError('The mailbox quotas exceed the hosting account disk allowance.')

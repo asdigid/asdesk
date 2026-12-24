@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the ASDesk cPanel migration status
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

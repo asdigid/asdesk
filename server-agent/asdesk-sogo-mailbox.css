@@ -1,0 +1,987 @@
+/* SOGo UI typography, including menus and dialogs attached directly to the body. */
+html, body, button, input, select, textarea, .md-chips {
+    font-family: Arial, system-ui, sans-serif;
+}
+
+/* Angular Material attaches open menus to the body, including nested menus. */
+body:has(> main:is([ui-view="mailboxes"], [ui-view="calendars"], [ui-view="addressbooks"], :has(> [ui-view="message"]))) md-menu-content {
+    padding-block: 4px;
+}
+
+body:has(> main:is([ui-view="mailboxes"], [ui-view="calendars"], [ui-view="addressbooks"], :has(> [ui-view="message"]))) md-menu-content > :is(md-menu-item, md-menu),
+body:has(> main:is([ui-view="mailboxes"], [ui-view="calendars"], [ui-view="addressbooks"], :has(> [ui-view="message"]))) md-menu-content > md-menu-item > md-menu {
+    height: 36px;
+    min-height: 36px;
+}
+
+body:has(> main:is([ui-view="mailboxes"], [ui-view="calendars"], [ui-view="addressbooks"], :has(> [ui-view="message"]))) md-menu-content .md-menu > .md-button {
+    line-height: 36px;
+}
+
+/* Mailbox surfaces and controls. Keep virtual-list geometry and message bodies vendor-owned. */
+main[ui-view="mailboxes"] {
+    --asdesk-mail-navy: #1b365d;
+    --asdesk-mail-navy-hover: #142a49;
+    --asdesk-mail-muted: #50647e;
+    --asdesk-mail-border: #dce5f1;
+    --asdesk-mail-sidebar: #f4f7fb;
+    --asdesk-mail-selected: #e3edf9;
+    --asdesk-mail-row-divider: inset 0 -1px #e7edf5;
+    --asdesk-mail-compose: #245fae;
+}
+
+main[ui-view="mailboxes"] :is(.toolbar-main, #messagesList, #detailView, #detailView > md-content) {
+    background: #fff !important;
+}
+
+main[ui-view="mailboxes"] .toolbar-main {
+    border-bottom-color: var(--asdesk-mail-border);
+    color: var(--asdesk-mail-navy) !important;
+}
+
+main[ui-view="mailboxes"] .toolbar-main .sg-date-today {
+    font-size: 2rem;
+    font-weight: 650;
+}
+
+main[ui-view="mailboxes"] .toolbar-main .sg-date-group {
+    font-size: .6875rem;
+    line-height: 1.25;
+}
+
+main[ui-view="mailboxes"] :is(md-sidenav.md-sidenav-left, md-sidenav.md-sidenav-left > md-content, .sg-account-section, .sg-account-section > md-content) {
+    background: var(--asdesk-mail-sidebar) !important;
+}
+
+main[ui-view="mailboxes"] md-sidenav.md-sidenav-left {
+    border-inline-end: 1px solid var(--asdesk-mail-border);
+}
+
+main[ui-view="mailboxes"] md-sidenav.md-sidenav-left > md-toolbar.sg-padded {
+    margin: 12px 10px 8px;
+    min-height: 0;
+    width: auto;
+    padding: 12px;
+    border: 1px solid var(--asdesk-mail-border);
+    border-radius: 12px;
+    background: #fff !important;
+    box-shadow: 0 2px 6px #1b365d0d;
+}
+
+main[ui-view="mailboxes"] md-sidenav.md-sidenav-left > md-toolbar.sg-padded .sg-md-title {
+    color: var(--asdesk-mail-navy);
+    font-size: .9375rem;
+    font-weight: 700;
+}
+
+main[ui-view="mailboxes"] .sg-account-section > md-list > md-list-item .sg-no-wrap {
+    color: var(--asdesk-mail-navy);
+    font-weight: 700;
+}
+
+main[ui-view="mailboxes"] .sg-mailbox-list-item:hover {
+    background: #edf3fa !important;
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item {
+    box-shadow: var(--asdesk-mail-row-divider);
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item:nth-of-type(even):not(.md-bg, .sg-star-bg) {
+    background-color: #f7f9fc;
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item:not(.md-bg, .sg-star-bg):hover {
+    background-color: #edf3fa;
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item-main :is(h3, h4, p),
+main[ui-view="mailboxes"] .sg-message-list-item-main time {
+    line-height: 1.25;
+}
+
+main[ui-view="mailboxes"] .sg-mailbox-list-item.sg-selected,
+main[ui-view="mailboxes"] .sg-message-list-item.md-accent.md-bg {
+    background: var(--asdesk-mail-selected) !important;
+    color: var(--asdesk-mail-navy) !important;
+    box-shadow: inset 3px 0 var(--asdesk-mail-navy);
+}
+
+[dir="rtl"] main[ui-view="mailboxes"] :is(.sg-mailbox-list-item.sg-selected, .sg-message-list-item.md-accent.md-bg) {
+    box-shadow: inset -3px 0 var(--asdesk-mail-navy);
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item.md-accent.md-bg {
+    box-shadow: inset 3px 0 var(--asdesk-mail-navy), var(--asdesk-mail-row-divider);
+}
+
+[dir="rtl"] main[ui-view="mailboxes"] .sg-message-list-item.md-accent.md-bg {
+    box-shadow: inset -3px 0 var(--asdesk-mail-navy), var(--asdesk-mail-row-divider);
+}
+
+main[ui-view="mailboxes"] :is(.toolbar-main, .sg-mailbox-list-item.sg-selected) md-icon {
+    color: var(--asdesk-mail-navy) !important;
+}
+
+main[ui-view="mailboxes"] #messagesList md-subheader {
+    background: #f7f9fc !important;
+    color: var(--asdesk-mail-muted) !important;
+}
+
+main[ui-view="mailboxes"] #detailView {
+    border-inline-start: 1px solid var(--asdesk-mail-border);
+}
+
+main[ui-view="mailboxes"] #detailView.sg-close > md-content > .sg-md-title {
+    color: var(--asdesk-mail-navy) !important;
+    font-weight: 700;
+    text-align: center;
+}
+
+main[ui-view="mailboxes"] #detailView.sg-close > md-content > .sg-md-title::before {
+    content: "";
+    display: block;
+    width: 112px;
+    height: 94px;
+    margin: 0 auto 16px;
+    background:
+        linear-gradient(33deg, #dbe8fa 49%, transparent 51%) left 19px bottom 18px / 37px 41px no-repeat,
+        linear-gradient(-33deg, #dbe8fa 49%, transparent 51%) right 19px bottom 18px / 37px 41px no-repeat,
+        linear-gradient(#6a8fb9, #6a8fb9) center 33px / 30px 2px no-repeat,
+        linear-gradient(#9bb4d3, #9bb4d3) center 40px / 30px 2px no-repeat,
+        linear-gradient(#fff, #fff) center 24px / 48px 44px no-repeat,
+        linear-gradient(#a5bfdf, #a5bfdf) center bottom 18px / 74px 41px no-repeat,
+        radial-gradient(ellipse, #edf3fa 68%, transparent 70%) center / contain no-repeat;
+}
+
+main[ui-view="mailboxes"] .sg-quota md-progress-linear:not(.md-warn) .md-container {
+    background: #dce5f1 !important;
+}
+
+main[ui-view="mailboxes"] .sg-quota md-progress-linear:not(.md-warn) .md-bar {
+    background: #4e7099 !important;
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item .sg-progress-linear-bottom md-progress-linear .md-container {
+    background: var(--asdesk-mail-selected) !important;
+}
+
+main[ui-view="mailboxes"] .sg-message-list-item .sg-progress-linear-bottom md-progress-linear .md-bar {
+    background: var(--asdesk-mail-compose) !important;
+}
+
+main[ui-view="mailboxes"] :is(.md-button.sg-fab-bottom-center, .sg-fab-bottom-center .md-button.md-fab) {
+    background: var(--asdesk-mail-compose) !important;
+    color: #fff !important;
+}
+
+main[ui-view="mailboxes"] :is(.md-button.sg-fab-bottom-center, .sg-fab-bottom-center .md-button.md-fab):hover {
+    background: var(--asdesk-mail-navy-hover) !important;
+}
+
+main[ui-view="mailboxes"] :is(.toolbar-main .md-button, .sg-fab-bottom-center, .sg-fab-bottom-center .md-button):focus-visible {
+    outline: 2px solid #5076a7;
+    outline-offset: 2px;
+}
+
+#mailEditor.sg-mail-editor {
+    --asdesk-compose-navy: #1b365d;
+    --asdesk-compose-blue: #245fae;
+    --asdesk-compose-line: #dce5f1;
+    --asdesk-compose-surface: #f5f8fc;
+    background: #fff;
+    box-shadow: 0 18px 48px #142a4940;
+}
+
+#mailEditor.sg-mail-editor > form {
+    min-height: 0;
+    overflow: hidden;
+}
+
+#mailEditor.sg-mail-editor > form > md-dialog-content {
+    min-height: 0;
+    overflow-y: auto;
+}
+
+#mailEditor.sg-mail-editor > form > md-toolbar {
+    flex-shrink: 0;
+}
+
+@media (min-width: 600px) {
+    #mailEditor.sg-mail-editor {
+        border-radius: 14px;
+    }
+}
+
+@media (min-width: 600px) and (min-height: 700px) {
+    #mailEditor.sg-mail-editor {
+        height: max(620px, 62dvh);
+        max-height: min(92dvh, calc(100dvh - 24px));
+    }
+
+    #mailEditor.sg-mail-editor > form,
+    #mailEditor.sg-mail-editor > form > md-dialog-content {
+        flex: 1 1 auto;
+    }
+
+    #mailEditor.sg-mail-editor > form > md-dialog-content {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #mailEditor.sg-mail-editor > form > md-dialog-content > header {
+        flex: 0 0 auto;
+    }
+
+    #mailEditor .sg-mail-editor-content,
+    #mailEditor .sg-mail-editor-content :is(sg-ckeditor, .ck-editor, .ck-editor__main) {
+        display: flex;
+        flex: 1 0 auto;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    #mailEditor .sg-mail-editor-content {
+        margin-block-end: 0;
+    }
+
+    #mailEditor .sg-mail-editor-content :is(.ck-editor__editable, .ck-source-editing-area, textarea.plain-text) {
+        flex: 1 0 auto;
+    }
+
+    #mailEditor .sg-mail-editor-content .ck-editor__editable {
+        min-height: 345px !important;
+        margin-block-end: 0 !important;
+    }
+
+    #mailEditor .sg-mail-editor-content textarea.plain-text {
+        min-height: 10.35lh;
+    }
+}
+
+#mailEditor > form > md-toolbar {
+    background: var(--asdesk-compose-navy) !important;
+    color: #fff;
+}
+
+#mailEditor > form > md-toolbar .md-toolbar-tools > .md-button md-icon {
+    color: inherit;
+}
+
+#mailEditor > form > md-toolbar md-autocomplete {
+    flex: 0 1 32rem;
+    min-width: 0;
+    max-width: min(32rem, 100%);
+    border-radius: 8px;
+}
+
+#mailEditor > form > md-toolbar md-autocomplete md-autocomplete-wrap {
+    background: var(--asdesk-compose-surface) !important;
+    border-radius: inherit;
+}
+
+#mailEditor > form > md-toolbar md-autocomplete button[ng-click="$mdAutocompleteCtrl.clear($event)"] {
+    background: var(--asdesk-compose-surface) !important;
+}
+
+#mailEditor > form > md-toolbar md-autocomplete button[ng-click="$mdAutocompleteCtrl.clear($event)"]:hover {
+    background: var(--asdesk-compose-line) !important;
+}
+
+#mailEditor .asdesk-compose-send.md-button:not([disabled]) {
+    background: var(--asdesk-compose-blue);
+    color: #fff;
+    border-radius: 8px;
+}
+
+#mailEditor .asdesk-compose-send.md-button:not([disabled]):hover {
+    background: #3173c7;
+}
+
+#mailEditor .msg-header-content {
+    min-width: 0;
+    gap: 6px;
+}
+
+#mailEditor > form > md-dialog-content > header.sg-padded {
+    padding-block-start: 10px;
+}
+
+#mailEditor .asdig-compose-contacts {
+    display: block;
+    margin: 0 0 8px auto;
+    padding: 6px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    background: #fff;
+    color: #2563eb;
+    cursor: pointer;
+    font: inherit;
+}
+.asdig-contact-picker {
+    box-sizing: border-box;
+    width: min(560px, 94vw);
+    max-height: 85vh;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 24px;
+    background: #fff;
+    color: #334155;
+    font: 14px/1.5 Arial, sans-serif;
+}
+.asdig-contact-picker::backdrop { background: rgba(15, 23, 42, .45); }
+.asdig-contact-picker h2 { margin: 0 0 8px; font-size: 18px; }
+.asdig-contact-picker label { display: block; margin-top: 12px; }
+.asdig-contact-picker input, .asdig-contact-picker select {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font: inherit;
+}
+.asdig-contact-picker button {
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 8px 12px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font: inherit;
+    cursor: pointer;
+}
+.asdig-contact-picker .asdig-contact-result { display: block; width: 100%; margin: 6px 0; text-align: left; overflow-wrap: anywhere; }
+.asdig-contact-picker :focus-visible, #mailEditor .asdig-compose-contacts:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+.asdig-add-contact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    margin-inline-start: 6px;
+    padding: 0;
+    width: 18px;
+    height: 18px;
+    border: 0;
+    border-radius: 50%;
+    background: #2563eb;
+    color: #ffffff;
+    font: 700 16px/1 Arial, system-ui, sans-serif;
+    cursor: pointer;
+}
+.asdig-add-contact:hover { background: #1d4ed8; }
+.asdig-add-contact svg { width: 12px; height: 12px; }
+.asdig-add-contact:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.asdig-contact-picker button:disabled { opacity: .5; cursor: default; }
+
+#mailEditor .msg-header-content:has(> .asdig-compose-contacts) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+#mailEditor .msg-header-content > :is(.pseudo-input-container, md-input-container) {
+    grid-column: 1 / -1;
+}
+
+#mailEditor .msg-header-content:has(> .asdig-compose-contacts) > .pseudo-input-container:has(> md-chips[ng-model="editor.message.editable.to"]) {
+    grid-area: 1 / 1;
+}
+
+#mailEditor .msg-header-content > .asdig-compose-contacts {
+    grid-area: 1 / 2;
+    align-self: center;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    border-color: var(--asdesk-compose-line);
+    background: var(--asdesk-compose-surface);
+    color: var(--asdesk-compose-blue);
+    font: 600 13px Arial, system-ui, sans-serif;
+}
+
+#mailEditor .msg-header-content > .asdig-compose-contacts:hover {
+    background: var(--asdesk-compose-line);
+}
+
+#mailEditor :is(md-autocomplete input, .msg-header-content input, .msg-header-content label,
+    .msg-header-content md-chip-template, .msg-header-buttons .md-button,
+    .asdig-compose-contacts, textarea.plain-text, .ck-content) {
+    font-family: Arial, system-ui, sans-serif !important;
+    letter-spacing: normal;
+}
+
+#mailEditor :is(md-autocomplete input, .msg-header-content input, textarea.plain-text, .ck-content) {
+    font-size: 14px;
+}
+
+#mailEditor :is(md-toolbar md-autocomplete input, .msg-header-content input, .msg-header-content label) {
+    font-size: 13px !important;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container:not(.ng-hide),
+#mailEditor .msg-header-content > md-input-container {
+    border: 1px solid var(--asdesk-compose-line);
+    border-radius: 8px;
+    background: var(--asdesk-compose-surface);
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container:not(.ng-hide) {
+    display: grid;
+    grid-template-columns: minmax(3em, max-content) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+    padding: 0 10px;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container > .pseudo-input-label {
+    margin: 0;
+    padding-block: 0;
+    font: 400 13px/20px Arial, system-ui, sans-serif !important;
+    transform: none;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container > md-chips {
+    min-width: 0;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container:has(.asdesk-recipient-buttons > .md-button:not(.ng-hide)) {
+    grid-template-columns: minmax(3em, max-content) minmax(0, 1fr) auto;
+}
+
+#mailEditor .asdesk-recipient-buttons {
+    display: flex;
+    align-items: center;
+    align-self: center;
+}
+
+#mailEditor .asdesk-recipient-buttons:not(:has(> .md-button:not(.ng-hide))) {
+    display: none;
+}
+
+#mailEditor .asdesk-recipient-buttons .md-button {
+    min-width: 0;
+    min-height: 32px;
+    margin: 0;
+    padding-inline: 7px;
+    color: var(--asdesk-compose-blue);
+    font: 600 13px/20px Arial, system-ui, sans-serif;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container .md-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 34px;
+    padding-block: 3px;
+    box-sizing: border-box;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container .md-chips::after {
+    content: none;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container .md-chips md-chip {
+    height: 26px;
+    line-height: 26px;
+    margin: 0;
+    font-size: 13px;
+    padding-inline-start: 8px;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container .md-chip-remove {
+    width: 26px;
+    height: 26px;
+}
+
+#mailEditor.sg-mail-editor .msg-header-content md-chips .md-chips md-chip {
+    background-color: #e8eef6 !important;
+    color: var(--asdesk-compose-navy) !important;
+}
+
+#mailEditor.sg-mail-editor .msg-header-content md-chips .md-chips md-chip:is(.md-focused, :focus-within, :has([aria-selected="true"])) {
+    background-color: #cddff6 !important;
+}
+
+#mailEditor .msg-header-content > .pseudo-input-container .md-chip-input-container {
+    flex: 1 1 9em;
+    min-width: 0;
+    margin: 0;
+    border-color: transparent;
+}
+
+#mailEditor .msg-header-content .md-chip-input-container :is(md-autocomplete, md-autocomplete-wrap, input) {
+    height: 26px;
+    line-height: 26px;
+}
+
+#mailEditor .msg-header-content md-chip .md-chip-content:has(.asdig-add-contact) {
+    display: flex;
+    align-items: center;
+}
+
+#mailEditor .msg-header-content md-chip .asdig-add-contact {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    margin-inline-start: 4px;
+    font-size: 14px;
+}
+
+#mailEditor .msg-header-content > md-input-container {
+    margin: 4px 0 0;
+    padding-inline: 10px;
+}
+
+#mailEditor .msg-header-content > :is(.pseudo-input-container, md-input-container):focus-within {
+    border-color: #668dbd !important;
+}
+
+#mailEditor .msg-header-content input:focus,
+#mailEditor > form > md-toolbar md-autocomplete input:focus {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+#mailEditor .msg-header-content :is(md-chips .md-chips, md-input-container input.md-input) {
+    border-bottom-color: transparent !important;
+    box-shadow: none !important;
+}
+
+#mailEditor .msg-header-content md-input-container.md-input-focused label {
+    color: var(--asdesk-compose-navy) !important;
+}
+
+#mailEditor > form > md-toolbar md-autocomplete:focus-within {
+    outline: 2px solid #a8c4e7;
+}
+
+#mailEditor .sg-mail-editor-content {
+    margin: 0 12px 12px;
+}
+
+#mailEditor .sg-mail-editor-content :is(.cke_chrome, textarea.plain-text) {
+    border: 1px solid var(--asdesk-compose-line);
+    border-radius: 10px;
+}
+
+#mailEditor .sg-mail-editor-content .cke_top {
+    border-radius: 9px 9px 0 0;
+    border-bottom-color: var(--asdesk-compose-line);
+    background: var(--asdesk-compose-surface);
+}
+
+#mailEditor .sg-mail-editor-content textarea.plain-text {
+    padding: 12px;
+}
+
+#mailEditor md-dialog-actions.sg-mail-editor-attachments {
+    border-top-color: var(--asdesk-compose-line);
+    background: var(--asdesk-compose-surface);
+    flex-shrink: 0;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    justify-content: center;
+    padding: 6px 12px;
+}
+
+#mailEditor .sg-mail-editor-attachments > md-chips {
+    flex: 0 0 auto;
+    max-height: min(72px, 12dvh);
+    overflow-y: auto;
+}
+
+#mailEditor .sg-mail-editor-attachments > md-chips:not(:has(md-chip)) {
+    display: none;
+}
+
+#mailEditor .asdesk-compose-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+}
+
+#mailEditor .asdesk-compose-actions .md-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    padding: 0 8px;
+    min-height: 32px;
+    font: 600 13px/20px Arial, system-ui, sans-serif;
+    text-transform: none;
+}
+
+#mailEditor .asdesk-compose-actions .md-button md-icon {
+    margin: 0;
+    color: inherit;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+}
+
+#mailEditor .asdesk-compose-save {
+    margin-inline-start: auto !important;
+}
+
+#mailEditor .asdesk-compose-close {
+    border: 1px solid var(--asdesk-compose-line);
+    border-radius: 8px;
+}
+
+#mailEditor .asdesk-compose-receipt {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 8px;
+    font: 600 13px/20px Arial, system-ui, sans-serif;
+}
+
+#mailEditor .asdesk-compose-receipt > .md-container {
+    position: relative;
+    inset: auto;
+    flex: 0 0 18px;
+    margin: 0;
+    transform: none;
+}
+
+#mailEditor .asdesk-compose-receipt > .md-label {
+    margin: 0;
+}
+
+#mailEditor .asdesk-compose-priority {
+    display: flex;
+    align-items: center;
+    padding: 0;
+}
+
+#mailEditor .asdesk-compose-receipt.md-checked .md-icon {
+    background-color: var(--asdesk-compose-blue);
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"], [ui-view="preferences"]) {
+    --asdesk-organizer-font: Arial, system-ui, sans-serif;
+    --asdesk-organizer-navy: #1b365d;
+    --asdesk-organizer-muted: #50647e;
+    font-family: var(--asdesk-organizer-font);
+    font-size: 14px;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"], [ui-view="preferences"]) :is(
+    h1, h2, h3, h4, p, label, input, textarea, select, .md-button,
+    .md-select-value, .sg-md-title, .sg-md-subhead, .sg-md-body, .sg-md-caption,
+    md-tab-item, md-subheader, md-checkbox .md-label, md-radio-button .md-label
+) {
+    font-family: var(--asdesk-organizer-font);
+    letter-spacing: normal;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) {
+    --asdesk-organizer-surface: #edf3fa;
+    --asdesk-organizer-sidebar: #f4f7fb;
+    --asdesk-organizer-border: #dce5f1;
+    --asdesk-organizer-action: #245fae;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) :is(.toolbar-main, md-sidenav .sg-toolbar, md-sidenav .sg-toolbar-multiple) {
+    background: var(--asdesk-organizer-surface) !important;
+    color: var(--asdesk-organizer-navy) !important;
+    border-bottom: 1px solid var(--asdesk-organizer-border);
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) :is(.toolbar-main, md-sidenav .sg-toolbar, md-sidenav .sg-toolbar-multiple) md-icon {
+    color: var(--asdesk-organizer-muted) !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) md-sidenav.md-sidenav-left {
+    background: var(--asdesk-organizer-sidebar) !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) md-fab-trigger .md-fab {
+    background: var(--asdesk-organizer-action) !important;
+    color: #fff !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) md-fab-trigger .md-fab md-icon {
+    color: inherit !important;
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) .toolbar-main .sg-date-today,
+main[ui-view="preferences"] .sg-date-today {
+    font: 650 32px/1 var(--asdesk-organizer-font);
+    color: var(--asdesk-organizer-navy);
+}
+
+main:is([ui-view="addressbooks"], [ui-view="calendars"]) .toolbar-main .sg-date-group,
+main[ui-view="preferences"] .sg-date-group {
+    font-size: 11px;
+    line-height: 1.25;
+}
+
+body:has(> main[ui-view="preferences"]) md-select-menu md-content {
+    padding-block: 4px;
+}
+
+body:has(> main[ui-view="preferences"]) md-select-menu md-option {
+    height: 36px;
+}
+
+body:has(> main[ui-view="preferences"]) .md-autocomplete-suggestions-container:not(.md-not-found) {
+    /* Add the inset outside the virtual repeat viewport so its row offsets stay aligned. */
+    box-sizing: content-box;
+    border-block: 4px solid transparent;
+}
+
+body:has(> main[ui-view="preferences"]) .md-autocomplete-suggestions:not(.md-2-line, .md-3-line) .md-autocomplete-suggestion {
+    height: 36px;
+    line-height: 36px;
+}
+
+main[ui-view="preferences"] md-content.md-padding:has(> div > md-list input:is([name^="contactCategory_"], [name^="calendarCategory_"])) {
+    padding-block: 8px;
+}
+
+main[ui-view="preferences"] md-list:has(input:is([name^="contactCategory_"], [name^="calendarCategory_"])) {
+    padding-block: 4px;
+}
+
+main[ui-view="preferences"] md-list-item > md-input-container:has(> input:is([name^="contactCategory_"], [name^="calendarCategory_"])) {
+    margin-block: 4px;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] .sg-md-display-2--thin {
+    font: 700 20px/1.3 var(--asdesk-organizer-font);
+    color: var(--asdesk-organizer-navy);
+    overflow-wrap: anywhere;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] .sg-md-display-2-subheader--thin {
+    font: 400 13px/1.4 var(--asdesk-organizer-font);
+    color: var(--asdesk-organizer-muted);
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] .sg-md-title {
+    font-size: 16px;
+    color: var(--asdesk-organizer-navy);
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] :is(.msg-body, input, textarea, .md-select-value) {
+    font-size: 14px;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] :is(.msg-body a, .pseudo-input-field) {
+    font-family: var(--asdesk-organizer-font);
+    overflow-wrap: anywhere;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] .msg-body a {
+    color: #245fae;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] :is(
+    .sg-reversible:has(> .sg-face > md-card > md-card-content > .msg-header),
+    md-card:has(form[name="contactForm"]),
+    md-card:has(> md-card-content > .msg-header)
+) {
+    align-self: stretch;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin-inline: 0;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] md-card:has(form[name="contactForm"]) > md-card-actions {
+    display: none;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] md-card-content:has(> :is(form[name="contactForm"], .msg-header)) {
+    padding: 10px 16px 16px;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] form[name="contactForm"] md-input-container {
+    margin-block: 12px 4px;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] form[name="contactForm"] .md-layout-margin {
+    margin-block: 4px;
+}
+
+main[ui-view="addressbooks"] [ui-view="card"] form[name="contactForm"] .button-label {
+    transform: none;
+    font: 400 13px/18px var(--asdesk-organizer-font);
+    color: var(--asdesk-organizer-muted);
+}
+
+main[ui-view="calendars"] #detailView :is(.sg-md-title, .sg-calendar-day) {
+    font-family: var(--asdesk-organizer-font);
+    font-size: 16px;
+    line-height: 1.3;
+}
+
+main[ui-view="calendars"] #detailView :is(.sg-md-display-2, .sg-md-display-2--thin, .sg-md-display-4) {
+    font: 650 24px/1.2 var(--asdesk-organizer-font);
+}
+
+main[ui-view="calendars"] .toolbar-main {
+    color: var(--asdesk-organizer-navy) !important;
+}
+
+main[ui-view="calendars"] .toolbar-main .md-toolbar-tools {
+    padding-inline: 12px;
+}
+
+main[ui-view="calendars"] md-sidenav .md-subheader-inner,
+main[ui-view="calendars"] [ui-view="listView"] .md-subheader-inner {
+    padding: 6px 12px;
+    font-size: 13px;
+    color: var(--asdesk-organizer-muted);
+}
+
+main[ui-view="calendars"] md-sidenav .sg-calendar-list-item,
+main[ui-view="calendars"] md-sidenav .sg-calendar-list-item .md-list-item-inner {
+    min-height: 40px;
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+main[ui-view="calendars"] [ui-view="listView"] .sg-calendar-date {
+    padding-block: 4px;
+    font: 400 12px/1.3 var(--asdesk-organizer-font);
+}
+
+main[ui-view="calendars"] [ui-view="listView"] .sg-calendar-date .sg-calendar-day {
+    font: 650 20px/1 var(--asdesk-organizer-font);
+}
+
+main[ui-view="calendars"] [ui-view="listView"] sg-calendar-list-event .sg-event {
+    padding-block: 4px;
+    font: 400 14px/1.3 var(--asdesk-organizer-font);
+}
+
+main[ui-view="calendars"] [ui-view="listView"] :is(sg-calendar-list-event .secondary, .sg-section-list .sg-md-body) {
+    font: 400 12px/1.3 var(--asdesk-organizer-font);
+}
+
+main[ui-view="calendars"] [ui-view="listView"] .sg-section-list md-list-item[ng-repeat^="task in"] :is(.sg-tile-content, .md-list-item-inner .sg-tile-content) {
+    padding-block: 4px;
+}
+
+main[ui-view="calendars"] #detailView :is(.dayLabels, .hours .hour, .sg-calendar-tile-header) {
+    font-family: var(--asdesk-organizer-font);
+    font-size: 12px;
+}
+
+main[ui-view="calendars"] #detailView md-toolbar.daysView :is(.sg-md-display-2, .sg-md-display-2--thin, .sg-md-display-4) {
+    font: 650 24px/1.15 var(--asdesk-organizer-font);
+}
+
+md-dialog > form[name="eventForm"] {
+    --asdesk-calendar-form-font: Arial, system-ui, sans-serif;
+    --asdesk-calendar-form-focus: #56779e;
+    --asdesk-calendar-form-label: #365576;
+    font: 400 14px/1.4 var(--asdesk-calendar-form-font);
+}
+
+md-dialog > form[name="eventForm"] > md-toolbar {
+    --asdesk-calendar-form-focus: #a8c4e7;
+    --asdesk-calendar-form-label: #e2edf9;
+    background: #1b365d !important;
+    color: #fff;
+}
+
+md-dialog > form[name="eventForm"] > md-toolbar md-icon {
+    color: inherit;
+}
+
+md-dialog > form[name="eventForm"] > md-toolbar md-input-container:not(.md-input-invalid) :is(label, .md-input) {
+    color: inherit;
+    border-bottom-color: var(--asdesk-calendar-form-focus);
+}
+
+md-dialog > form[name="eventForm"] > .sg-has-form-sections {
+    background: #fff;
+}
+
+md-dialog > form[name="eventForm"] > .sg-has-form-sections > .sg-form-section {
+    margin: 0;
+    padding: 8px 16px;
+    box-shadow: none;
+}
+
+md-dialog > form[name="eventForm"] .sg-form-section + .sg-form-section {
+    border-block-start: 1px solid #dce5f1;
+}
+
+md-dialog > form[name="eventForm"] .sg-form-section md-input-container {
+    margin-block: 12px 4px;
+}
+
+md-dialog > form[name="eventForm"] .sg-form-section :is(md-checkbox, md-radio-group, md-datepicker, .md-layout-margin) {
+    margin-block: 6px;
+}
+
+md-dialog > form[name="eventForm"] :is(
+    input, textarea, select, label, .md-button, .md-select-value,
+    md-checkbox .md-label, md-radio-button .md-label, .md-datepicker-input
+) {
+    font-family: var(--asdesk-calendar-form-font);
+    font-size: 14px;
+    letter-spacing: normal;
+}
+
+md-dialog > form[name="eventForm"] md-toolbar input.md-title {
+    color: inherit;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+md-dialog > form[name="eventForm"] :is(input, textarea, md-select):focus-visible {
+    outline: 1px solid var(--asdesk-calendar-form-focus);
+    outline-offset: 1px;
+}
+
+md-dialog > form[name="eventForm"] md-input-container.md-input-focused .md-input:focus {
+    outline: none;
+}
+
+md-dialog > form[name="eventForm"] md-input-container.md-input-focused:not(.md-input-invalid) :is(.md-input, .md-select-value) {
+    border-bottom-color: var(--asdesk-calendar-form-focus) !important;
+    border-bottom-width: 1px;
+}
+
+md-dialog > form[name="eventForm"] md-input-container.md-input-focused:not(.md-input-invalid) label {
+    color: var(--asdesk-calendar-form-label) !important;
+}
+
+md-dialog > form[name="eventForm"] > md-dialog-actions {
+    min-height: 0;
+    padding-block: 4px;
+}
+
+md-dialog > form[name="eventForm"] > md-dialog-actions .md-button {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: none;
+}
+
+md-dialog > form[name="eventForm"] > md-dialog-actions .md-button.md-primary[type="submit"]:not([disabled]) {
+    background-color: #245fae !important;
+    color: #fff !important;
+    border-radius: 8px;
+}
+
+md-dialog > form[name="eventForm"] > md-dialog-actions .md-button.md-primary[type="submit"]:not([disabled]):is(:hover, .md-focused) {
+    background-color: #3173c7 !important;
+}

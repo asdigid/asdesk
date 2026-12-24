@@ -1,0 +1,14 @@
+[Unit]
+Description=ASDIG client phpMyAdmin SSO request
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 /usr/local/libexec/asdesk-agent/phpmyadmin_sso.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=120
+RuntimeMaxSec=120
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes

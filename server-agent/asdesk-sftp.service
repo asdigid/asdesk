@@ -1,0 +1,16 @@
+[Unit]
+Description=ASDesk restricted SFTP listener
+After=network.target mariadb.service
+Wants=mariadb.service
+RequiresMountsFor=/home /var/lib
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/python3 -Es /usr/local/libexec/asdesk-agent/sftp_access.py restore
+ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/asdesk-sftp-sshd.conf
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/asdesk-sftp-sshd.conf
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

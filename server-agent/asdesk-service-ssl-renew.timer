@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh ASDesk service SSL deployments and renew due certificates
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=30min
+RandomizedDelaySec=60
+Unit=asdesk-service-ssl-renew.service
+
+[Install]
+WantedBy=timers.target

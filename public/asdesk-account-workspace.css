@@ -1,0 +1,326 @@
+dialog.asdig-modal {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    padding: 0;
+    border: 0;
+    background: var(--color-surface);
+    color: var(--color-text);
+    overscroll-behavior: contain;
+}
+dialog.asdig-modal:not([open]) { display: none; }
+dialog.asdig-modal::backdrop { background: color-mix(in srgb, var(--color-overlay) 45%, transparent); }
+@media (min-width: 640px) {
+    dialog.asdig-modal {
+        inset: auto;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(960px, 94vw);
+        max-width: 94vw;
+        height: auto;
+        max-height: 90dvh;
+        border-radius: 1rem;
+        box-shadow: 0 24px 80px color-mix(in srgb, var(--color-shadow) 25%, transparent);
+    }
+    dialog.asdig-modal--bulk { width: min(800px, 94vw); }
+}
+[data-account-column][hidden] { display: none !important; }
+
+/* Shared spacing for account action dialogs. */
+dialog[data-account-action-compact] { --account-action-inset: 1rem; }
+dialog[data-account-action-delete][open]:not(#mobile-navigation) { width: min(44rem, 94vw); }
+dialog[data-account-action-compact] > header {
+    padding: .625rem var(--account-action-inset);
+}
+dialog[data-account-action-compact] [data-action-body] section.p-6 { padding: .875rem; }
+dialog[data-account-action-compact] [data-action-body] .grid.gap-6 { gap: .875rem; }
+dialog[data-account-action-compact] [data-action-body] .space-y-6 > :not(:last-child) { margin-block-end: .875rem; }
+
+[data-action-scroll] { display: contents; }
+
+dialog[data-account-action-compact][open]:not(#mobile-navigation) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+}
+dialog[data-account-action-compact] > header { flex: 0 0 auto; }
+dialog[data-account-action-compact] [data-action-close] {
+    font-size: .875rem;
+    line-height: 1.25rem;
+}
+dialog[data-account-action-compact] > [data-action-scroll] {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+dialog[data-account-action-compact] [data-action-message] {
+    padding: .5rem var(--account-action-inset) 0;
+}
+dialog[data-account-action-compact] [data-action-message]:empty { display: none; }
+dialog[data-account-action-compact] [data-action-body] {
+    padding: .75rem var(--account-action-inset) 1rem;
+}
+dialog[data-account-action-compact] > [data-action-footer]:not([hidden]) {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .625rem var(--account-action-inset);
+    border-top: 1px solid var(--color-border);
+}
+[data-action-footer] [data-account-full-details] { margin-inline-start: auto; }
+[data-action-footer]:has(button[form]) { justify-content: flex-end; }
+[data-action-footer] button,
+[data-action-footer] > a {
+    padding: .5rem .75rem;
+    line-height: 1.25rem;
+}
+[data-action-body] [data-account-recent-operations] { margin-top: 0; }
+[data-action-body] [data-account-recent-operations] > ul {
+    position: relative;
+    min-height: min(17rem, 40dvh);
+}
+[data-account-history-notice] {
+    color: var(--asdig-muted, var(--color-text-secondary));
+    font-size: .875rem;
+}
+[data-account-history-loading] > li:not([data-account-history-notice]) {
+    visibility: hidden;
+}
+[data-account-history-loading] > [data-account-history-notice] {
+    position: absolute;
+    inset: 0;
+}
+[data-action-body] [data-account-recent-operations] :is(h2, li) { padding: .625rem .875rem; }
+[data-action-body] [data-account-recent-operations] li + li { border-top: 1px solid var(--color-border); }
+@media (max-width: 640px) {
+    [data-action-footer] [data-account-full-details] { margin-inline-start: 0; }
+}
+
+#asdig-account-dialog[open]:not(#mobile-navigation) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+}
+#asdig-account-dialog > header,
+#asdig-account-dialog > [data-dialog-message],
+#asdig-account-dialog > [data-account-details-footer] {
+    flex: 0 0 auto;
+}
+#asdig-account-dialog > [data-dialog-body] {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#asdig-account-dialog > [data-dialog-message]:empty { display: none; }
+[data-account-details-footer] {
+    padding: .625rem 1rem;
+    border-top: 1px solid var(--color-border);
+}
+[data-account-details-footer] > div:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+[data-account-details-footer][hidden],
+[data-account-details-footer] > div[hidden] { display: none; }
+[data-account-details-footer] :is(button, a) {
+    padding: .5rem .625rem;
+    line-height: 1.25rem;
+}
+[data-account-details-footer] > [data-account-overview-actions]:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: 32rem;
+    margin-inline: auto;
+}
+[data-account-overview-actions] > :is(button, a) {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    text-align: center;
+}
+[data-account-overview-actions] > [data-account-delete-action] {
+    border: 1px solid var(--color-danger);
+    color: var(--color-danger);
+}
+[data-account-overview-actions] > [data-account-delete-action]:hover {
+    background: var(--color-danger-bg);
+}
+[data-account-overview-actions] > [data-account-details-link] {
+    display: block;
+    grid-column: 1 / -1;
+    min-height: 0;
+}
+
+dialog[data-account-action-create] {
+    --asdig-dialog-max-width: 960px;
+}
+dialog[data-account-action-create] > header {padding:12px 18px;gap:12px}
+dialog[data-account-action-create] #asdig-action-title {font-size:18px;line-height:1.4}
+dialog[data-account-action-create] #asdig-action-description {font-size:13px;margin-top:3px}
+dialog[data-account-action-create] [data-action-body] {padding:16px 18px}
+dialog[data-account-action-create] [data-action-message]:empty {display:none}
+:is(dialog[data-account-action-create],[data-create-account-form]) section {padding:16px;border-radius:10px}
+:is(dialog[data-account-action-create],[data-create-account-form]) form > * + * {margin-top:14px}
+:is(dialog[data-account-action-create],[data-create-account-form]) .grid {gap:12px 16px}
+:is(dialog[data-account-action-create],[data-create-account-form]) label {font-size:13px;line-height:1.4;margin-bottom:4px}
+:is(dialog[data-account-action-create],[data-create-account-form]) input:not([type=checkbox]):not([type=hidden]),
+:is(dialog[data-account-action-create],[data-create-account-form]) select {box-sizing:border-box;min-height:36px;height:36px;padding:6px 10px;font-size:13px;margin-top:4px}
+:is(dialog[data-account-action-create],[data-create-account-form]) fieldset {padding:12px;border-radius:8px}
+:is(dialog[data-account-action-create],[data-create-account-form]) legend {font-size:13px}
+:is(dialog[data-account-action-create],[data-create-account-form]) h2 {font-size:14px;line-height:1.4}
+:is(dialog[data-account-action-create],[data-create-account-form]) p {font-size:12px;line-height:1.5;margin-top:5px}
+:is(dialog[data-account-action-create],[data-create-account-form]) .border-t {padding-top:12px}
+:is(dialog[data-account-action-create],[data-create-account-form]) button {font-size:13px;padding:7px 12px}
+:is(dialog[data-account-action-create],[data-create-account-form]) fieldset .mt-4 {margin-top:10px;gap:10px}
+:is(dialog[data-account-action-create],[data-create-account-form]) .grid > .rounded-xl {padding:10px;border-radius:8px}
+[data-create-account-form] > p {padding:10px 12px;margin:0 0 12px}
+
+/* Hosting Accounts shares Admin density inside the reseller workspace. */
+#customer-content > [data-reseller-account-heading] { margin-block-end: 1rem; }
+[data-reseller-account-heading] h1 { font-size: 1.25rem; line-height: 1.3; letter-spacing: -.018em; }
+[data-reseller-account-heading] p { margin-top: .5rem; color: var(--color-text-secondary); }
+[data-reseller-account-list] > h2 { margin-block-end: .875rem; font-size: 1rem; line-height: 1.4; }
+[data-reseller-account-list] [data-account-summary] { gap: .75rem; margin-block-end: .875rem; }
+[data-reseller-account-list] [data-account-summary] > article {
+    padding: .75rem 1rem;
+    border-color: var(--color-border);
+    border-radius: .5rem;
+    background: var(--color-surface);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-shadow) 4%, transparent);
+}
+[data-reseller-account-list] [data-account-summary] > article > p:first-child { color: var(--color-text-secondary); }
+[data-reseller-account-list] [data-account-summary] > article > p:last-child { margin-top: .125rem; font-size: 1.375rem; line-height: 1.4; }
+[data-reseller-account-list] [data-account-pending] { color: var(--color-primary); }
+#customer-content [data-reseller-account-list] [data-account-filters] {
+    margin-block-end: .875rem;
+    padding: .875rem 1rem;
+    border-color: var(--color-border);
+    border-radius: .5rem;
+    background: var(--color-surface);
+}
+#customer-content [data-reseller-account-list] [data-account-filters] > p:last-child { margin-top: .625rem; padding-top: .625rem; }
+#customer-content [data-reseller-account-list] [data-account-filters] label,
+#customer-content [data-reseller-account-list] [data-account-filters] > p:last-child { color: var(--color-text-secondary); }
+#customer-content [data-reseller-account-list] [data-account-filters] :is(input, select) { font-size: .875rem; }
+@container (min-width: 54rem) {
+    #customer-content [data-reseller-account-list] [data-account-filters] > .grid { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto; }
+}
+[data-reseller-account-list] [data-bulk-toolbar] {
+    margin-block-end: .875rem;
+    padding: .875rem 1rem;
+    border-color: var(--color-border);
+    border-radius: .75rem;
+    background: var(--color-surface);
+}
+[data-reseller-account-list] [data-bulk-toolbar] select { min-height: 2.125rem; padding-block: .375rem; }
+[data-reseller-account-list] [data-account-columns] > div { border-color: var(--color-border); background: var(--color-surface); }
+[data-reseller-account-heading] [data-account-list-create],
+[data-reseller-account-list] [data-bulk-review] {
+    padding: .5rem .625rem;
+    border-radius: .375rem;
+    background: var(--asdesk-button);
+    color: var(--color-on-primary);
+    line-height: 1.25rem;
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-shadow) 16%, transparent);
+}
+[data-reseller-account-heading] [data-account-list-create]:hover,
+[data-reseller-account-list] [data-bulk-review]:enabled:hover { background: var(--asdesk-button-hover); color: var(--color-on-primary); }
+[data-reseller-account-list] [data-bulk-review]:disabled { background: var(--color-surface-subtle); color: var(--color-text-secondary); opacity: 1; }
+[data-reseller-account-list] [data-account-list-message]:empty { display: none; }
+#customer-content [data-reseller-account-list] #asdig-account-results > section {
+    padding: 0;
+    border-radius: .5rem;
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-shadow) 4%, transparent);
+}
+#customer-content [data-reseller-account-list] #asdig-account-results table { font-size: .875rem; }
+#customer-content [data-reseller-account-list] #asdig-account-results :is(th, td) {
+    padding: .5rem .625rem;
+    vertical-align: middle;
+    border-color: var(--color-border);
+}
+[data-reseller-account-list] #asdig-account-results thead {
+    background: var(--color-surface-subtle);
+    color: var(--color-text-secondary);
+    text-transform: none;
+}
+[data-reseller-account-list] [data-reseller-account-row]:nth-child(odd) > td { background: var(--color-surface); }
+[data-reseller-account-list] [data-reseller-account-row]:nth-child(even) > td,
+[data-reseller-account-list] [data-reseller-account-row]:has([data-select-account]:checked) > td { background: var(--color-surface-subtle); }
+[data-reseller-account-list] [data-reseller-account-row]:is(:hover, :focus-within) > td { background: var(--color-row-hover); }
+#customer-content [data-reseller-account-list] [data-reseller-account-details] { color: var(--color-text); }
+[data-reseller-account-list] input[type="checkbox"] { accent-color: var(--asdesk-button); }
+[data-reseller-account-list] [data-account-pagination] { padding: .875rem 1.5rem; border-color: var(--color-border); }
+
+[data-reseller-account-list] .asdig-status {
+    display: inline-flex;
+    align-items: center;
+    gap: .3125rem;
+    white-space: nowrap;
+    border-radius: .3125rem;
+    padding: .125rem .4375rem;
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+[data-reseller-account-list] .asdig-status::before {
+    content: "";
+    width: .3125rem;
+    height: .3125rem;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: currentColor;
+}
+[data-reseller-account-list] .asdig-status:is([data-tone="success"], [data-account-state="active"]) { background: var(--color-success-bg); color: var(--color-success); }
+[data-reseller-account-list] .asdig-status:is([data-tone="warning"], [data-account-state="pending"], [data-account-state="ssl_pending"]) { background: var(--color-warning-bg); color: var(--color-warning); }
+[data-reseller-account-list] .asdig-status:is([data-tone="info"], [data-account-state="provisioning"]) { background: var(--asdig-accent-soft); color: var(--asdig-accent); }
+[data-reseller-account-list] .asdig-status:is([data-tone="danger"], [data-account-state="failed"], [data-account-state="suspended"]) { background: var(--color-danger-bg); color: var(--color-danger); }
+
+/* Apply the compact account action spacing to reseller forms. */
+[data-customer-role="reseller"] dialog:is([data-account-action-create], [data-account-action-compact]) {
+    --account-action-inset: 1rem;
+}
+[data-customer-role="reseller"] dialog:is([data-account-action-create], [data-account-action-compact]) > header {
+    padding: .625rem var(--account-action-inset);
+    gap: .75rem;
+}
+[data-customer-role="reseller"] dialog:is([data-account-action-create], [data-account-action-compact]) [data-action-body] {
+    padding: .75rem var(--account-action-inset);
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] section {
+    padding: .875rem;
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] :is(form, section) {
+    gap: .625rem .875rem;
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] form {
+    margin-block-start: .625rem;
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] form :is(input:not([type="hidden"], [type="checkbox"]), select) {
+    display: block;
+    width: 100%;
+    min-height: 2.125rem;
+    margin-block-start: .25rem;
+    padding: .375rem .625rem;
+    border: 1px solid var(--color-border);
+    border-radius: .375rem;
+    background: var(--color-surface);
+    color: var(--color-text);
+}
+[data-customer-role="reseller"] dialog[data-account-action-compact] [data-action-body] button {
+    padding: .375rem .625rem;
+}

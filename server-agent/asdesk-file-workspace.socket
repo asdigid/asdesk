@@ -1,0 +1,14 @@
+[Unit]
+Description=ASDesk private file workspace socket
+
+[Socket]
+ListenStream=/run/asdesk-file-workspace.sock
+SocketUser=asdesk
+SocketGroup=asdesk
+SocketMode=0600
+Accept=yes
+MaxConnections=32
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=Wake ASDesk sql queue after commit
+
+[Path]
+PathModified=/run/asdesk-queue/sql
+Unit=asdesk-queue@sql.service
+
+[Install]
+WantedBy=multi-user.target

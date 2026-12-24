@@ -1,0 +1,11 @@
+[Unit]
+Description=ASDesk FTPS mount for login %i
+After=mariadb.service
+RequiresMountsFor=/home /var/lib/asdesk-ftps-jails
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/client_file_tools.py mount-ftp %i
+UMask=0077
+TimeoutStartSec=30
+NoNewPrivileges=yes

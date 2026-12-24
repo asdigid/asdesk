@@ -1,0 +1,15 @@
+[Unit]
+Description=ASDIG client file job %i
+After=mariadb.service
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/client_file_tools.py job %i
+RuntimeMaxSec=1000
+TimeoutStopSec=10
+KillMode=control-group
+NoNewPrivileges=yes
+MemoryMax=1G
+Nice=10

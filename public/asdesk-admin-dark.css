@@ -1,0 +1,178 @@
+html[data-asdig-theme] {
+    color-scheme: dark;
+    background-color: var(--asdig-dark-page);
+}
+
+html[data-asdig-theme] :is(.bg-white, .bg-slate-50, .bg-gray-50, .bg-zinc-50, .bg-neutral-50, .bg-stone-50) {
+    background-color: var(--asdig-dark-panel);
+}
+
+html[data-asdig-theme] :is(.bg-slate-100, .bg-slate-200, .bg-gray-100, .bg-gray-200, .bg-zinc-100, .bg-neutral-100, .bg-stone-100) {
+    background-color: var(--asdig-dark-muted);
+}
+
+html[data-asdig-theme] :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200, .border-gray-300, .border-zinc-200, .border-neutral-200, .border-stone-200) {
+    border-color: var(--asdig-dark-line);
+}
+
+html[data-asdig-theme] :is(.divide-slate-100, .divide-slate-200, .divide-gray-200) > :not(:last-child) {
+    border-color: var(--asdig-dark-line);
+}
+
+html[data-asdig-theme] :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .text-zinc-900, .text-neutral-900, .text-stone-900) {
+    color: var(--asdig-dark-text);
+}
+
+html[data-asdig-theme] :is(.text-slate-600, .text-slate-500, .text-slate-400, .text-gray-600, .text-gray-500, .text-gray-400, .text-zinc-600, .text-neutral-600, .text-stone-600) {
+    color: var(--asdig-dark-secondary);
+}
+
+html[data-asdig-theme] :is(.bg-blue-50, .bg-blue-100, .bg-sky-50, .bg-indigo-50, .bg-violet-50) { background-color: var(--asdig-dark-accent-soft); }
+html[data-asdig-theme] :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-sky-700, .text-indigo-700, .text-violet-700) { color: var(--asdig-dark-accent); }
+html[data-asdig-theme] :is(.border-blue-100, .border-blue-200, .border-sky-200, .border-indigo-200) { border-color: var(--color-border); }
+html[data-asdig-theme] :is(.bg-red-50, .bg-red-100, .bg-rose-50, .bg-rose-100) { background-color: var(--asdig-dark-danger); }
+html[data-asdig-theme] :is(.text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-rose-700, .text-rose-800) { color: var(--asdig-dark-danger-text); }
+html[data-asdig-theme] :is(.border-red-200, .border-rose-200) { border-color: var(--color-danger); }
+html[data-asdig-theme] :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-teal-50) { background-color: var(--asdig-dark-success); }
+html[data-asdig-theme] :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-green-700, .text-green-800, .text-teal-700) { color: var(--asdig-dark-success-text); }
+html[data-asdig-theme] :is(.border-emerald-200, .border-green-200, .border-teal-200) { border-color: var(--color-success); }
+html[data-asdig-theme] :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-orange-50) { background-color: var(--asdig-dark-warning); }
+html[data-asdig-theme] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-yellow-800, .text-orange-800) { color: var(--asdig-dark-warning-text); }
+html[data-asdig-theme] :is(.border-amber-200, .border-yellow-200, .border-orange-200) { border-color: var(--color-warning); }
+
+html[data-asdig-theme] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea, dialog) {
+    background-color: var(--asdig-dark-panel);
+    color: var(--asdig-dark-text);
+}
+
+html[data-asdig-theme] :is(input, textarea)::placeholder { color: var(--asdig-dark-secondary); }
+html[data-asdig-theme] :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-gray-50, .hover\:bg-gray-100):hover { background-color: var(--asdig-dark-muted); }
+html[data-asdig-theme] .hover\:bg-blue-50:hover { background-color: var(--asdig-dark-accent-soft); }
+html[data-asdig-theme] .hover\:text-blue-700:hover { color: var(--asdig-dark-accent); }
+html[data-asdig-theme] [data-workspace-tab][aria-current="page"] { background-color: var(--asdig-dark-accent-soft); border-color: var(--color-border); color: var(--asdig-dark-accent); }
+html[data-asdig-theme] [data-ownership-select-row]:has(input[name="accounts[]"]:checked) { background-color: var(--asdig-dark-accent-soft); }
+
+html[data-asdig-theme] body.asdig-admin-panel {
+    background-color: var(--asdig-dark-page);
+    color: var(--asdig-dark-text);
+}
+
+html[data-asdig-theme] .asdig-admin-panel .asdig-unified-loader {
+    background: var(--asdig-dark-muted) !important;
+    border-color: var(--asdig-dark-line) !important;
+    color: var(--asdig-dark-text) !important;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-shadow) 24%, transparent) !important;
+}
+
+html[data-asdig-theme] .asdig-admin-panel :is(.asdig-unified-loader, .asdig-section-loader) .asdig-tab-loader-spinner {
+    border-color: var(--asdig-dark-line) !important;
+    border-top-color: var(--asdig-dark-accent) !important;
+}
+
+html[data-asdig-theme] :is(#desktop-sidebar, #mobile-navigation, .asdig-workspace > header) {
+    background-color: var(--asdig-dark-panel);
+    border-color: var(--asdig-dark-line);
+}
+
+html[data-asdig-theme] [data-asdig-navigation] [data-menu-search] {
+    background-color: var(--asdig-dark-page);
+}
+
+html[data-asdig-theme] [data-asdig-navigation] :is(.asdig-nav-link, [data-sidebar-child]):hover {
+    background-color: var(--asdig-dark-muted);
+}
+
+html[data-asdig-theme] [data-asdig-navigation] :is([aria-current="page"], .asdig-sidebar-group > summary.bg-blue-50) {
+    background-color: transparent;
+    color: var(--asdig-dark-accent);
+}
+
+html[data-asdig-theme] #main-content #asdig-account-results [data-account-row]:hover {
+    background-color: var(--asdig-dark-muted);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-overview] :is(a, button, summary).text-blue-700,
+html[data-asdig-theme] #main-content .dashboard-icon-heading > svg {
+    color: var(--asdig-dark-accent);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-overview] :is(a, button).text-blue-700.border-blue-200 {
+    border-color: var(--color-border);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-overview] :is(a, button).text-blue-700.border-blue-200:hover,
+html[data-asdig-theme] #main-content [data-dashboard-hosting] > a:hover {
+    background-color: var(--asdig-dark-accent-soft);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-hosting] > a {
+    background-color: var(--asdig-dark-muted);
+    border-color: var(--asdig-dark-line);
+}
+
+html[data-asdig-theme] #main-content :is(.dashboard-usage-bar, .maintenance-check) {
+    border-color: var(--asdig-dark-line);
+}
+
+html[data-asdig-theme] #main-content .dashboard-usage-bar {
+    background-color: var(--asdig-dark-muted);
+}
+
+html[data-asdig-theme] #main-content .dashboard-usage-bar::-webkit-progress-bar {
+    background-color: var(--asdig-dark-muted);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-health="Healthy"],
+html[data-asdig-theme] #main-content .asdig-status:is([data-tone="success"], [data-account-state="active"]),
+html[data-asdig-theme] #service-monitor-workspace .service-action--start {
+    background-color: var(--asdig-dark-success);
+    color: var(--asdig-dark-success-text);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-health="Degraded"],
+html[data-asdig-theme] #main-content .asdig-status:is([data-tone="warning"], [data-account-state="pending"], [data-account-state="ssl_pending"]),
+html[data-asdig-theme] #service-monitor-workspace .service-action--restart {
+    background-color: var(--asdig-dark-warning);
+    color: var(--asdig-dark-warning-text);
+}
+
+html[data-asdig-theme] #main-content [data-dashboard-health="Down"],
+html[data-asdig-theme] #main-content .asdig-status:is([data-tone="danger"], [data-account-state="failed"], [data-account-state="suspended"]),
+html[data-asdig-theme] #service-monitor-workspace .service-action--stop {
+    background-color: var(--asdig-dark-danger);
+    color: var(--asdig-dark-danger-text);
+}
+
+html[data-asdig-theme] #service-monitor-workspace .service-action--reload:enabled {
+    background-color: var(--asdig-dark-accent-soft);
+    color: var(--asdig-dark-accent);
+    box-shadow: inset 0 0 0 1px var(--color-shadow);
+}
+
+html[data-asdig-theme] #service-monitor-workspace .service-action--reload:hover:enabled {
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+html[data-asdig-theme] #service-monitor-workspace .service-action--status {
+    background-color: var(--asdig-dark-muted);
+    color: var(--asdig-dark-secondary);
+    box-shadow: inset 0 0 0 1px var(--asdig-dark-line);
+}
+
+html[data-asdig-theme] #service-monitor-workspace .service-action:disabled {
+    background-color: var(--asdig-dark-panel);
+    color: var(--color-text);
+    box-shadow: none;
+}
+
+/* Match Operation Review row states to the dark workspace palette. */
+html[data-asdig-theme] #main-content [data-operation-review] {
+    --asdig-review-odd: var(--color-surface);
+    --asdig-review-even: var(--color-surface-subtle);
+    --asdig-review-hover: var(--color-surface-subtle);
+    --asdig-review-selected: var(--color-surface-subtle);
+    --asdig-review-ink: var(--color-text);
+    --asdig-review-muted: var(--color-text-secondary);
+    --asdig-review-accent: var(--color-link);
+    --asdig-review-button-border: var(--color-border);
+}

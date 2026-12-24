@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish sanitized ASDesk cPanel migration status
+
+[Service]
+Type=oneshot
+User=root
+Group=asdesk
+RuntimeDirectory=asdesk-cpanel-migration
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -IB /usr/local/libexec/asdesk-agent/cpanel_migration_summary.py --cpanel
+TimeoutStartSec=45

@@ -1,0 +1,9 @@
+[Unit]
+Description=Wake ASDesk server-settings queue after commit
+
+[Path]
+PathModified=/run/asdesk-queue/server-settings
+Unit=asdesk-queue@server-settings.service
+
+[Install]
+WantedBy=multi-user.target

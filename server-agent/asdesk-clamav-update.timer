@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh ASDesk antivirus signatures
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=4h
+RandomizedDelaySec=10min
+Persistent=true
+[Install]
+WantedBy=timers.target

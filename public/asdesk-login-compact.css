@@ -1,0 +1,30 @@
+.asdesk-login-main { width: min(100%, 495px); }
+.asdesk-login-main[data-login-landing] { width: min(100%, 594px); }
+.asdesk-login-main .asdesk-login-logo { width: min(230px, 65vw); height: auto; max-height: 54px; object-fit: contain; margin-bottom: 14px; }
+.asdesk-login-main .asdesk-login-card { padding: 20px; border-radius: 10px; }
+.asdesk-login-main .asdesk-login-heading { margin-bottom: 10px; }
+.asdesk-login-main .asdesk-login-heading h1 { font-size: 21px; line-height: 1.25; }
+.asdesk-login-main .asdesk-login-heading p { margin-top: 5px; line-height: 1.45; }
+.asdesk-login-main .asdesk-login-form { gap: 8px; }
+.asdesk-login-main .asdesk-login-field label { margin-bottom: 4px; font-size: 13px; }
+.asdesk-login-main .asdesk-login-input input { min-height: 40px; padding: 8px 12px; padding-inline-start: 3rem; border-radius: 6px; }
+.asdesk-login-main .asdesk-login-submit { min-height: 40px; margin-top: 1px; padding: 9px 14px; border-radius: 6px; }
+.asdesk-login-main .asdesk-login-card [role="alert"] { margin-bottom: 14px; padding: 12px; }
+.asdesk-login-main > p { margin-top: 12px; }
+
+.asdesk-login-main .asdesk-login-options,
+.asdesk-login-main .asdesk-login-chooser-footer { margin-top: 1rem; }
+.asdesk-login-main .asdesk-login-options > a { padding: .75rem 1rem; border-radius: 6px; }
+.asdesk-login-main .asdesk-login-chooser-footer { padding-top: .75rem; }
+.asdesk-login-main [data-landing-status]:empty { display: none; }
+
+@media (max-height: 800px) {
+    .asdesk-login:has(> .asdesk-login-main) { padding-block: 12px; }
+    .asdesk-login-main .asdesk-login-logo { margin-bottom: 10px; max-height: 46px; }
+    .asdesk-login-main .asdesk-login-heading { margin-bottom: 8px; }
+    .asdesk-login-main .asdesk-login-form { gap: 7px; }
+}
+
+@media (max-width: 480px), (max-height: 800px) {
+    .asdesk-login-main .asdesk-login-card { padding: 18px; }
+}

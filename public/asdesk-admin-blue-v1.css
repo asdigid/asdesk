@@ -1,0 +1,194 @@
+/* ASDIG admin light palette. Loaded after the existing admin styles. */
+.asdig-admin-panel .asdig-unified-loader {
+    background: var(--asdig-surface) !important;
+    border-color: var(--asdig-border) !important;
+    color: var(--asdig-accent) !important;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-shadow) 12%, transparent) !important;
+}
+
+.asdig-admin-panel :is(.asdig-unified-loader, .asdig-section-loader) .asdig-tab-loader-spinner {
+    border-color: var(--asdig-accent-selected) !important;
+    border-top-color: var(--asdig-accent) !important;
+}
+
+body.asdig-admin-panel {
+    background: var(--asdig-workspace-background);
+    color: var(--asdig-ink);
+}
+
+body.asdig-admin-panel .asdig-workspace {
+    background: var(--asdig-workspace-background);
+}
+
+body.asdig-admin-panel :is(#desktop-sidebar, #mobile-navigation) {
+    background: var(--asdig-sidebar-background);
+    border-color: var(--asdig-border);
+}
+
+body.asdig-admin-panel .asdig-workspace > header {
+    background: var(--color-surface);
+    border-color: var(--asdig-border);
+}
+
+body.asdig-admin-panel :is(#main-content, dialog) :is(h1, h2, h3, h4) {
+    color: var(--color-text);
+}
+
+body.asdig-admin-panel #main-content :is(section, article).border.bg-white,
+body.asdig-admin-panel #main-content :is(.asdig-card, .asdig-panel),
+body.asdig-admin-panel dialog:not(#mobile-navigation) {
+    background: var(--color-surface);
+    border-color: var(--asdig-border);
+    color: var(--asdig-ink);
+}
+
+body.asdig-admin-panel #main-content :is(section, article).border.bg-white {
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--color-shadow) 4%, transparent);
+}
+
+body.asdig-admin-panel [data-asdig-navigation] :is(.asdig-nav-link, [data-sidebar-child]):hover {
+    background: var(--asdig-accent-soft);
+    color: var(--asdig-accent-hover);
+}
+
+body.asdig-admin-panel [data-asdig-navigation] .asdig-sidebar-group > summary.bg-blue-50 {
+    background: var(--asdig-accent-soft);
+    color: var(--asdig-accent-hover);
+    font-weight: 600;
+}
+
+body.asdig-admin-panel [data-asdig-navigation] [aria-current="page"],
+body.asdig-admin-panel [data-asdig-navigation] [aria-current="page"]:hover {
+    background: var(--asdig-accent-selected);
+    color: var(--asdig-accent-hover);
+    font-weight: 600;
+}
+
+body.asdig-admin-panel #main-content :is(
+    nav[data-workspace-tabs], nav[data-account-tabs], nav[data-workspace-sections],
+    nav[data-domain-type-tabs], nav[data-mail-tabs], nav[data-sql-navigation],
+    nav[aria-label$=" tabs"], [role="tablist"]
+) :is(a, button, [role="tab"])[aria-current="page"],
+body.asdig-admin-panel #main-content [role="tab"][aria-selected="true"] {
+    background: var(--asdig-accent-soft);
+    color: var(--asdig-accent-hover);
+    border-bottom-color: var(--asdig-accent);
+}
+
+body.asdig-admin-panel :is(a, button, input[type="submit"]):is(.bg-blue-600, .bg-blue-700),
+body.asdig-admin-panel :is(.asdig-primary, .asdig-creation-primary) {
+    background: var(--asdig-accent);
+    border-color: var(--asdig-accent);
+    color: var(--color-on-primary);
+    box-shadow: 0 2px 5px color-mix(in srgb, var(--color-shadow) 14%, transparent);
+    transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+body.asdig-admin-panel :is(button, input[type="submit"]):is(.bg-blue-600, .bg-blue-700):enabled:hover,
+body.asdig-admin-panel a:is(.bg-blue-600, .bg-blue-700):not([aria-disabled="true"]):hover,
+body.asdig-admin-panel :is(.asdig-primary, .asdig-creation-primary):not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--asdig-accent-hover);
+    border-color: var(--asdig-accent-hover);
+    box-shadow: 0 3px 7px color-mix(in srgb, var(--color-shadow) 17%, transparent);
+}
+
+body.asdig-admin-panel :is(.bg-blue-600, .bg-blue-700, .asdig-primary, .asdig-creation-primary):is(:disabled, [aria-disabled="true"]) {
+    box-shadow: none;
+}
+
+body.asdig-admin-panel :is(input, select, textarea):not([type="checkbox"], [type="radio"]):focus-visible {
+    border-color: var(--asdig-accent);
+    outline: 2px solid var(--asdig-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-shadow) 65%, transparent);
+}
+
+body.asdig-admin-panel :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--asdig-accent);
+    outline-offset: 2px;
+}
+
+body.asdig-admin-panel input:is([type="checkbox"], [type="radio"]),
+body.asdig-admin-panel progress {
+    accent-color: var(--asdig-accent);
+}
+
+body.asdig-admin-panel #main-content thead {
+    background: var(--asdig-surface);
+    color: var(--color-text-secondary);
+}
+
+body.asdig-admin-panel #main-content tbody tr:is(
+    [data-account-row], [data-domain-row], [data-sql-record], [data-postgresql-row], .cursor-pointer
+):hover {
+    background: var(--asdig-accent-soft);
+}
+
+body.asdig-admin-panel .bg-amber-50 {
+    background: var(--color-warning-bg);
+    border-color: var(--color-warning);
+    color: var(--color-warning);
+}
+
+body.asdig-admin-panel [data-admin-database-tool] {
+    gap: 14px;
+}
+
+body.asdig-admin-panel [data-admin-tool-access] {
+    flex: 0 0 auto;
+    padding: 12px;
+    background: var(--asdig-accent-soft);
+    border-color: var(--color-border);
+}
+
+body.asdig-admin-panel [data-admin-tool-actions] {
+    margin-top: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.asdig-admin-panel :is(a, button, input[type="submit"]):is(.bg-blue-600, .bg-blue-700),
+    body.asdig-admin-panel :is(.asdig-primary, .asdig-creation-primary) {
+        transition: none;
+    }
+}
+
+/* ASDIG database tools responsive cards v2 */
+body.asdig-admin-panel #main-content [data-admin-database-tools-grid] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 20px;
+    align-items: stretch;
+}
+
+body.asdig-admin-panel #main-content section[data-admin-database-tool].border.bg-white {
+    min-width: 0;
+    padding: 20px;
+    gap: 12px;
+    overflow-wrap: anywhere;
+}
+
+body.asdig-admin-panel #main-content [data-admin-tool-access] {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+body.asdig-admin-panel #main-content [data-admin-tool-actions] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+}
+
+body.asdig-admin-panel #main-content [data-admin-tool-actions] a {
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 18px;
+    white-space: normal;
+}
+/* END ASDIG database tools responsive cards v2 */

@@ -1,0 +1,9 @@
+[Unit]
+Description=Wake ASDesk domains queue after commit
+
+[Path]
+PathModified=/run/asdesk-queue/domains
+Unit=asdesk-queue@domains.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=ASDesk immediate %i queue worker
+After=network-online.target mariadb.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/queue_wakeup.py %i
+TimeoutStartSec=3600
+UMask=0077

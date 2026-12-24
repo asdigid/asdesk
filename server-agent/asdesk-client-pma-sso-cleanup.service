@@ -1,0 +1,9 @@
+[Unit]
+Description=Expire ASDesk phpMyAdmin temporary SQL credentials
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/asdesk-agent/phpmyadmin_sso.py --cleanup
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes

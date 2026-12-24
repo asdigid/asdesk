@@ -1,0 +1,39 @@
+<section aria-labelledby="general-settings-title" class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+        <h2 id="general-settings-title" class="font-semibold">{{ \App\AdminAppearance::text('Panel settings') }}</h2>
+        <p class="text-sm text-slate-500">Hosting IP <span class="font-medium text-slate-800">{{ $primaryIp ?? 'Unavailable' }}</span></p>
+    </header>
+    <form method="POST" action="{{ route('admin.asdig-settings.general.save', absolute: false) }}">
+        @csrf
+        @if (session('general_settings_status'))
+            <p role="status" class="px-5 pt-4 text-sm text-green-700">{{ session('general_settings_status') }}</p>
+        @endif
+        <dl class="divide-y divide-slate-100 text-sm">
+            @foreach (['Panel name' => 'ASDesk', 'Panel URL' => config('app.url'), 'Panel timezone' => config('app.timezone'), 'Server hostname' => $hostname, 'Server timezone' => $serverTimezone] as $label => $value)
+                <div class="grid gap-1 px-5 py-4 sm:grid-cols-3 sm:gap-4">
+                    <dt class="font-medium text-slate-600">{{ \App\AdminAppearance::text($label) }}</dt>
+                    <dd class="break-all sm:col-span-2">{{ $value ?? 'Unavailable' }}</dd>
+                </div>
+            @endforeach
+        </dl>
+        <div class="grid gap-2 border-t border-slate-100 px-5 py-4 sm:grid-cols-3 sm:gap-4">
+            <label for="administrator-email" class="text-sm font-medium text-slate-700 sm:pt-2">{{ \App\AdminAppearance::text('Administrator Email') }}</label>
+            <div class="sm:col-span-2">
+                <input id="administrator-email" name="administrator_email" type="email" maxlength="254" value="{{ old('administrator_email', $administratorContact?->administrator_email) }}" aria-describedby="administrator-email-help" class="block w-full max-w-md rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <p id="administrator-email-help" class="mt-2 text-sm text-slate-500">Contact for future ASDesk operational alerts. Leave blank to clear it.</p>
+                @error('administrator_email', 'generalSettings')
+                    <p role="alert" class="mt-2 text-sm text-red-700">{{ $message }}</p>
+                @enderror
+                @if ($administratorContact)
+                    <p class="mt-2 text-xs text-slate-500">Last saved by {{ $administratorContact->saved_by_name ?? 'Removed administrator' }} · {{ $administratorContact->created_at }} UTC</p>
+                @endif
+            </div>
+        </div>
+        @foreach ($generalSettingsExtensions as $extension)
+            @include($extension['view'], $extension['data'])
+        @endforeach
+        <footer class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4">
+            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">{{ \App\AdminAppearance::text('Save changes') }}</button>
+        </footer>
+    </form>
+</section>

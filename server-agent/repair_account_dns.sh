@@ -1,0 +1,150 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(id -u) == 0 ]] || { echo 'Run this repair as root.' >&2; exit 1; }
+source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+python3 -I - "$source_dir" <<'PY'
+import fcntl
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import stat
+import sys
+import tempfile
+
+source = Path(sys.argv[1])
+root = Path('/usr/local/libexec/asdesk-agent')
+
+def load(name, path):
+    for entry in (path, *path.parents):
+        info = entry.lstat()
+        if stat.S_ISLNK(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+            raise SystemExit('Untrusted installed module: ' + str(entry))
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+agent = load('asdig_dns_repair_agent', root / 'agent.py')
+agent.root_owned(agent.STATE, True)
+agent.root_owned(agent.CONFIG, True)
+configuration = json.loads(agent.CONFIG.read_text())
+fd = os.open(agent.STATE / 'agent.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+with os.fdopen(fd, 'w') as lock:
+    info = os.fstat(lock.fileno())
+    if info.st_uid != 0 or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+        raise SystemExit('Untrusted agent lock.')
+    try:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit('A server operation is running. Retry after it finishes.')
+    if agent.sql("SELECT COUNT(*) FROM dns_operations WHERE status IN ('queued','running')") != '0':
+        raise SystemExit('Finish pending DNS operations before running this repair.')
+    # Read the reviewed DNS helper from the staging directory; publish it only after validation.
+    spec = importlib.util.spec_from_file_location('asdig_repair_dns_helpers', source / 'dns_auto.py')
+    helpers = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = helpers
+    spec.loader.exec_module(helpers)
+    dns = helpers.DNS(agent)
+    installed_manager = load('asdig_dns_repair_manager', root / 'dns_manager.py')
+    record_module = installed_manager.load('asdig_dns_repair_records', root / 'zone_records.py')
+    manager = installed_manager.ZoneManager(agent, dns, helpers, record_module, configuration)
+    backup = Path(tempfile.mkdtemp(prefix='account-dns-repair-', dir=agent.STATE))
+    saved = {}
+    def remember(path):
+        if path in saved:
+            return
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0:
+            raise ValueError('Untrusted repair destination: ' + str(path))
+        target = backup / str(path).lstrip('/')
+        target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        shutil.copy2(path, target)
+        saved[path] = (target, info.st_uid, info.st_gid, stat.S_IMODE(info.st_mode))
+    worker_text = {}
+    for name in ('dns_auto.py', 'dns_manager.py', 'management.py', 'worker.py'):
+        text = (source / name).read_text()
+        compile(text, name, 'exec')
+        agent.trusted_chain(root / name)
+        remember(root / name)
+        worker_text[root / name] = text
+    plans = []
+    for domain in ('fia.xkar.web.id', 'gama.xkar.web.id'):
+        quoted = agent.sql_text(domain) + ' COLLATE utf8mb4_unicode_ci'
+        descendant = agent.sql_text('%.' + domain) + ' COLLATE utf8mb4_unicode_ci'
+        if agent.sql("SELECT COUNT(*) FROM account_operations WHERE action='delete' AND status='succeeded' AND JSON_UNQUOTE(JSON_EXTRACT(payload,'$.before.primary_domain'))=" + quoted) == '0':
+            raise SystemExit('No successful account deletion recorded for ' + domain + '; nothing changed.')
+        for table, column, extra in [('hosting_accounts', 'primary_domain', ''), ('hosting_domains', 'name', ''), ('mail_resources', "SUBSTRING_INDEX(name,'@',-1)", ' AND present=1')]:
+            if agent.sql('SELECT COUNT(*) FROM ' + table + ' WHERE (LOWER(' + column + ')=' + quoted + ' OR LOWER(' + column + ') LIKE ' + descendant + ')' + extra) != '0':
+                raise SystemExit(domain + ' still has hosting or mail dependencies; nothing changed.')
+        if any(name == domain or name.endswith('.' + domain) for name in [*configuration.get('protected_domains', []), *dns.config['nameservers']]):
+            raise SystemExit('Protected DNS infrastructure under ' + domain + '; nothing changed.')
+        parents = [zone for zone in dns.zones if domain.endswith('.' + zone)]
+        parent = max(parents, key=len) if parents else None
+        if parent:
+            change = dns.parent_change(parent, domain, dns.config['nameservers'], configuration['server_ip'], True)
+            if change:
+                remember(change[0])
+        child = None
+        if domain in dns.zones:
+            if domain not in dns.generated_zones() or domain in dns.config['managed_zones']:
+                raise SystemExit('The ' + domain + ' zone was not exclusively generated by ASDIG; nothing changed.')
+            if any(name.endswith('.' + domain) for name in dns.zones):
+                raise SystemExit('A nested child zone still uses ' + domain + '; nothing changed.')
+            child, _, rows, _ = manager.canonical(domain)
+            if child != Path('/var/named/asdig-' + domain + '.db') or Path(str(child) + '.signed').exists():
+                raise SystemExit('Unexpected or signed zone path; nothing changed.')
+            for row in rows:
+                name, kind, value = row['name'].rstrip('.'), row['type'], row['value']
+                allowed = (name == domain and kind in ('SOA', 'NS')) or (kind == 'A' and value == configuration['server_ip'] and name in {domain, *[label + '.' + domain for label in ('mail', 'manage', 'webmail')]}) or (kind == 'CNAME' and name in {'www.' + domain, 'ftp.' + domain} and value.rstrip('.') == domain)
+                if not allowed:
+                    raise SystemExit('Additional DNS data requires review in ' + domain + '; nothing changed.')
+            remember(child)
+            remember(helpers.INCLUDE)
+        plans.append((domain, parent, child))
+    try:
+        for destination, text in worker_text.items():
+            handle, temporary = tempfile.mkstemp(prefix='.asdig-account-dns-', dir=root)
+            try:
+                with os.fdopen(handle, 'w') as output:
+                    output.write(text)
+                    output.flush()
+                    os.fsync(output.fileno())
+                os.chmod(temporary, 0o644)
+                os.replace(temporary, destination)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+        for domain, parent, child in plans:
+            dns.cleanup_account_parent(domain, configuration['server_ip'])
+            if child:
+                current = helpers.INCLUDE.read_text()
+                lines = current.splitlines(keepends=True)
+                matching = [line for line in lines if line.startswith('zone "' + domain + '" IN ')]
+                if len(matching) != 1:
+                    raise ValueError('Generated zone declaration changed.')
+                dns.atomic(helpers.INCLUDE, ''.join(line for line in lines if line not in matching))
+                agent.run(['/usr/sbin/named-checkconf', '-z'])
+                agent.run(['/usr/sbin/rndc', 'reconfig'])
+                child.unlink()
+                dns.zones.pop(domain, None)
+        agent.run(['/usr/sbin/named-checkconf', '-z'])
+    except BaseException:
+        for destination, (copy, uid, gid, mode) in saved.items():
+            shutil.copy2(copy, destination)
+            os.chown(destination, uid, gid)
+            os.chmod(destination, mode)
+        agent.run(['/usr/sbin/named-checkconf', '-z'])
+        agent.run(['/usr/sbin/rndc', 'reconfig'])
+        print('Repair rolled back. Backup: ' + str(backup), file=sys.stderr)
+        raise
+    for domain, parent, child in plans:
+        if child:
+            agent.sql("UPDATE dns_zones SET editable=0,revision=NULL,records='[]',message='Zone deleted from this server.',checked_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE name=" + agent.sql_text(domain) + ' COLLATE utf8mb4_unicode_ci')
+        if parent:
+            manager.refresh(parent)
+    print('Removed verified FIA/Gama DNS leftovers and installed dedicated account-zone provisioning.')
+    print('Private recovery backup: ' + str(backup))
+PY

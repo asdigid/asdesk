@@ -1,0 +1,14 @@
+[Unit]
+Description=ASDIG client phpMyAdmin SSO socket
+
+[Socket]
+ListenStream=/run/asdesk-client-pma-sso.sock
+SocketUser=root
+SocketGroup=asdigpma
+SocketMode=0660
+Accept=yes
+MaxConnections=16
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

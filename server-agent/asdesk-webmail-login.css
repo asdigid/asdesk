@@ -1,0 +1,241 @@
+/* ASDesk login styling for SOGo and Afterlogic WebMail Lite. */
+main:has(#loginContent), .LoginLayout.screen {
+    background: #edf3fc var(--asdesk-webmail-background) center / cover no-repeat !important;
+    color: #1b365d !important;
+}
+
+main:has(#loginContent) > md-content {
+    background: transparent !important;
+}
+
+#loginContent {
+    box-sizing: border-box;
+    flex-direction: column;
+    width: min(100%, 35rem);
+    max-width: calc(100vw - 2rem);
+    margin: 1rem auto !important;
+    background: transparent !important;
+    border: 0;
+    box-shadow: none !important;
+    overflow: visible;
+}
+
+#loginContent .sg-logo {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: min(17rem, 75%);
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 443 / 156;
+    margin: 0 auto .5rem;
+    background: transparent var(--asdesk-webmail-logo) center / contain no-repeat !important;
+}
+
+#loginContent .sg-logo img { visibility: hidden; width: 100%; height: auto; }
+
+#loginContent .sg-login {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+}
+
+#loginContent .sg-login,
+.LoginLayout .login_panel_content {
+    border: 1px solid #d6e1f0;
+    border-radius: 1.5rem;
+    background: rgb(255 255 255 / 94%) !important;
+    box-shadow: 0 1rem 2.5rem -1rem rgb(27 54 93 / 34%);
+}
+
+#loginContent .sg-login-content {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding: clamp(1rem, 3vw, 1.5rem) clamp(1.25rem, 4vw, 2rem);
+}
+
+#loginContent form[name="loginForm"] md-input-container {
+    margin-block: .75rem;
+}
+
+#loginContent md-switch[ng-model="app.creds.rememberLogin"] {
+    margin-block: .375rem;
+}
+
+/* Reserve label space even if autofill has not updated Angular's field state. */
+#loginContent form[name="loginForm"] md-input-container:has(> input.md-input) {
+    padding-block-start: 1.25rem;
+}
+
+#loginContent form[name="loginForm"] md-input-container:has(> input.md-input) > label {
+    top: 0 !important;
+    bottom: auto !important;
+    transform: none !important;
+    transition: none;
+    font-size: .8125rem;
+    line-height: 1rem;
+    font-weight: 600;
+}
+
+#loginContent form[name="loginForm"] md-input-container:has(> input.md-input) > md-icon {
+    top: 1.8rem;
+}
+
+#loginContent md-input-container :is(input.md-input, .md-select-value) {
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: .45rem .7rem;
+    border: 1px solid #c8d7ee !important;
+    border-radius: .625rem;
+    background: #edf3fc !important;
+    color: #122949 !important;
+}
+
+#loginContent md-input-container :is(input.md-input:focus, md-select:focus .md-select-value) {
+    outline: 2px solid #5076a7;
+    outline-offset: 1px;
+}
+
+#loginContent div[layout="row"]:has(> div > .md-button.md-fab[type="submit"]) {
+    flex-direction: column;
+    align-items: center;
+    gap: .375rem;
+}
+
+#loginContent div[layout="row"] > div:has(> .md-button.md-fab[type="submit"]) {
+    order: -1;
+    width: 100%;
+}
+
+/* Line up the controls that SOGo renders in separate wrappers. */
+#loginContent form[name="loginForm"]:has(md-switch[ng-model="app.creds.rememberLogin"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+}
+
+#loginContent form[name="loginForm"]:has(md-switch[ng-model="app.creds.rememberLogin"]) > * {
+    grid-column: 1 / -1;
+}
+
+#loginContent form[name="loginForm"] > div:has(> div > md-switch[ng-model="app.creds.rememberLogin"]),
+#loginContent form[name="loginForm"]:has(md-switch[ng-model="app.creds.rememberLogin"]) > div:has(> div > .md-button.md-fab[type="submit"]) {
+    display: contents;
+}
+
+#loginContent form[name="loginForm"] > div:has(> div > md-switch[ng-model="app.creds.rememberLogin"]) > :not(:has(> md-switch[ng-model="app.creds.rememberLogin"])) {
+    grid-column: 1 / -1;
+}
+
+#loginContent form[name="loginForm"] > div > div:has(> md-switch[ng-model="app.creds.rememberLogin"]) {
+    grid-column: 1;
+    order: 2;
+    justify-content: flex-start;
+}
+
+#loginContent form[name="loginForm"]:has(md-switch[ng-model="app.creds.rememberLogin"]) .md-icon-button[ng-click="app.showAbout()"] {
+    grid-column: 2;
+    order: 2;
+    justify-self: end;
+    margin-inline-end: 0;
+}
+
+#loginContent form[name="loginForm"]:has(md-switch[ng-model="app.creds.rememberLogin"]) div[layout="row"] > div:has(> .md-button.md-fab[type="submit"]) {
+    grid-column: 1 / -1;
+    order: 3;
+}
+
+#loginContent .md-button.md-fab[type="submit"] {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    line-height: 2.75rem;
+    margin: 0;
+    border-radius: .75rem;
+    background: #1b365d !important;
+}
+
+#loginContent div[layout="row"] > div > .md-button.md-fab[type="submit"] > md-icon {
+    display: none;
+}
+
+#loginContent div[layout="row"] > div > .md-button.md-fab[type="submit"]::after {
+    content: "Sign in";
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: none;
+}
+
+#loginContent md-switch.md-checked .md-thumb,
+#loginContent sg-ripple:not(.md-warn) {
+    background: #1b365d !important;
+}
+
+.LoginLayout .login_panel {
+    width: min(35rem, calc(100vw - 2rem));
+    padding: 0 0 2rem;
+}
+
+.LoginLayout .login_panel .login_panel_content {
+    display: flow-root;
+    box-sizing: border-box;
+    padding: clamp(1rem, 3vw, 1.5rem) clamp(1.25rem, 4vw, 2rem);
+}
+
+.LoginLayout .login_panel .header {
+    width: min(17rem, 90%);
+    height: auto;
+    aspect-ratio: 443 / 156;
+    margin: 0 auto .375rem;
+    padding: 0;
+    background: transparent var(--asdesk-webmail-logo) center / contain no-repeat !important;
+}
+
+.LoginLayout .login_panel .header :is(.icon, img, .text) { visibility: hidden; }
+
+.LoginLayout .login_panel .fieldset {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.LoginLayout .login_panel .fieldset > .row {
+    margin-bottom: .5rem;
+    padding-block: .3rem;
+    border: 1px solid #c8d7ee;
+    border-radius: .625rem;
+    background: #edf3fc !important;
+}
+
+.LoginLayout .login_panel .fieldset .row .input {
+    min-height: 2.5rem;
+    background: transparent;
+    color: #122949;
+}
+
+/* Keep the same surface when Chrome or Safari paints an autofilled field. */
+.LoginLayout .login_panel .fieldset .row input:is(:autofill, :-webkit-autofill) {
+    -webkit-box-shadow: 0 0 0 1000px #edf3fc inset !important;
+    -webkit-text-fill-color: #122949 !important;
+}
+
+.LoginLayout .login_panel .fieldset > .row.focused {
+    outline: 2px solid #5076a7;
+    outline-offset: 1px;
+}
+
+.LoginLayout .login_panel .buttons .button {
+    min-height: 2.75rem;
+    border-radius: .75rem;
+    border-color: #1b365d !important;
+    background: #1b365d !important;
+}
+
+#loginContent .md-button.md-fab:hover,
+.LoginLayout .login_panel .buttons .button:hover {
+    background: #142a49 !important;
+}

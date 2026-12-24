@@ -1,0 +1,5 @@
+#%PAM-1.0
+auth requisite pam_exec.so quiet seteuid expose_authtok /usr/bin/python3 -I /usr/local/libexec/asdesk-agent/client_file_tools.py pam auth
+# pam_exec ignores setcred; authentication above must succeed first.
+auth required pam_permit.so
+account required pam_exec.so quiet seteuid /usr/bin/python3 -I /usr/local/libexec/asdesk-agent/client_file_tools.py pam account

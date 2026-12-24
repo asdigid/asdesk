@@ -1,0 +1,55 @@
+/* Match existing button classes, including controls inserted by JavaScript. */
+body :is(a, button, input[type="submit"], [role="button"]):is(
+    .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900,
+    .asdig-primary, .asdig-creation-primary
+) {
+    background: var(--asdesk-button) !important;
+    border-color: var(--asdesk-button) !important;
+    color: var(--color-on-primary) !important;
+}
+
+body :is(a, button, input[type="submit"], [role="button"]):is(
+    .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900,
+    .asdig-primary, .asdig-creation-primary
+):not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--asdesk-button-hover) !important;
+    border-color: var(--asdesk-button-hover) !important;
+}
+
+body :is(a, button, input[type="submit"], [role="button"]):is(
+    .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900,
+    .asdig-primary, .asdig-creation-primary
+):not(:disabled, [aria-disabled="true"]):active {
+    background: var(--asdesk-button-active) !important;
+    border-color: var(--asdesk-button-active) !important;
+}
+
+body :is(button, input[type="submit"], [role="button"], a.border):is(
+    .text-blue-600, .text-blue-700, .text-blue-800
+):not(.bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900) {
+    color: var(--asdesk-button-text) !important;
+}
+
+body :is(a, button, input[type="submit"], [role="button"]):is(
+    .bg-blue-500, .bg-blue-600, .bg-blue-700, .bg-blue-800, .bg-blue-900,
+    .asdig-primary, .asdig-creation-primary
+):focus-visible {
+    outline: 2px solid var(--asdesk-button-focus) !important;
+    outline-offset: 2px;
+}
+
+:is([data-asdig-navigation], .customer-sidebar) nav :is(
+    [aria-current="page"], [aria-current="true"], summary.bg-blue-50
+) {
+    background-color: var(--asdesk-selection) !important;
+    color: var(--asdesk-selection-text) !important;
+}
+
+:is(main, #main-content, .customer-content) :is(
+    nav, [role="tablist"], .client-db-tabs, .client-mail-tabs, .client-domain-tabs, .cs-tabs
+) :is([aria-current="page"], [aria-current="true"], [aria-selected="true"]),
+:is([data-workspace-tab], [role="tab"]):is([aria-current="page"], [aria-selected="true"]) {
+    background-color: var(--asdesk-selection) !important;
+    border-bottom-color: var(--asdesk-selection-text) !important;
+    color: var(--asdesk-selection-text) !important;
+}

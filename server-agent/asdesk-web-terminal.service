@@ -1,0 +1,28 @@
+[Unit]
+Description=ASDIG browser SSH console
+After=network.target sshd.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=asdesk-console
+Group=nginx
+RuntimeDirectory=asdesk-web-terminal
+RuntimeDirectoryMode=0750
+UMask=0007
+Environment=ASDIG_TERMINAL_SSH_PORT=2248
+EnvironmentFile=-/etc/asdesk-web-terminal.env
+ExecStart=/usr/bin/ttyd -i /run/asdesk-web-terminal/terminal.sock -b /admin/web-terminal-session -W -O -m 4 -t disableReconnect=true -t disableLeaveAlert=true -t titleFixed=ASDIG /usr/bin/timeout --foreground --kill-after=5s 30m /usr/bin/ssh -tt -F /dev/null -p ${ASDIG_TERMINAL_SSH_PORT} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/asdesk-web-terminal.known_hosts -o GlobalKnownHostsFile=/dev/null -o HostKeyAlias=asdig-terminal -o PubkeyAuthentication=no -o ClearAllForwardings=yes -o EnableEscapeCommandline=no -o EscapeChar=none root@127.0.0.1
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

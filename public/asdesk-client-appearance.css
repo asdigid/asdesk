@@ -1,0 +1,59 @@
+.customer-topbar [data-client-appearance-form] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+}
+.customer-topbar [data-client-appearance-form] select {
+    padding: 5px;
+    font-size: 12px;
+    max-width: 90px;
+}
+.customer-topbar [data-client-appearance-status] {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: max-content;
+    max-width: 220px;
+    padding: 8px;
+    background: Canvas;
+    color: CanvasText;
+}
+@media (max-width: 900px) {
+    body[data-customer-role="client"] .customer-topbar { gap: 6px; }
+    .customer-topbar .customer-breadcrumb strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+html[data-client-theme="dark"] { color-scheme: dark; }
+html[data-client-theme="dark"] body[data-customer-role="client"] {
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+html[data-client-theme="dark"] body[data-customer-role="client"] :is(
+    .customer-sidebar, .customer-topbar, .customer-workspace-switch,
+    .customer-content section, .customer-content dialog,
+    .customer-content input, .customer-content select, .customer-content textarea,
+    .customer-content button, .customer-menu-toggle, .customer-sidebar-collapse,
+    .customer-content thead, .customer-content th
+) {
+    background-color: var(--color-surface) !important;
+    border-color: var(--customer-border) !important;
+    color: var(--color-text) !important;
+}
+html[data-client-theme="dark"] .customer-content .cs-primary {
+    background-color: var(--color-primary) !important;
+    color: var(--color-on-primary) !important;
+}
+html[data-client-theme="dark"] :is(.customer-brand, .customer-breadcrumb strong, .customer-sidebar nav a) {
+    color: var(--color-text) !important;
+}
+html[data-client-theme="dark"] .customer-sidebar nav a[aria-current] {
+    color: var(--customer-accent) !important;
+}
+html[data-client-theme="dark"] :is(.cs-card p, .customer-brand small, .customer-topbar-user small) {
+    color: var(--customer-muted);
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish sanitized ASDesk CWP migration status
+
+[Service]
+Type=oneshot
+User=root
+Group=asdesk
+RuntimeDirectory=asdesk-cwp-migration
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -IB /usr/local/libexec/asdesk-agent/cwp_migration_summary.py
+TimeoutStartSec=45

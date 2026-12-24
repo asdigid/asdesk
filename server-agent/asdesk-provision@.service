@@ -1,0 +1,17 @@
+[Unit]
+Description=ASDIG root-approved website provisioning for request %i
+After=network-online.target mariadb.service nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/agent.py provision --account %i --apply
+TimeoutStartSec=15min
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true

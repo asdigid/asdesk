@@ -1,0 +1,9 @@
+[Unit]
+Description=Check local ASDesk service health
+After=network.target
+
+[Service]
+Type=oneshot
+UMask=0027
+ExecStart=/usr/bin/python3 -Es /usr/local/libexec/asdesk-agent/asdesk-service-health.py
+TimeoutStartSec=150s
