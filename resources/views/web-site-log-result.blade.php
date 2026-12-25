@@ -2,7 +2,7 @@
 @section('title', 'Log Snapshot')
 @section('content')
 <section class="space-y-4">
-    <a href="{{ route('admin.planned-workspace', ['workspace' => 'monitoring', 'tab' => $logTab], absolute: false) }}" class="text-sm font-medium text-blue-700 hover:underline">Back to Monitoring & Logs</a>
+    <a href="{{ route('admin.planned-workspace', ['workspace' => 'monitoring', 'tab' => $logTab], absolute: false) }}" class="text-sm font-medium text-blue-700 hover:underline">Back to Logs</a>
     <h1 class="text-2xl font-semibold">{{ $heading }}</h1>
     <p role="status" class="text-sm text-slate-600">{{ $operation->message }}</p>
     @if (in_array($operation->status, ['queued', 'running'], true))

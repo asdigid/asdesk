@@ -1,5 +1,5 @@
 @extends('admin-layout')
-@section('title', $heading.' · Monitoring & Logs')
+@section('title', $heading.' · Monitoring')
 @section('content')
 <section data-live-monitor data-csrf="{{ csrf_token() }}" class="space-y-4">
     <header class="flex flex-wrap items-center justify-between gap-3">

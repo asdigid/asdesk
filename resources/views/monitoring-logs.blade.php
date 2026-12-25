@@ -1,5 +1,5 @@
 @extends('admin-layout')
-@section('title', 'Monitoring & Logs')
+@section('title', $logSection['label'].' · Logs')
 @section('content')
 <div data-web-log-workspace class="space-y-4">
     <h1 class="sr-only">{{ $logSection['label'] }}</h1>

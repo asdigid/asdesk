@@ -157,7 +157,7 @@ Route::get('/admin/workspaces/{workspace}', function (string $workspace) {
                 ->header('Cache-Control', 'no-store, private')->header('Vary', 'X-ASDIG-Monitoring');
         }
 
-        $reports = ['sar-history' => 'SAR History', 'graphs' => 'Graphs', 'netdata' => 'Netdata'];
+        $reports = ['sar-history' => 'Performance History', 'graphs' => 'Performance Graphs', 'netdata' => 'Netdata Agent'];
         if (isset($reports[$tab])) {
             return response()->view('monitoring-reports', ['logTab' => $tab, 'heading' => $reports[$tab]])
                 ->header('Cache-Control', 'no-store, private');

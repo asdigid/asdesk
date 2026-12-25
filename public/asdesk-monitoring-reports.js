@@ -56,26 +56,66 @@
             card.append(element('p', 'text-sm text-slate-600', 'No samples for this metric.'));
             return card;
         }
-        const ceiling = ['cpu', 'memory'].includes(key) ? 100 : Math.max(1, ...values);
         const canvas = element('canvas', 'h-40 w-full');
-        canvas.width = 720;
-        canvas.height = 160;
+        canvas.width = 960;
+        canvas.height = 224;
         canvas.setAttribute('role', 'img');
         canvas.setAttribute('aria-label', label + ', peak ' + Math.max(...values));
         const context = canvas.getContext('2d');
+        if (!context) {
+            card.append(element('p', 'text-sm text-amber-800', 'This browser could not draw the chart.'));
+            return card;
+        }
         const palette = getComputedStyle(root);
-        context.fillStyle = palette.getPropertyValue(chartPalette[key]).trim() || palette.getPropertyValue('--color-primary').trim() || context.fillStyle;
-        const width = canvas.width / 1440;
+        const color = palette.getPropertyValue(chartPalette[key]).trim() || palette.getPropertyValue('--color-primary').trim() || '#2563eb';
+        const left = 42;
+        const right = canvas.width - 8;
+        const top = 8;
+        const bottom = canvas.height - 24;
+        const plotWidth = right - left;
+        const plotHeight = bottom - top;
+        const ceiling = ['cpu', 'memory'].includes(key) ? 100 : Math.max(1, ...values) * 1.1;
+        context.font = '12px system-ui, sans-serif';
+        context.fillStyle = palette.getPropertyValue('--asdig-text-muted').trim() || '#64748b';
+        context.strokeStyle = palette.getPropertyValue('--asdig-border').trim() || '#e2e8f0';
+        context.lineWidth = 1;
+        for (const fraction of [0, 0.5, 1]) {
+            const y = bottom - fraction * plotHeight;
+            context.beginPath();
+            context.moveTo(left, y);
+            context.lineTo(right, y);
+            context.stroke();
+            context.textAlign = 'right';
+            context.fillText(String(Math.round(ceiling * fraction)), left - 8, y + 4);
+        }
+        context.strokeStyle = color;
+        context.lineWidth = 2;
+        context.beginPath();
+        let started = false;
+        const points = [];
         for (const row of samples) {
-            if (!Number.isFinite(row[key])) continue;
+            if (!Number.isFinite(row[key]) || typeof row.time !== 'string' || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(row.time)) continue;
             const clock = row.time.slice(11).split(':').map(Number);
-            const x = (clock[0] * 60 + clock[1] + clock[2] / 60) * width;
-            const height = Math.max(1, row[key] / ceiling * canvas.height);
-            context.fillRect(x, canvas.height - height, Math.max(2, width), height);
+            const x = left + ((clock[0] * 3600 + clock[1] * 60 + clock[2]) / 86400) * plotWidth;
+            const y = bottom - Math.min(ceiling, row[key]) / ceiling * plotHeight;
+            points.push([x, y]);
+            if (!started) {
+                context.moveTo(x, y);
+                started = true;
+            } else {
+                context.lineTo(x, y);
+            }
+        }
+        context.stroke();
+        context.fillStyle = color;
+        for (const [x, y] of points) {
+            context.beginPath();
+            context.arc(x, y, 2.5, 0, Math.PI * 2);
+            context.fill();
         }
         const axis = element('div', 'flex justify-between text-xs text-slate-600');
         axis.append(...['00:00', '06:00', '12:00', '18:00', '24:00'].map(time => element('span', '', time)));
-        card.append(element('p', 'mb-1 text-xs text-slate-600', 'Scale 0–' + ceiling), canvas, axis);
+        card.append(canvas, axis);
         return card;
     }
 
@@ -94,6 +134,7 @@
             const {report} = await window.asdigLiveInventory(root, module);
             if (!root.isConnected) return;
             if (!report) throw Error('The server did not return a report.');
+            if (view !== 'netdata' && !Array.isArray(report.samples)) throw Error('The server returned an invalid history report.');
             const message = report.notice ?? (view === 'netdata'
                 ? 'Connected to the local Netdata Agent.'
                 : report.date + ' · ' + report.samples.length + ' samples in server local time.');

@@ -32,6 +32,14 @@
             break;
         }
     }
+    if ($workspaceKey === 'monitoring') {
+        $monitoringTab = request()->query('tab', 'live-monitor');
+        $workspaceKey = match (true) {
+            in_array($monitoringTab, ['website-logs', 'mail-logs', 'system-logs', 'panel-logs', 'logrotate'], true) => 'monitoring-logs',
+            in_array($monitoringTab, ['graphs', 'sar-history', 'netdata'], true) => 'monitoring-graphs',
+            default => 'monitoring',
+        };
+    }
     if ($workspaceKey === 'sql') {
         $requestedEngine = request()->routeIs('admin.sql.index', 'admin.database-restore.index') ? request()->query('engine', 'mysql') : 'mysql';
         if (is_string($requestedEngine) && isset($menuGroups['sql-'.$requestedEngine])) {
@@ -163,7 +171,10 @@
                     'restore-recovery' => 'Restore account backups and recover hosting accounts.',
                     'server' => 'Manage server identity and system settings.',
                     'security', 'ssh', 'firewall' => 'Review and manage server security controls.',
-                    'services', 'monitoring' => 'Monitor server activity and manage services.',
+                    'services' => 'Manage server services, live monitoring, logs, and performance graphs.',
+                    'monitoring' => 'Review live CPU, memory, network traffic, processes, and service status.',
+                    'monitoring-logs' => 'Inspect website, mail, system, and panel logs.',
+                    'monitoring-graphs' => 'View historical server performance and Netdata availability.',
                     'scheduled-tasks' => 'Manage root and user cron jobs.',
                     'server-maintenance' => 'Manage panel maintenance and server reboots.',
                     default => null,
