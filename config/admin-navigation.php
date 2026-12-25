@@ -21,8 +21,7 @@ return [
     'networking' => [
         'sidebar_parent' => 'server',
         'label' => 'Networking',
-        'route' => 'admin.asdig-settings.index',
-        'parameters' => ['section' => 'ip-manager'],
+        'route' => 'admin.network-configuration.index',
         'search' => ['IP Manager', 'IP & NAT', 'Network Configuration'],
         'matches' => ['admin.network-configuration.*'],
     ],
