@@ -1,0 +1,15 @@
+/var/log/nginx/asdesk-sites/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 nginx nginx
+    sharedscripts
+    postrotate
+        if /usr/bin/systemctl is-active --quiet nginx.service; then
+            /usr/bin/systemctl reload nginx.service >/dev/null 2>&1 || true
+        fi
+    endscript
+}

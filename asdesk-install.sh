@@ -173,7 +173,7 @@ Default: read-only inspection. Apply requires root and a fresh AlmaLinux 9 VPS.
 Interactive setup detects the public IPv4 address or prompts for it and installs managed DNS.
 Installs prerequisites, parallel PHP CLI/FPM, Node, Composer, Nginx, and MariaDB.
 A fresh apply requires an explicit panel hostname or IPv4 address. Monitoring is opt-in.
-Monitoring mode provisions sysstat, local Netdata and website log rotation on an existing server.
+Monitoring mode provisions sysstat collection and website log rotation. Netdata is installed separately.
 Fixed-stage mode targets an existing ASDIG Desk. Without --apply it only checks sources.
 Deploy the matching application checkout before applying fixed stages.
 Portable-release mode checks that the sources are present without using installed files.
@@ -193,7 +193,7 @@ if ((monitoring)); then
   source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
   bash -n "$source_dir/server-agent/install_monitoring.sh"
   [[ -f "$source_dir/server-agent/asdig-site-logs.logrotate" ]] || fail 'Missing website log rotation policy'
-  printf 'PLAN: install sysstat, local Netdata, monitoring tools and website log rotation.\n'
+  printf 'PLAN: install sysstat collection and website log rotation.\n'
   ((apply)) || exit 0
   exec bash "$source_dir/server-agent/install_monitoring.sh"
 fi
@@ -499,7 +499,7 @@ if ((with_monitoring)); then
   [[ -f "$source_dir/server-agent/install_monitoring.sh" ]] || fail 'Missing monitoring installer source'
   bash -n "$source_dir/server-agent/install_monitoring.sh"
   [[ -f "$source_dir/server-agent/asdig-site-logs.logrotate" ]] || fail 'Missing website log rotation policy'
-  printf 'PLAN: enable sysstat collection, local Netdata and website log rotation.\n'
+  printf 'PLAN: enable sysstat collection and website log rotation.\n'
 fi
 printf 'PLAN: create the locked asdesk:asdesk service account with available system IDs.\n'
 if [[ -n $panel_host ]]; then
