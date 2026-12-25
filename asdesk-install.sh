@@ -120,6 +120,7 @@ if len(public) == 1:
   run_setup_stage 'Install ASDesk queue workers' env ASDESK_INSTALL_CLIENT_DATABASE_WORKSPACES=0 bash "$script_dir/server-agent/install_queue_runtime.sh"
   if [[ $(hostname -f) == jkt.asdesk.web.id ]]; then
     run_setup_stage 'Install administrator phpMyAdmin' bash "$script_dir/server-agent/install-admin-phpmyadmin.sh" --apply
+    run_setup_stage 'Install management hostname TLS' bash "$script_dir/server-agent/install_panel_hostnames.sh" asdesk.web.id --apply --manage-only
   fi
   if ((install_mail)); then run_setup_stage 'Install local Postfix for outbound panel mail' bash "$0" --install-local-mail --apply; fi
   printf '\nASDesk setup complete.\n'
