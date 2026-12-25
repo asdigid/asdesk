@@ -118,6 +118,9 @@ if len(public) == 1:
   bash "$0" --install-panel --panel-ip "$panel_ip" --apply
   run_setup_stage 'Install managed DNS and the server settings worker' bash "$0" --install-dns-foundation --panel-ip "$panel_ip" --enable-automatic-account-setup --apply
   run_setup_stage 'Install ASDesk queue workers' env ASDESK_INSTALL_CLIENT_DATABASE_WORKSPACES=0 bash "$script_dir/server-agent/install_queue_runtime.sh"
+  if [[ $(hostname -f) == jkt.asdesk.web.id ]]; then
+    run_setup_stage 'Install administrator phpMyAdmin' bash "$script_dir/server-agent/install-admin-phpmyadmin.sh" --apply
+  fi
   if ((install_mail)); then run_setup_stage 'Install local Postfix for outbound panel mail' bash "$0" --install-local-mail --apply; fi
   printf '\nASDesk setup complete.\n'
   printf 'Admin login: https://%s:2087/admin/login\n' "$panel_ip"

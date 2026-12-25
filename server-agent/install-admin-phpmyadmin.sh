@@ -6,7 +6,24 @@ src=$(cd -- "$(dirname -- "$0")" && pwd)
 base=/opt/asdesk/phpmyadmin-admin
 state=/var/lib/asdesk-phpmyadmin-admin
 account=asdeskpmaadmin
-vhost=/etc/nginx/conf.d/asdesk-panel-hostnames.conf
+panel=/opt/asdesk/panel
+panel_url=$(sed -n 's/^APP_URL=//p' "$panel/.env" | head -n 1 | tr -d '\"')
+[[ $panel_url =~ ^https://([a-zA-Z0-9.-]+)(:[0-9]+)?$ ]] || {
+    echo 'Could not determine the configured ASDesk panel host.' >&2
+    exit 1
+}
+panel_host=${BASH_REMATCH[1]}
+if [[ -f /etc/nginx/conf.d/asdesk-panel-hostnames.conf ]]; then
+    vhost=/etc/nginx/conf.d/asdesk-panel-hostnames.conf
+else
+    vhost=/etc/nginx/conf.d/asdesk-manage-panel.conf
+fi
+[[ -f $vhost && $(grep -Ec "^[[:space:]]*server_name[[:space:]]+$panel_host;[[:space:]]*$" "$vhost") == 1 ]] || {
+    echo "Could not find the ASDesk panel virtual host for $panel_host." >&2
+    exit 1
+}
+archive=phpMyAdmin-5.2.3-all-languages.tar.gz
+digest=12ba1c425fa4071abbd4e7668c9ebdeac0b0755a467a6d6d5026122bb47c102b
 work=$(mktemp -d /root/asdesk-admin-phpmyadmin.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -19,14 +36,19 @@ printf '%s\n' 'd /run/asdesk-phpmyadmin-admin 0750 root nginx -' >"$work/tmpfile
 install -m 0644 "$work/tmpfiles" /etc/tmpfiles.d/asdesk-phpmyadmin-admin.conf
 
 if [[ ! -e $base/current ]]; then
-    [[ ! -L $base/current && -f /opt/asdesk/phpmyadmin-client/current/index.php ]]
-    cp -a /opt/asdesk/phpmyadmin-client/current "$work/app"
+    [[ ! -L $base/current ]]
+    curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 \
+        "https://files.phpmyadmin.net/phpMyAdmin/5.2.3/$archive" -o "$work/$archive"
+    (cd "$work"; printf '%s  %s\n' "$digest" "$archive" | sha256sum -c)
+    mkdir "$work/app"
+    (umask 022; tar --no-same-owner --no-same-permissions --strip-components=1 -xzf "$work/$archive" -C "$work/app")
+    [[ -f $work/app/index.php && -f $work/app/vendor/autoload.php ]]
     chmod -R a+rX "$work/app"
     secret=$(openssl rand -hex 16)
     cat >"$work/config.php" <<PHP
 <?php
 \$cfg['blowfish_secret'] = '$secret';
-\$cfg['PmaAbsoluteUri'] = 'https://manage.asdesk.web.id/phpmyadmin/';
+\$cfg['PmaAbsoluteUri'] = '$panel_url/phpmyadmin/';
 \$cfg['TempDir'] = '$state/tmp';
 \$cfg['VersionCheck'] = false;
 \$cfg['Servers'][1] = [
@@ -70,9 +92,25 @@ trap rollback ERR
 install -m 0644 "$work/pool" "$pool"
 install -m 0644 "$work/backend" "$backend"
 install -m 0644 "$work/locations" "$locations"
-if ! grep -Fq "include $locations;" "$vhost"; then
-    sed -i "/^[[:space:]]*server_name manage\.asdesk\.web\.id;$/a\    include $locations;" "$vhost"
-fi
+python3 -I - "$vhost" "$panel_host" "$locations" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+path = Path(sys.argv[1])
+host = sys.argv[2]
+include = sys.argv[3]
+source = path.read_text()
+marker = re.compile(r'(?m)^([ \t]*)server_name[ \t]+' + re.escape(host) + r';[ \t]*$')
+matches = list(marker.finditer(source))
+if len(matches) != 1:
+    raise SystemExit('Expected one ASDesk panel virtual host for ' + host)
+line = matches[0]
+insertion = line.group(1) + 'include ' + include + ';'
+if insertion not in source:
+    source = source[:line.end()] + '\n' + insertion + source[line.end():]
+path.write_text(source)
+PY
 /opt/remi/php84/root/usr/sbin/php-fpm -t
 nginx -t
 systemctl reload php84-php-fpm
