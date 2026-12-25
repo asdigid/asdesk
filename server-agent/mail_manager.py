@@ -2,6 +2,7 @@
 import base64,datetime,ipaddress,fcntl,hashlib,importlib.util,json,os,pwd,re,secrets,shutil,stat,subprocess,sys,tarfile,tempfile,time,threading
 from pathlib import Path
 ROOT=Path('/usr/local/libexec/asdesk-agent');FOUNDATION=Path('/usr/local/libexec/asdesk-mail')
+sys.path.insert(0,str(ROOT))
 def load(name,path):
  for part in (path,*path.parents):
   info=part.lstat()
