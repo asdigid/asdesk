@@ -104,7 +104,6 @@ return [
     'Backup & Migration' => 'Cadangan & Migrasi',
     'Backup Configuration' => 'Konfigurasi Cadangan',
     'Account Backup' => 'Cadangan Akun',
-    'Server Backup' => 'Cadangan Server',
     'Migration' => 'Migrasi',
     'CWP Migration' => 'Migrasi CWP',
     'cPanel Migration' => 'Migrasi cPanel',

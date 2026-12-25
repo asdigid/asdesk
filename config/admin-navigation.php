@@ -203,11 +203,6 @@ return [
             ['label' => 'Account Recovery', 'route' => 'admin.account-recovery.index', 'matches' => ['admin.account-recovery.*']],
         ],
     ],
-    'server-backups' => [
-        'sidebar_parent' => 'backups',
-        'label' => 'Server Backup',
-        'items' => [],
-    ],
     'migration' => [
         'label' => 'Migration',
         'sidebar_children' => true,

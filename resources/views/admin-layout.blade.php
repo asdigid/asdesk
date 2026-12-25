@@ -155,7 +155,6 @@
                     'packages' => 'Manage hosting packages and review account limits.',
                     'sql', 'database-server' => 'Manage databases, database users, and server settings.',
                     'migration' => 'Review and manage hosting account migrations.',
-                    'server-backups' => 'Manage server-level backups and recovery.',
                     'asdig-server-migration' => 'Verify and stage account backups for ASDesk server migration.',
                     'billing' => 'Manage billing settings and integrations.',
                     'help' => 'Find panel documentation and troubleshooting tools.',
