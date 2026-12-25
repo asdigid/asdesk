@@ -321,9 +321,5 @@ return [
         'label' => 'About',
         'route' => 'admin.about.index',
         'matches' => ['admin.about.index'],
-        'items' => [
-            ['label' => 'About & Version', 'route' => 'admin.about.index', 'matches' => ['admin.about.index']],
-            ['label' => 'Community'],
-        ],
     ],
 ];
