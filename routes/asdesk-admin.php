@@ -67,8 +67,6 @@ Route::get('/admin', AdminDashboardController::class)
     ->middleware(['auth', 'can:accessAdmin,'.User::class, OfferFirstRunSetup::class])->name('admin.dashboard');
 Route::post('/admin/resources/drop-cache', [AdminDashboardController::class, 'dropCache'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class, 'throttle:2,1'])->name('admin.dashboard.drop-cache');
-Route::view('/admin/modules', 'admin-planned-workspace', ['workspaceTitle' => 'Modules'])
-    ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.modules.index');
 
 Route::post('/admin/settings/general', [PanelFeatureSettingsController::class, 'storeGeneral'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.asdig-settings.general.save');

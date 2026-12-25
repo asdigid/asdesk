@@ -306,7 +306,6 @@ return [
         'matches' => ['admin.troubleshooting.index'],
         'items' => [
             ['label' => 'Troubleshooting & Repair', 'route' => 'admin.troubleshooting.index', 'matches' => ['admin.troubleshooting.index']],
-            ['label' => 'AI Troubleshooting Assistant'],
         ],
     ],
     'help-documentation' => [
@@ -318,16 +317,6 @@ return [
             ['label' => 'Panel Guides', 'route' => 'admin.documentation.index', 'matches' => ['admin.documentation.index']],
             ['label' => 'Manage Guides', 'route' => 'admin.documentation.manage', 'matches' => ['admin.documentation.manage']],
             ['label' => 'API Documentation', 'route' => 'admin.api-documentation.index', 'matches' => ['admin.api-documentation.index']],
-        ],
-    ],
-    'help-modules' => [
-        'sidebar_parent' => 'help',
-        'label' => 'Modules',
-        'route' => 'admin.modules.index',
-        'matches' => ['admin.modules.index'],
-        'planned' => true,
-        'items' => [
-            ['label' => 'Module Examples'],
         ],
     ],
     'help-about' => [
