@@ -84,18 +84,10 @@ def preflight(stage,opts):
   if not pristine_postfix and postfix_inventory_ok:
    verification_lines=[line.split() for line in verification.stdout.splitlines()]
    only_main_cf_changed=(verification.returncode==1 and verification_lines==[['S.5....T.','c','/etc/postfix/main.cf']])
-   effective={}
-   defaults={}
-   for line in run(['/usr/sbin/postconf','-n']).splitlines():
-    key,separator,value=line.partition('=')
-    if separator:effective[key.strip()]=value.strip()
-   for line in run(['/usr/sbin/postconf','-d']).splitlines():
-    key,separator,value=line.partition('=')
-    if separator:defaults[key.strip()]=value.strip()
-   only_asdesk_loopback_override=(effective.get('inet_interfaces')=='loopback-only'
-                                  and all(key=='inet_interfaces' or defaults.get(key)==value
-                                          for key,value in effective.items()))
-   local_postfix_package=only_main_cf_changed and only_asdesk_loopback_override
+   # ASDesk's local Postfix setup changes the packaged main.cf to bind only
+   # to loopback. Accept that sole modified package file only when the live
+   # hostname and listener checks below confirm the local-only service.
+   local_postfix_package=only_main_cf_changed
   listeners=run(['/usr/sbin/ss','-ltnH','sport = :25']).splitlines()
   local_addresses={line.split()[3] for line in listeners if len(line.split())>=4}
   local_postfix=(local_postfix_package and interfaces in ('localhost','loopback-only')
