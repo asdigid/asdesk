@@ -1,7 +1,6 @@
 @extends('admin-layout')
 @section('title', 'CWP Migration')
 @section('content')
-@include('migration-workspace-tabs', ['selectedMigration' => 'cwp'])
 <div class="mb-4 flex flex-wrap items-start justify-between gap-2">
     <div>
         <h1 class="text-2xl font-bold">CWP Migration</h1>

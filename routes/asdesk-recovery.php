@@ -14,7 +14,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'can:accessAdmin,'.U
     Route::get('file-manager/explorer', [FileWorkspaceController::class, 'explorer'])->block(35, 10)->name('file-workspace.explorer');
     Route::post('file-manager/actions', [FileWorkspaceController::class, 'operate'])->middleware('throttle:60,1,file-workspace:')->block(35, 10)->name('file-workspace.operate');
     Route::view('backup-recovery', 'account-recovery', ['mode' => 'native'])->name('account-recovery.index');
-    Route::view('migration', 'migration-workspace')->name('migration.index');
     Route::get('migration/cwp', [CwpMigrationController::class, 'index'])->name('migration.cwp');
     Route::view('migration/cwp/guide', 'account-recovery', ['mode' => 'cwp'])->name('migration.cwp.guide');
 });
