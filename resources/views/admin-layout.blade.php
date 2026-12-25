@@ -33,7 +33,12 @@
         }
     }
     if ($workspaceKey === 'monitoring') {
-        $monitoringTab = request()->query('tab', 'live-monitor');
+        $requestedMonitoringWorkspace = request()->route('workspace');
+        $monitoringTab = request()->query('tab', match ($requestedMonitoringWorkspace) {
+            'logs' => 'website-logs',
+            'graphs' => 'graphs',
+            default => 'live-monitor',
+        });
         $workspaceKey = match (true) {
             in_array($monitoringTab, ['website-logs', 'mail-logs', 'system-logs', 'panel-logs', 'logrotate'], true) => 'monitoring-logs',
             in_array($monitoringTab, ['graphs', 'sar-history', 'netdata'], true) => 'monitoring-graphs',

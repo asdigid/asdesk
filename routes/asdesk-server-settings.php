@@ -35,23 +35,26 @@ Route::get('admin/web-terminal/authorize', [WebTerminalController::class, 'autho
 Route::middleware(['auth', 'can:accessAdmin,'.User::class])->group(function (): void {
     Route::post('admin/bind-configuration/operations', [BindConfigurationController::class, 'store'])->name('admin.bind-configuration.store');
     Route::get('admin/bind-configuration/result/{operation}', [BindConfigurationController::class, 'result'])->whereNumber('operation')->name('admin.bind-configuration.result');
-    Route::post('admin/asdig-settings/api-manager/tokens', [AdminApiManagerController::class, 'store'])
+    Route::post('admin/settings/api-manager/tokens', [AdminApiManagerController::class, 'store'])
         ->middleware('throttle:10,1,asdig-api-token-create')->name('admin.api-manager.tokens.store');
-    Route::post('admin/asdig-settings/api-manager/tokens/{token}/revoke', [AdminApiManagerController::class, 'revoke'])
+    Route::post('admin/settings/api-manager/tokens/{token}/revoke', [AdminApiManagerController::class, 'revoke'])
         ->whereNumber('token')->name('admin.api-manager.tokens.revoke');
-    Route::post('admin/asdig-settings/themes-languages', [AdminAppearanceController::class, 'update'])
+    Route::post('admin/settings/themes-languages', [AdminAppearanceController::class, 'update'])
         ->name('admin.asdig-settings.appearance.update');
-    Route::post('admin/asdig-settings/support-email', [AsdigSettingsController::class, 'saveSupportEmail'])
+    Route::post('admin/settings/support-email', [AsdigSettingsController::class, 'saveSupportEmail'])
         ->name('admin.asdig-settings.support-email.update');
-    Route::post('admin/asdig-settings/security', [PanelSecondFactorController::class, 'save'])
+    Route::post('admin/settings/security', [PanelSecondFactorController::class, 'save'])
         ->middleware('throttle:5,1,admin-mfa-policy')->block()->name('admin.mfa.policy');
-    Route::post('admin/asdig-settings/security/enroll', [PanelSecondFactorController::class, 'enroll'])
+    Route::post('admin/settings/security/enroll', [PanelSecondFactorController::class, 'enroll'])
         ->middleware('throttle:10,1,admin-mfa-enroll')->block()->name('admin.mfa.enroll');
     Route::get('admin/mfa', [PanelSecondFactorController::class, 'challenge'])->name('admin.mfa.challenge');
     Route::post('admin/mfa', [PanelSecondFactorController::class, 'verify'])
         ->middleware('throttle:5,1,admin-mfa-verify')->block()->name('admin.mfa.verify');
-    Route::get('admin/asdig-settings/{section?}', [AsdigSettingsController::class, 'index'])
+    Route::get('admin/settings/{section?}', [AsdigSettingsController::class, 'index'])
         ->whereIn('section', ['general', 'features', 'outbound-mail', 'ip-nat', 'ip-manager', 'api-manager', 'themes-languages', 'security'])->name('admin.asdig-settings.index');
+    Route::get('admin/asdig-settings/{section?}', function (?string $section = null) {
+        return redirect()->route('admin.asdig-settings.index', $section ? ['section' => $section] : []);
+    })->whereIn('section', ['general', 'features', 'outbound-mail', 'ip-nat', 'ip-manager', 'api-manager', 'themes-languages', 'security']);
     Route::post('admin/live-inventory', [LiveInventoryController::class, 'store'])->middleware('throttle:30,1,live-inventory-create:')->name('admin.live-inventory.store');
     Route::get('admin/live-inventory/{operation}', [LiveInventoryController::class, 'show'])->whereNumber('operation')->middleware('throttle:120,1,live-inventory-poll:')->name('admin.live-inventory.show');
     Route::get('admin/web-server', [WebServerController::class, 'index'])->name('admin.web-server.index');

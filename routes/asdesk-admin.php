@@ -69,15 +69,15 @@ Route::get('/admin', AdminDashboardController::class)
 Route::post('/admin/resources/drop-cache', [AdminDashboardController::class, 'dropCache'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class, 'throttle:2,1'])->name('admin.dashboard.drop-cache');
 
-Route::post('/admin/asdig-settings/general', [PanelFeatureSettingsController::class, 'storeGeneral'])
+Route::post('/admin/settings/general', [PanelFeatureSettingsController::class, 'storeGeneral'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.asdig-settings.general.save');
 
-Route::post('/admin/asdig-settings/features', [PanelFeatureSettingsController::class, 'store'])
+Route::post('/admin/settings/features', [PanelFeatureSettingsController::class, 'store'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.asdig-settings.features.save');
 
-Route::post('/admin/asdig-settings/outbound-mail', [OutboundMailController::class, 'save'])
+Route::post('/admin/settings/outbound-mail', [OutboundMailController::class, 'save'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.asdig-settings.outbound-mail.save');
-Route::post('/admin/asdig-settings/outbound-mail/test', [OutboundMailController::class, 'test'])
+Route::post('/admin/settings/outbound-mail/test', [OutboundMailController::class, 'test'])
     ->middleware(['auth', 'can:accessAdmin,'.User::class, 'throttle:3,1'])->name('admin.asdig-settings.outbound-mail.test');
 
 Route::get('/admin/backups/scheduled', [ScheduledBackupController::class, 'index'])
@@ -140,12 +140,16 @@ Route::get('/admin/workspaces/{workspace}', function (string $workspace) {
     $group = PanelFeatureSettings::adminGroups()[$workspace] ?? null;
     abort_unless(is_array($group) && ! isset($group['route']), 404);
 
-    if ($workspace === 'monitoring') {
+    if (in_array($workspace, ['monitoring', 'logs', 'graphs'], true)) {
         $tabs = config('monitoring-logs');
-        $tab = request()->query('tab', 'live-monitor');
+        $tab = request()->query('tab', match ($workspace) {
+            'logs' => 'website-logs',
+            'graphs' => 'graphs',
+            default => 'live-monitor',
+        });
         abort_unless(is_string($tab), 404);
         $liveTabs = config('live-monitor');
-        if (isset($liveTabs[$tab])) {
+        if ($workspace === 'monitoring' && isset($liveTabs[$tab])) {
             $facts = DB::table('server_settings_states')->where('id', 1)->value('facts');
             $view = view('live-monitor', [
                 'logTab' => $tab,
@@ -158,12 +162,12 @@ Route::get('/admin/workspaces/{workspace}', function (string $workspace) {
         }
 
         $reports = ['sar-history' => 'Performance History', 'graphs' => 'Performance Graphs', 'netdata' => 'Netdata Agent'];
-        if (isset($reports[$tab])) {
+        if ($workspace === 'graphs' && isset($reports[$tab])) {
             return response()->view('monitoring-reports', ['logTab' => $tab, 'heading' => $reports[$tab]])
                 ->header('Cache-Control', 'no-store, private');
         }
 
-        abort_unless(isset($tabs[$tab]), 404);
+        abort_unless($workspace !== 'graphs' && isset($tabs[$tab]), 404);
 
         return response()->view('monitoring-logs', [
             'logTab' => $tab,
