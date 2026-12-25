@@ -10,7 +10,7 @@ case $# in
 esac
 
 source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
-modules=(worker.py credentials.py ssh_policy.py disk_quota.py account_settings.py management.py dedicated_hosting_ip.py client_file_tools.py client_management.py client_file_scope.py)
+modules=(worker.py credentials.py ssh_policy.py disk_quota.py account_settings.py management.py client_file_tools.py client_management.py client_file_scope.py)
 python3 -I - "$source_dir" "${modules[@]}" <<'PY'
 from pathlib import Path
 import sys

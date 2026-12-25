@@ -251,8 +251,6 @@ latest_panel_files = {
     'resources/views/server-file-access.blade.php',
     'database/migrations/2026_12_06_044408_create_asdig_panel_feature_settings.php',
     'database/migrations/2026_12_06_122106_add_server_mode_duration_to_asdig_mfa_policy.php',
-    'database/migrations/2026_12_06_130629_add_next_phase_features_to_panel_feature_settings.php',
-    'database/migrations/2026_12_06_131114_add_app_tool_switches_to_panel_feature_settings.php',
 }
 required.update(latest_panel_files)
 required.update({
@@ -377,7 +375,7 @@ if portable:
         'server-agent/mail-foundation/install_managed_mail.sh', 'server-agent/mail-foundation/verify_mail.py',
         'server-agent/mail-foundation/ensure_mail_acme_route.sh',
         'server-agent/install_account_provisioning.sh',
-        'server-agent/account_settings.py', 'server-agent/management.py', 'server-agent/dedicated_hosting_ip.py',
+        'server-agent/account_settings.py', 'server-agent/management.py',
         'server-agent/client_file_tools.py', 'server-agent/client_management.py', 'server-agent/client_file_scope.py',
         'server-agent/install_client_login.sh', 'server-agent/client-pam-auth',
         'server-agent/credentials.py', 'server-agent/ssh_policy.py', 'server-agent/disk_quota.py',
@@ -449,9 +447,7 @@ PY
   printf 'Stage 1/4: applying the ASDesk feature and security migrations.\n'
   for migration in \
     2026_12_06_044408_create_asdig_panel_feature_settings.php \
-    2026_12_06_122106_add_server_mode_duration_to_asdig_mfa_policy.php \
-    2026_12_06_130629_add_next_phase_features_to_panel_feature_settings.php \
-    2026_12_06_131114_add_app_tool_switches_to_panel_feature_settings.php; do
+    2026_12_06_122106_add_server_mode_duration_to_asdig_mfa_policy.php; do
     (cd /opt/asdig/desk && runuser -u asdesk -- "$panel_php" "$panel_artisan" migrate --force --no-interaction --path="database/migrations/$migration")
   done
   runuser -u asdesk -- "$panel_php" "$panel_artisan" route:clear --no-interaction
