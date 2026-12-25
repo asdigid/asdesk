@@ -297,11 +297,16 @@ def modsecurity_events(account):
     path = Path('/var/log/nginx/error.log')
     file_text = ''
     if path.exists():
-        agent.trusted_chain(path)
-        if path.is_file():
-            with path.open('rb') as stream:
-                stream.seek(max(0, path.stat().st_size - 512 * 1024))
-                file_text = stream.read(512 * 1024).decode(errors='replace')
+        agent.trusted_chain(path.parent)
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        with os.fdopen(descriptor, 'rb') as stream:
+            info = os.fstat(stream.fileno())
+            nginx_uid = pwd.getpwnam('nginx').pw_uid
+            if (not stat.S_ISREG(info.st_mode) or info.st_uid not in {0, nginx_uid}
+                    or info.st_mode & 0o022):
+                raise agent.Refused('NGINX error log is not a trusted regular file.')
+            stream.seek(max(0, info.st_size - 512 * 1024))
+            file_text = stream.read(512 * 1024).decode(errors='replace')
     events = []
     seen = set()
     for line in reversed((recent + '\n' + file_text).splitlines()):
