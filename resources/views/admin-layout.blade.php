@@ -25,14 +25,24 @@
             'search' => ['Databases', 'Database Manager', 'Database Users', 'Restore Database'],
         ];
     }
-    $workspaceKey = request()->routeIs('admin.planned-workspace') ? request()->route('workspace') : null;
+    $workspaceKey = match (true) {
+        request()->routeIs('admin.monitoring.index') => 'monitoring',
+        request()->routeIs('admin.logs.index') => 'monitoring-logs',
+        request()->routeIs('admin.graph.index') => 'monitoring-graphs',
+        request()->routeIs('admin.planned-workspace') => request()->route('workspace'),
+        default => null,
+    };
     foreach ($menuGroups as $key => $group) {
         if (isset($group['matches']) && request()->routeIs(...$group['matches'])) {
             $workspaceKey = $key;
             break;
         }
     }
-    if ($workspaceKey === 'monitoring') {
+    if ($workspaceKey === 'logs') {
+        $workspaceKey = 'monitoring-logs';
+    } elseif ($workspaceKey === 'graphs') {
+        $workspaceKey = 'monitoring-graphs';
+    } elseif ($workspaceKey === 'monitoring') {
         $requestedMonitoringWorkspace = request()->route('workspace');
         $monitoringTab = request()->query('tab', match ($requestedMonitoringWorkspace) {
             'logs' => 'website-logs',

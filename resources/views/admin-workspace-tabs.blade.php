@@ -27,7 +27,7 @@
                     && (!isset($item['sql_tab']) || $item['sql_tab'] === (request()->query('tab') === 'users' ? 'users' : 'databases'))
                     && (!isset($item['disk_details']) || $item['disk_details'] === request()->has('details'))
                     && (!isset($item['monitoring_tab']) || $item['monitoring_tab'] === ($logTab ?? null))
-                    && (!isset($item['parameters']['tab']) || $item['parameters']['tab'] === request()->query('tab'))
+                    && (!isset($item['parameters']['tab']) || $item['parameters']['tab'] === ($logTab ?? request()->query('tab')))
                     && (!isset($item['email_group']) || $item['email_group'] === $emailGroup);
             @endphp
             <a data-workspace-tab

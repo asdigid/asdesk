@@ -247,12 +247,12 @@ return [
         'label' => 'Monitoring',
         'icon' => 'M3 3v18h18M6 15l4-5 4 3 6-8',
         'items' => [
-            ['label' => 'Live Overview', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'monitoring', 'tab' => 'live-monitor']],
-            ['label' => 'CPU and Memory', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'monitoring', 'tab' => 'cpu-memory']],
-            ['label' => 'Network Traffic', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'monitoring', 'tab' => 'bandwidth']],
-            ['label' => 'Connections and Ports', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'monitoring', 'tab' => 'network']],
-            ['label' => 'Processes', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'monitoring', 'tab' => 'processes']],
-            ['label' => 'Service Status', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'monitoring', 'tab' => 'service-status']],
+            ['label' => 'Live Overview', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'live-monitor']],
+            ['label' => 'CPU and Memory', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'cpu-memory']],
+            ['label' => 'Network Traffic', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'bandwidth']],
+            ['label' => 'Connections and Ports', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'network']],
+            ['label' => 'Processes', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'processes']],
+            ['label' => 'Service Status', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'service-status']],
         ],
     ],
     'monitoring-logs' => [
@@ -260,11 +260,11 @@ return [
         'label' => 'Logs',
         'icon' => 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
         'items' => [
-            ['label' => 'Website Logs', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'logs', 'tab' => 'website-logs']],
-            ['label' => 'Mail Logs', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'logs', 'tab' => 'mail-logs']],
-            ['label' => 'System Logs', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'logs', 'tab' => 'system-logs']],
-            ['label' => 'Panel Logs', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'logs', 'tab' => 'panel-logs']],
-            ['label' => 'Log Rotation', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'logs', 'tab' => 'logrotate']],
+            ['label' => 'Website Logs', 'route' => 'admin.logs.index', 'matches' => ['admin.logs.index'], 'parameters' => ['tab' => 'website-logs']],
+            ['label' => 'Mail Logs', 'route' => 'admin.logs.index', 'matches' => ['admin.logs.index'], 'parameters' => ['tab' => 'mail-logs']],
+            ['label' => 'System Logs', 'route' => 'admin.logs.index', 'matches' => ['admin.logs.index'], 'parameters' => ['tab' => 'system-logs']],
+            ['label' => 'Panel Logs', 'route' => 'admin.logs.index', 'matches' => ['admin.logs.index'], 'parameters' => ['tab' => 'panel-logs']],
+            ['label' => 'Log Rotation', 'route' => 'admin.logs.index', 'matches' => ['admin.logs.index'], 'parameters' => ['tab' => 'logrotate']],
         ],
     ],
     'monitoring-graphs' => [
@@ -272,9 +272,9 @@ return [
         'label' => 'Graphs',
         'icon' => 'M3 3v18h18M6 15l4-5 4 3 6-8',
         'items' => [
-            ['label' => 'Performance Graphs', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'graphs', 'tab' => 'graphs']],
-            ['label' => 'Performance History', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'graphs', 'tab' => 'sar-history']],
-            ['label' => 'Netdata Agent', 'route' => 'admin.planned-workspace', 'matches' => ['admin.planned-workspace'], 'parameters' => ['workspace' => 'graphs', 'tab' => 'netdata']],
+            ['label' => 'Performance Graphs', 'route' => 'admin.graph.index', 'matches' => ['admin.graph.index'], 'parameters' => ['tab' => 'graphs']],
+            ['label' => 'Performance History', 'route' => 'admin.graph.index', 'matches' => ['admin.graph.index'], 'parameters' => ['tab' => 'sar-history']],
+            ['label' => 'Netdata Agent', 'route' => 'admin.graph.index', 'matches' => ['admin.graph.index'], 'parameters' => ['tab' => 'netdata']],
         ],
     ],
     'operation-review' => [

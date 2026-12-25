@@ -7,19 +7,18 @@ use App\Http\Controllers\CwpMigrationController;
 use App\Http\Controllers\DocumentationGuideController;
 use App\Http\Controllers\FirstRunSetupController;
 use App\Http\Controllers\LoginLandingController;
+use App\Http\Controllers\MonitoringWorkspaceController;
 use App\Http\Controllers\OperationReviewController;
 use App\Http\Controllers\OutboundMailController;
 use App\Http\Controllers\PanelFeatureSettingsController;
 use App\Http\Controllers\ScheduledBackupController;
 use App\Http\Controllers\SupportTicketController;
 use App\Http\Controllers\TroubleshootingController;
-use App\Http\Controllers\WebSiteDiagnosticsController;
 use App\Http\Middleware\OfferFirstRunSetup;
 use App\Http\Middleware\RespectPanelMaintenance;
 use App\Models\User;
 use App\PanelFeatureSettings;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'can:accessAdmin,'.User::class])->group(function (): void {
@@ -141,41 +140,16 @@ Route::get('/admin/workspaces/{workspace}', function (string $workspace) {
     abort_unless(is_array($group) && ! isset($group['route']), 404);
 
     if (in_array($workspace, ['monitoring', 'logs', 'graphs'], true)) {
-        $tabs = config('monitoring-logs');
-        $tab = request()->query('tab', match ($workspace) {
-            'logs' => 'website-logs',
-            'graphs' => 'graphs',
-            default => 'live-monitor',
-        });
-        abort_unless(is_string($tab), 404);
-        $liveTabs = config('live-monitor');
-        if ($workspace === 'monitoring' && isset($liveTabs[$tab])) {
-            $facts = DB::table('server_settings_states')->where('id', 1)->value('facts');
-            $view = view('live-monitor', [
-                'logTab' => $tab,
-                'heading' => $liveTabs[$tab],
-                'snapshot' => $facts ? (json_decode($facts, true, flags: JSON_THROW_ON_ERROR)['live_monitor'] ?? null) : null,
-            ]);
-
-            return response(request()->header('X-ASDIG-Monitoring') === 'snapshot' ? $view->fragment('snapshot') : $view)
-                ->header('Cache-Control', 'no-store, private')->header('Vary', 'X-ASDIG-Monitoring');
-        }
-
-        $reports = ['sar-history' => 'Performance History', 'graphs' => 'Performance Graphs', 'netdata' => 'Netdata Agent'];
-        if ($workspace === 'graphs' && isset($reports[$tab])) {
-            return response()->view('monitoring-reports', ['logTab' => $tab, 'heading' => $reports[$tab]])
-                ->header('Cache-Control', 'no-store, private');
-        }
-
-        abort_unless($workspace !== 'graphs' && isset($tabs[$tab]), 404);
-
-        return response()->view('monitoring-logs', [
-            'logTab' => $tab,
-            'logSection' => $tabs[$tab],
-            'diagnosticSites' => $tab === 'website-logs' ? WebSiteDiagnosticsController::siteNames() : [],
-        ])->header('Cache-Control', 'no-store, private');
+        return app(MonitoringWorkspaceController::class)->show($request, $workspace);
     }
 
     return view('admin-planned-workspace', ['workspaceTitle' => $group['label']]);
 })->where('workspace', '[a-z]+(?:-[a-z]+)*')
     ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.planned-workspace');
+
+Route::get('/admin/monitoring', [MonitoringWorkspaceController::class, 'monitoring'])
+    ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.monitoring.index');
+Route::get('/admin/logs', [MonitoringWorkspaceController::class, 'logs'])
+    ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.logs.index');
+Route::get('/admin/graph', [MonitoringWorkspaceController::class, 'graph'])
+    ->middleware(['auth', 'can:accessAdmin,'.User::class])->name('admin.graph.index');
