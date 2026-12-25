@@ -17,10 +17,14 @@
                 <h1 id="login-heading">Choose your login</h1>
                 <p>Welcome back. Select the workspace you want to open.</p>
             </div>
-            <div @class(['asdesk-login-options grid gap-4', 'sm:grid-cols-2' => $workspaceLoginOptions !== []])>
+            <div class="asdesk-login-options grid gap-4 sm:grid-cols-2">
                 <a data-client-login href="{{ $clientLoginUrl }}" class="block rounded-xl border border-teal-700 bg-teal-700 px-5 text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700">
                     <span class="text-lg font-semibold">Client sign in <span aria-hidden="true">→</span></span>
                     <span class="mt-2 block text-sm leading-6">Manage your websites, mail, files and databases.</span>
+                </a>
+                <a data-admin-login href="{{ $adminLoginUrl }}" class="block rounded-xl border border-blue-700 bg-blue-600 px-5 text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700">
+                    <span class="text-lg font-semibold">Administrator sign in <span aria-hidden="true">→</span></span>
+                    <span class="mt-2 block text-sm leading-6">Manage the server, hosting accounts and security.</span>
                 </a>
                 @foreach ($workspaceLoginOptions as $option)
                     <a href="{{ $option['url'] }}" class="block rounded-xl border border-blue-700 bg-blue-600 px-5 text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4">
@@ -36,9 +40,6 @@
                 </div>
                 <button data-landing-toggle type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">Pause</button>
             </div>
-            <p class="mt-4 text-center text-sm">
-                <a data-admin-login href="{{ $adminLoginUrl }}" class="font-medium text-slate-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Administrator sign in</a>
-            </p>
             <noscript><p class="mt-4 text-sm text-slate-600">Choose a login above to continue.</p></noscript>
         </section>
     </main>
