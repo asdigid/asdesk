@@ -79,39 +79,16 @@ PY
 named-checkconf -z
 rndc status >/dev/null
 
-cat > "$work/asdesk-queue-accounts.service" <<'UNIT'
-[Unit]
-Description=Provision queued ASDesk hosting accounts
-After=mariadb.service named.service nginx.service sshd.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/bin/python3 -I /usr/local/libexec/asdesk-agent/worker.py
-TimeoutStartSec=20min
-UNIT
 cat > "$work/asdesk-queue-accounts.path" <<'UNIT'
 [Unit]
-Description=Wake the ASDesk account provisioning worker
+Description=Wake ASDesk accounts queue after commit
 
 [Path]
-PathChanged=/run/asdesk-queue/accounts
-Unit=asdesk-queue-accounts.service
+PathModified=/run/asdesk-queue/accounts
+Unit=asdesk-queue@accounts.service
 
 [Install]
 WantedBy=multi-user.target
-UNIT
-cat > "$work/asdesk-queue-accounts.timer" <<'UNIT'
-[Unit]
-Description=Poll the ASDesk account provisioning queue
-
-[Timer]
-OnBootSec=30s
-OnUnitInactiveSec=20s
-AccuracySec=1s
-Unit=asdesk-queue-accounts.service
-
-[Install]
-WantedBy=timers.target
 UNIT
 printf 'f /run/asdesk-queue/accounts 0660 root asdesk -\n' > "$work/tmpfiles.conf"
 
@@ -163,7 +140,7 @@ done
 install -o root -g root -m 0644 "$work/tmpfiles.conf" "$tmpfiles"
 if command -v restorecon >/dev/null; then
     restorecon -R /var/www/asdesk-acme
-    restorecon "${modules[@]/#/$worker/}" "$tmpfiles" "$unit_dir"/asdesk-queue-accounts.{service,path,timer}
+    restorecon "${modules[@]/#/$worker/}" "$tmpfiles" "$unit_dir"/asdesk-queue-accounts.path
 fi
 
 (
@@ -194,7 +171,7 @@ PY
 ) 8<>"$state/agent.lock"
 
 systemctl daemon-reload
-systemctl enable --now asdesk-queue-accounts.path asdesk-queue-accounts.timer
-systemctl start --no-block asdesk-queue-accounts.service
+systemctl enable --now asdesk-queue-accounts.path
+systemctl start --no-block asdesk-queue@accounts.service
 systemd-tmpfiles --create "$tmpfiles"
 printf 'Account provisioning enabled. Open the existing account request to watch progress.\n'

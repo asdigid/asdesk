@@ -188,7 +188,7 @@ write_state() {
     mv -fT -- "$candidate" "$state/status"
 }
 if systemctl is-active --quiet asdesk-queue-accounts.path &&
-    systemctl is-active --quiet asdesk-queue-accounts.timer &&
+    systemctl cat asdesk-queue@accounts.service >/dev/null 2>&1 &&
     [[ -f /run/asdesk-queue/accounts ]]; then
     write_state ready
     exit 0
