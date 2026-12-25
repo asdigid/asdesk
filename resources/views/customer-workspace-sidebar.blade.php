@@ -118,6 +118,8 @@ Database Tools</a>
                     <a data-email-workspace="{{ $key }}" href="{{ route('client.email.index',['group'=>$key],absolute:false) }}" @if(request()->routeIs('client.email.index') && request('group','accounts')===$key) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => $label])
 {{ $label }}</a>
                 @endforeach
+                <a href="{{ route('client.email.follow-ups.index', absolute: false) }}" @if(request()->routeIs('client.email.follow-ups.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Follow-ups'])
+{{ \App\AdminAppearance::text('Follow-ups') }}</a>
             </div></details>
             <details class="customer-menu-group" @if(request()->routeIs('client.files.*') || request()->routeIs('client.file-tools.*') || (request()->routeIs('client.management.*') && in_array(request()->route('page'),['disk','sftp']))) open @endif><summary title="File Management" aria-label="File Management">@include('customer-menu-icon', ['menuIconLabel' => 'File Management'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('File Management') }}</span></summary><div class="customer-menu-children">
                 <a href="{{ route('client.file-tools.index',['page'=>'lock'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='lock') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'File System Lock'])File System Lock</a>
@@ -152,7 +154,7 @@ File Manager</a>
                         @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Scripts']) Script Installer
                     </a>
                 @endif
-                @if ($appFeatures['site_builder_enabled'])
+                @if ($appFeatures['site_builder_enabled'] ?? false)
                     <span class="customer-planned-item" aria-disabled="true">@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Site.pro Website Builder'])
                     <span>Site Builder</span><small>Next phase</small></span>
                 @endif
