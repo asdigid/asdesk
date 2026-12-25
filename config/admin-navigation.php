@@ -245,6 +245,7 @@ return [
     'monitoring' => [
         'sidebar_parent' => 'services',
         'label' => 'Monitoring',
+        'route' => 'admin.monitoring.index',
         'icon' => 'M3 3v18h18M6 15l4-5 4 3 6-8',
         'items' => [
             ['label' => 'Live Overview', 'route' => 'admin.monitoring.index', 'matches' => ['admin.monitoring.index'], 'parameters' => ['tab' => 'live-monitor']],
@@ -258,6 +259,7 @@ return [
     'monitoring-logs' => [
         'sidebar_parent' => 'services',
         'label' => 'Logs',
+        'route' => 'admin.logs.index',
         'icon' => 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
         'items' => [
             ['label' => 'Website Logs', 'route' => 'admin.logs.index', 'matches' => ['admin.logs.index'], 'parameters' => ['tab' => 'website-logs']],
@@ -270,6 +272,7 @@ return [
     'monitoring-graphs' => [
         'sidebar_parent' => 'services',
         'label' => 'Graphs',
+        'route' => 'admin.graph.index',
         'icon' => 'M3 3v18h18M6 15l4-5 4 3 6-8',
         'items' => [
             ['label' => 'Performance Graphs', 'route' => 'admin.graph.index', 'matches' => ['admin.graph.index'], 'parameters' => ['tab' => 'graphs']],
