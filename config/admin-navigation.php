@@ -323,6 +323,8 @@ return [
     'help-modules' => [
         'sidebar_parent' => 'help',
         'label' => 'Modules',
+        'route' => 'admin.modules.index',
+        'matches' => ['admin.modules.index'],
         'planned' => true,
         'items' => [
             ['label' => 'Module Examples'],
