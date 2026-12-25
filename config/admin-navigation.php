@@ -304,9 +304,6 @@ return [
         'label' => 'Troubleshooting',
         'route' => 'admin.troubleshooting.index',
         'matches' => ['admin.troubleshooting.index'],
-        'items' => [
-            ['label' => 'Troubleshooting & Repair', 'route' => 'admin.troubleshooting.index', 'matches' => ['admin.troubleshooting.index']],
-        ],
     ],
     'help-documentation' => [
         'sidebar_parent' => 'help',
