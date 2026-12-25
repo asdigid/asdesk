@@ -34,13 +34,16 @@ class ClientMailboxPresentationTest extends WorkspaceSessionTestCase
 
         $response = $this->get('/client/email?group=accounts&tab=mailboxes');
 
-        $response->assertOk()->assertSee('Create Mailbox');
+        $response->assertOk()
+            ->assertSee('Create Mailbox')
+            ->assertSee('data-mail-auto-check="true"', escape: false)
+            ->assertDontSee('Refresh Mail');
         preg_match('/<button\b(?=[^>]*data-mail-open)([^>]*)>Create Mailbox<\/button>/', $response->getContent(), $matches);
         $this->assertArrayHasKey(1, $matches);
         $this->assertStringNotContainsString('disabled', $matches[1]);
     }
 
-    public function test_client_mailbox_rows_open_read_only_details(): void
+    public function test_client_mailbox_rows_open_pro_style_actions(): void
     {
         $account = HostingAccount::factory()->create(['status' => 'active']);
         $client = User::factory()->create([
@@ -71,8 +74,13 @@ class ClientMailboxPresentationTest extends WorkspaceSessionTestCase
 
         $this->get('/client/email?group=accounts&tab=mailboxes')
             ->assertOk()
-            ->assertSee('data-mail-editable="0"', escape: false)
-            ->assertSee('aria-label="View details for hello@example.test"', escape: false);
+            ->assertSee('data-mail-auto-check="false"', escape: false)
+            ->assertDontSee('Refresh Mail')
+            ->assertSee('<thead><tr><th>Name</th><th>Status</th><th>Quota</th><th>Updated</th></tr></thead>', escape: false)
+            ->assertSee('data-mail-editable="1"', escape: false)
+            ->assertSee('aria-label="Manage hello@example.test"', escape: false)
+            ->assertSee('Hosting account:', escape: false)
+            ->assertSee('Grant Mailbox Delegation');
     }
 
     public function test_client_mailbox_creation_stays_disabled_without_verified_or_local_mail(): void

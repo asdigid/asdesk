@@ -132,7 +132,28 @@ function renderMailProgress(data){
  view.details.textContent='Operation: '+(data.operation_id||'Pending')+'\nStatus: '+(data.status||'queued')+'\nStage: '+String(data.stage||'queued').replaceAll('_',' ');
  view.done.hidden=!finished;
 }
-async function poll(url,token){if(token!==generation||!dialog.open)return;if(!mailResultView)renderMailProgress({message:note.textContent});try{const data=await json(url,{},false);if(token!==generation||!dialog.open)return;renderMailProgress(data);if(data.done){if(Array.isArray(data.messages)){const target=document.querySelector('[data-client-mail-explorer-results]');if(target){target.replaceChildren(renderSearchResults(data));target.setAttribute('data-operation-id',String(data.operation_id||''));}dirty=false;}else if(!data.failed)await listing(new URL(location.href),false,false);return;}pollTimer=setTimeout(()=>poll(url,token),3000);}catch(error){if(token===generation)note.textContent=error.message+(mailResultView?.done.hidden===false?' Search finished. Close this dialog and search again if results are unavailable.':' The operation may still be running. Refresh inventory before retrying.');}}
+async function poll(url,token){if(token!==generation||!dialog.open)return;if(!mailResultView)renderMailProgress({message:note.textContent});try{const data=await json(url,{},false);if(token!==generation||!dialog.open)return;renderMailProgress(data);if(data.done){if(Array.isArray(data.messages)){const target=document.querySelector('[data-client-mail-explorer-results]');if(target){target.replaceChildren(renderSearchResults(data));target.setAttribute('data-operation-id',String(data.operation_id||''));}dirty=false;}else if(!data.failed)await listing(new URL(location.href),false,false);return;}pollTimer=setTimeout(()=>poll(url,token),3000);}catch(error){if(token===generation)note.textContent=error.message+(mailResultView?.done.hidden===false?' Search finished. Close this dialog and search again if results are unavailable.':' The operation may still be running. Reload this page to retry.');}}
+async function checkCurrentMailState(){
+ const page=document.querySelector('[data-client-email]');
+ if(!page||page.dataset.mailAutoCheck!=='true'||busy)return;
+ page.dataset.mailAutoCheck='started';
+ const data=new FormData();
+ data.set('hosting_account_id',page.dataset.mailCheckAccount);
+ data.set('action',page.dataset.mailCheckAction||'check');
+ busy=true;
+ open('Checking live mail status');
+ note.textContent='Checking current mail services. This may take a few moments.';
+ try{
+  const result=await json(page.dataset.mailCheckUrl,{method:'POST',body:data},false);
+  if(result.progress_url)poll(result.progress_url,generation);
+  else note.textContent='The mail check was not queued. Reload this page to try again.';
+ }catch(error){
+  note.dataset.failed='true';
+  note.textContent=error.message+' Reload this page to try again.';
+ }finally{
+  busy=false;
+ }
+}
 function updatePasswordMatch(form){
  const password=form.elements.namedItem('password'),confirmation=form.elements.namedItem('password_confirmation');
  if(!password||!confirmation)return;
@@ -175,7 +196,7 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEve
 document.addEventListener('change',e=>{const form=e.target.closest('[data-mail-operation]');if(form){dirty=true;fields(form);}if(e.target.closest('[data-mail-filter]')){clearTimeout(debounce);e.target.form.requestSubmit();}});
 document.addEventListener('input',e=>{if(e.target.matches('[data-mail-filter] input[name=q]')){clearTimeout(debounce);debounce=setTimeout(()=>document.querySelector('[data-mail-filter]')?.requestSubmit(),450);}});
 document.addEventListener('submit',async e=>{const form=e.target;if(form.matches('[data-mail-filter]')){e.preventDefault();clearTimeout(debounce);const url=new URL(endpoint(form),location.href);url.search=new URLSearchParams(new FormData(form)).toString();listing(url,true,true,true);return;}if(!form.matches('[data-mail-operation],[data-mail-list-operation]'))return;e.preventDefault();updatePasswordMatch(form);if(busy||!form.reportValidity())return;busy=true;const data=new FormData(form);form.querySelectorAll('button').forEach(b=>b.disabled=true);try{const result=await json(endpoint(form),{method:'POST',body:data});dirty=false;openMailProgress();note.textContent=result.message||'Operation queued.';const token=generation;if(result.progress_url)poll(result.progress_url,token);else await listing(new URL(location.href),false,false);}catch(error){note.dataset.failed='true';note.textContent='Operation failed: '+error.message;dialog.scrollTop=0;}finally{busy=false;form.querySelectorAll('button').forEach(b=>b.disabled=false);if(form.matches('[data-mail-operation]'))fields(form);}});
-window.addEventListener('popstate',()=>listing(new URL(location.href),false));window.addEventListener('resize',position);window.addEventListener('scroll',()=>{if(!loader.hidden)position();},{passive:true});
+window.addEventListener('popstate',()=>listing(new URL(location.href),false));window.addEventListener('resize',position);window.addEventListener('scroll',()=>{if(!loader.hidden)position();},{passive:true});checkCurrentMailState();
 })();
 </script>
 {{-- ASDIG stacked-progress lifecycle v1. --}}

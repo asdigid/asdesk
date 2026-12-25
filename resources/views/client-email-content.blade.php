@@ -1,4 +1,4 @@
-<div data-client-email @if($tab==='explorer') data-client-explorer @endif data-page-title="{{ $groups[$group]['label'] }}" data-email-group="{{ $group }}" class="client-mail">
+<div data-client-email @if($tab==='explorer') data-client-explorer @endif data-page-title="{{ $groups[$group]['label'] }}" data-email-group="{{ $group }}" data-mail-check-url="{{ $account ? route('client.email.refresh',absolute:false) : '' }}" data-mail-check-account="{{ $account?->id ?? '' }}" data-mail-check-action="check" data-mail-auto-check="{{ $account && !$ready ? 'true' : 'false' }}" class="client-mail">
 @include('client-email-style')
 <style>
 [data-client-explorer] .client-mail-toolbar{display:none!important}
@@ -6,8 +6,7 @@
 [data-client-explorer] .client-mail-explorer-panel{background:var(--color-surface);border:1px solid var(--color-border);border-radius:10px;padding:20px;box-shadow:0 1px 2px color-mix(in srgb, var(--color-shadow) 2.35%, transparent)}[data-client-explorer] .client-mail-explorer-panel>h2{margin:0;font-size:15px}[data-client-explorer] .client-mail-explorer-panel>.client-mail-note{margin:8px 0 14px;line-height:1.6}[data-client-explorer] .client-mail-explorer-panel>button{padding:8px 12px;font-size:13px;border-radius:6px;background:var(--color-primary);border:1px solid var(--color-border);color:var(--color-on-primary);font-weight:600;box-shadow:0 2px 4px color-mix(in srgb, var(--color-shadow) 7.06%, transparent)}[data-client-explorer] .client-mail-search-results{border:0!important;border-radius:0!important;padding:0!important;margin:24px 0 0!important}[data-client-explorer] .client-mail-search-results h3{font-size:14px;margin:0 0 12px}[data-client-explorer] .client-mail-search-table{margin:0}[data-client-explorer] .client-mail-search-table table{table-layout:auto;min-width:650px}[data-client-explorer] .client-mail-search-table td{word-break:normal;overflow-wrap:anywhere}[data-client-explorer] .client-mail-search-table :is(th,td){padding:10px 12px}[data-client-explorer] .client-mail-explorer-account{margin:16px 0}[data-client-explorer] .client-mail-explorer-account label{display:grid;gap:6px;font-size:13px;max-width:360px}
 </style>
 
-<div class="client-mail-heading"><div><h1>{{ $groups[$group]['label'] }}</h1><p>Manage mail for your hosting account. Last verified: {{ $checkedAt ? $checkedAt->utc()->format('Y-m-d H:i:s').' UTC' : 'Not recorded' }}</p></div>
-@if($account)<button type="button" data-mail-refresh data-check="{{ $tab==='rdns' ? 'rdns_check' : 'check' }}" data-account="{{ $account->id }}" data-url="{{ route('client.email.refresh',absolute:false) }}">Refresh Mail</button>@endif</div>
+<div class="client-mail-heading"><div><h1>{{ $groups[$group]['label'] }}</h1><p>Manage mail for your hosting account. Last verified: {{ $checkedAt ? $checkedAt->utc()->format('Y-m-d H:i:s').' UTC' : 'Not recorded' }}</p></div></div>
 <nav class="client-mail-tabs" aria-label="Email sections">@foreach($groups[$group]['tabs'] as $key=>$label)<a data-mail-page href="{{ route('client.email.index',['group'=>$group,'tab'=>$key,'account'=>$account?->id],absolute:false) }}" @if($tab===$key) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => $label])
 {{ $label }}</a>@endforeach</nav>
 @if($tab!=='explorer')<h2 class="client-mail-section-title">{{ $groups[$group]['tabs'][$tab] }}</h2>@endif
@@ -22,7 +21,7 @@
 @if($tab==='explorer' && $accounts->count()>1)
 <form data-mail-filter method="GET" action="{{ route('client.email.index',absolute:false) }}" class="client-mail-explorer-account"><input type="hidden" name="group" value="{{ $group }}"><input type="hidden" name="tab" value="explorer"><label>Hosting account<select name="account">@foreach($accounts as $item)<option value="{{ $item->id }}" @selected($account?->id===$item->id)>{{ $item->username }} · {{ $item->primary_domain }}</option>@endforeach</select></label></form>
 @endif
-@if(!$account)<p>No active hosting account is available.</p>@elseif(!$ready)<p class="client-mail-note" role="status">@if($localManagement ?? false)Local mailbox management is available. Use Refresh Mail before changing other mail settings.@else Mail verification needs refreshing. Use Refresh Mail before changing mail settings.@endif</p>@endif
+@if(!$account)<p>No active hosting account is available.</p>@elseif(!$ready)<p class="client-mail-note" role="status">@if($localManagement ?? false)Checking live mail status. Local mailbox management is available while the check runs.@else Checking live mail status. Mail options will update when the check completes.@endif</p>@endif
 <div class="client-mail-toolbar">
 @if($account && !in_array($tab,['webmail','mailing_lists','spam','rdns','statistics','queue','logs','explorer','auto_forward','autoresponders','sending_limits','dkim','spf','dmarc'],true))<button type="button" data-mail-open class="customer-primary" @disabled(!$ready && !($tab === 'mailboxes' && ($localManagement ?? false)))>{{ ['domains'=>'Add Mail Domain','mailboxes'=>'Create Mailbox','aliases'=>'Add Alias / Forwarder','explorer'=>'Search Mailbox'][$tab] ?? 'Manage '.$groups[$group]['tabs'][$tab] }}</button>@endif
 @if($account && in_array($tab,['domains','mailboxes','aliases'],true))<a class="client-mail-export" href="{{ route('client.email.export',['account'=>$account->id,'kind'=>['domains'=>'domain','mailboxes'=>'mailbox','aliases'=>'alias'][$tab],'q'=>$filters['q'] ?? '', 'status'=>$filters['status'] ?? ''],absolute:false) }}">Export Filtered List (CSV)</a>@endif
@@ -44,7 +43,7 @@
 @elseif($tab==='rdns')
 <section><p>Reverse DNS and sending identity are shared server settings managed by your administrator.</p>@forelse($rdns as $key=>$value)<p><strong>{{ ucfirst(str_replace('_',' ',$key)) }}</strong>: {{ is_scalar($value) ? (string)$value : 'See administrator verification' }}</p>@empty<p>No public reverse DNS result is available yet.</p>@endforelse</section>
 @elseif($tab==='statistics')
-@if($counts!==null)<div class="client-mail-cards">@foreach($counts as $key=>$value)<article>{{ ucfirst($key) }}<strong>{{ $value }}</strong></article>@endforeach</div>@else<p>{{ $statisticsUnavailable ? 'Statistics collection is currently unavailable. Use Refresh Mail to try again; ask your administrator to inspect collection if this continues.' : 'Statistics have not been collected. Use Refresh Mail.' }}</p>@endif
+@if($counts!==null)<div class="client-mail-cards">@foreach($counts as $key=>$value)<article>{{ ucfirst($key) }}<strong>{{ $value }}</strong></article>@endforeach</div>@else<p>{{ $statisticsUnavailable ? 'Live statistics collection is currently unavailable. Ask your administrator to inspect collection if this continues.' : 'Statistics have not been collected yet. Mail status refreshes automatically when needed.' }}</p>@endif
 <p class="client-mail-note">Counts include observed events attributed to your mail domains only. Journal coverage may be partial. SMTP receipt events without a recipient domain cannot be attributed and are excluded.</p>
 @elseif($tab==='mailing_lists')
 {!! $mailingListPanel !!}
@@ -65,16 +64,16 @@
 @elseif(in_array($tab,['logs','queue'],true))
 @include('client-mail-activity-card')
 @else
-<section class="client-mail-table"><div><table><thead><tr><th>Name</th><th>Owner</th><th>Status</th><th>Quota</th><th>Updated</th>@if($tab!=='mailboxes')<th>Details</th>@endif</tr></thead><tbody>@php
+<section class="client-mail-table"><div><table><thead><tr><th>Name</th>@if($tab!=='mailboxes')<th>Owner</th>@endif<th>Status</th><th>Quota</th><th>Updated</th>@if($tab!=='mailboxes')<th>Details</th>@endif</tr></thead><tbody>@php
 $mailboxWebmailUrl = $webmailLinks['SOGo'] ?? $webmailLinks['WebMail Lite'] ?? $webmailLinks['SnappyMail'] ?? null;
 @endphp
 @forelse($rows as $row)@php
 $clientDelegates = collect($row->details['delegates'] ?? [])->filter(fn ($entry) => is_array($entry) && $mailboxes->contains('name', $entry['delegate'] ?? null))->map(fn ($entry) => array_intersect_key($entry, array_flip(['delegate','folders','access','send_as'])))->values()->all();
 $clientRecord = ['id'=>$row->id,'name'=>$row->name,'kind'=>$row->kind,'status'=>$row->status,'quota_bytes'=>$row->quota_bytes,'details'=>['domain'=>$row->details['domain'] ?? null,'routing'=>$row->details['routing'] ?? null,'destination'=>$row->details['destination'] ?? null,'delegates'=>$clientDelegates]];
 @endphp
-<tr @if($tab === 'mailboxes' && $row->kind === 'mailbox' && $row->status === 'active' && $mailboxWebmailUrl) data-mail-webmail="{{ $mailboxWebmailUrl }}" @endif data-mail-record='@json($clientRecord)' data-mail-row="{{ $row->id }}" data-mail-kind="{{ $row->kind }}" data-mail-name="{{ $row->name }}" data-mail-status="{{ $row->status }}" data-mail-editable="{{ $tab !== 'mailboxes' && $row->managed && $row->status!=='review' && $ready ? '1' : '0' }}" tabindex="0" aria-label="{{ $tab === 'mailboxes' ? 'View details for' : 'Manage' }} {{ $row->name }}"><td>
+<tr @if($tab === 'mailboxes' && $row->kind === 'mailbox' && $row->status === 'active' && $mailboxWebmailUrl) data-mail-webmail="{{ $mailboxWebmailUrl }}" @endif data-mail-record='@json($clientRecord)' data-mail-row="{{ $row->id }}" data-mail-kind="{{ $row->kind }}" data-mail-name="{{ $row->name }}" data-mail-status="{{ $row->status }}" data-mail-editable="{{ $row->managed && $row->status!=='review' && $ready ? '1' : '0' }}" tabindex="0" aria-label="Manage {{ $row->name }}"><td>
 <strong>{{ $row->name }}</strong>
-</td><td>{{ $account?->username ?? '—' }}</td><td>{{ ucfirst(str_replace('_',' ',$row->status)) }}{{ !$row->managed ? ' · Read only' : '' }}</td><td>{{ $row->kind==='mailbox' ? number_format($row->quota_bytes/1048576).' MiB' : '—' }}</td><td>{{ $row->updated_at?->utc()->format('Y-m-d H:i:s') ?? '—' }}</td>@if($tab!=='mailboxes')<td>
+</td>@if($tab!=='mailboxes')<td>{{ $account?->username ?? '—' }}</td>@endif<td>{{ ucfirst(str_replace('_',' ',$row->status)) }}{{ !$row->managed ? ' · Read only' : '' }}</td><td>{{ $row->kind==='mailbox' ? number_format($row->quota_bytes/1048576).' MiB' : '—' }}</td><td>{{ $row->updated_at?->utc()->format('Y-m-d H:i:s') ?? '—' }}</td>@if($tab!=='mailboxes')<td>
 @if(in_array($tab,['dkim','spf','dmarc'],true))<details><summary>DNS records</summary>@foreach(['mx_value'=>'MX','spf_value'=>'SPF','dmarc_value'=>'DMARC','public_key'=>'DKIM'] as $key=>$label)@if(isset($row->details[$key]))<p>{{ $label }}<code>{{ $row->details[$key] }}</code></p>@endif
 @endforeach<p>Last checks: {{ json_encode($row->details['dns'] ?? [],JSON_UNESCAPED_SLASHES) }}</p></details>
 @elseif($tab==='autoresponders'){{ ($row->details['autoresponder']['enabled'] ?? false) ? 'Enabled' : 'Disabled' }}
@@ -82,7 +81,7 @@ $clientRecord = ['id'=>$row->id,'name'=>$row->name,'kind'=>$row->kind,'status'=>
 @elseif($row->kind==='mailbox')Quota {{ number_format($row->quota_bytes/1048576) }} MiB
 @elseif($row->kind==='alias'){{ $row->details['destination'] ?? 'Not recorded' }}
 @else{{ $row->details['routing'] ?? 'Not recorded' }}@endif
-</td>@endif</tr>@empty<tr><td colspan="{{ $tab==='mailboxes' ? 5 : 6 }}">No matching mail resources.</td></tr>@endforelse</tbody></table></div></section>
+</td>@endif</tr>@empty<tr><td colspan="{{ $tab==='mailboxes' ? 4 : 6 }}">No matching mail resources.</td></tr>@endforelse</tbody></table></div></section>
 @endif
 @if(!in_array($tab,['webmail','mailing_lists','spam','rdns','statistics','explorer'],true))<footer class="client-mail-pagination">Showing {{ $total ? ($page-1)*$perPage+1 : 0 }}–{{ min($page*$perPage,$total) }} of {{ $total }}
 @if($page>1)<a data-mail-page href="{{ route('client.email.index',array_merge($filters,['page'=>$page-1]),absolute:false) }}">Previous</a>@endif
