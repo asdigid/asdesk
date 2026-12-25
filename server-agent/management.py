@@ -147,7 +147,7 @@ class Manager:
         directory.mkdir(mode=0o700)
         return directory
 
-    def trusted_account(self, row, allow_missing_website=False, changing_document_root=False, *, backup_only=False):
+    def trusted_account(self, row, allow_missing_website=False, changing_document_root=False, *, backup_only=False, preserve_client_protection=False):
         spec = self.agent.validate_spec(row, self.configuration)
         path = self.agent.STATE/(str(spec.account_id)+'.json')
         self.agent.root_owned(path, True)
@@ -190,7 +190,9 @@ class Manager:
         self.agent.root_owned(pool)
         if not backup_only:
             expected = self.suspended_site(spec, tls) if journal['stage'] == 'suspended' else self.agent.render_nginx(spec, tls)
-            if spec.site_file.read_text() != expected:
+            actual = spec.site_file.read_text()
+            protected = preserve_client_protection and actual == site_with_client_protection(expected, spec.document_root)
+            if actual != expected and not protected:
                 raise ValueError('Website configuration was customized; automatic changes are refused.')
             if pool.read_text() != self.agent.render_pool(spec):
                 raise ValueError('PHP pool configuration was customized; automatic changes are refused.')
@@ -1103,6 +1105,20 @@ class Manager:
         for value in ids.splitlines():
             if not re.fullmatch(r'[1-9][0-9]{0,17}', value): raise ValueError('Invalid operation queue ID.')
             self.process(int(value))
+
+
+def site_with_client_protection(text, document_root):
+    """Add the managed client-protection include to a rendered account site."""
+    marker = '    include /etc/nginx/asdig-client-protection.inc;'
+    root = f'    root {document_root};'
+    if marker in text:
+        if text.count(marker) != 1:
+            raise ValueError('Client protection include is duplicated.')
+        return text
+    if text.count(root) != 1:
+        raise ValueError('Managed website root could not be located.')
+
+    return text.replace(root, root + '\n' + marker, 1)
 
 
 def main():
