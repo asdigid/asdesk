@@ -47,14 +47,59 @@ import re, sys
 file, host, include = sys.argv[1:]
 path=Path(file)
 source=path.read_text()
-marker=rf'(?m)^([ \t]*listen[ \t]+443[ \t]+ssl;\n[ \t]*server_name[ \t]+{re.escape(host)};\n)'
-matches=list(re.finditer(marker,source))
-if len(matches)!=1:
+server_starts = list(re.finditer(r'(?m)^[ \t]*server[ \t]*\{', source))
+server_blocks = []
+for start in server_starts:
+    depth = 0
+    quote = None
+    escaped = False
+    comment = False
+    end = None
+    for index in range(start.start(), len(source)):
+        char = source[index]
+        if comment:
+            if char == '\n':
+                comment = False
+            continue
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char == '#':
+            comment = True
+        elif char in ('"', "'"):
+            quote = char
+        elif char == '{':
+            depth += 1
+        elif char == '}':
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    if end is not None:
+        server_blocks.append((start.start(), end, source[start.start():end]))
+
+matches = []
+for start, end, block in server_blocks:
+    listeners = re.findall(r'(?m)^\s*listen\s+([^;]+);', block)
+    server_names = list(re.finditer(r'(?m)^([ \t]*)server_name[ \t]+([^;]+);', block))
+    if not any(re.search(r'\b443\b', listener) and re.search(r'\bssl\b', listener) for listener in listeners):
+        continue
+    for server_name in server_names:
+        if host in server_name.group(2).split():
+            matches.append((start, end, server_name))
+
+if len(matches) != 1:
     raise SystemExit('Unexpected webmail HTTPS virtual host.')
-line=f'    include {include};\n'
-offset=matches[0].end()
-if source[offset:offset+len(line)]!=line:
-    path.write_text(source[:offset]+line+source[offset:])
+start, end, server_name = matches[0]
+line=f'{server_name.group(1)}include {include};\n'
+offset = start + server_name.end()
+if line.strip() not in source[start:end]:
+    path.write_text(source[:offset] + '\n' + line + source[offset:])
 PY
 }
 configure sogo sogo.asdesk.web.id asdesk-sogo
