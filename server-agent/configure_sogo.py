@@ -265,9 +265,10 @@ def validate_resume(sql, credentials):
 def webmail_worker(source):
     old = "re.fullmatch(r'https://[a-z0-9.-]+/SOGo/',url)"
     new = "re.fullmatch(r'https://[a-z0-9.-]+/(?:SOGo/)?',url)"
-    if source.count(new) == 1 and old not in source:
+    old_count = source.count(old)
+    if old_count == 0 and new in source:
         return source
-    if source.count(old) != 1 or new in source:
+    if old_count != 1:
         raise ValueError('Installed webmail URL validation requires review.')
     return source.replace(old, new)
 
