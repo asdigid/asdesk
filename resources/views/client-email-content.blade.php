@@ -23,7 +23,7 @@
 @endif
 @if(!$account)<p>No active hosting account is available.</p>@elseif(!$ready)<p class="client-mail-note" role="status">@if($localManagement ?? false)Checking live mail status. Local mailbox management is available while the check runs.@else Checking live mail status. Mail options will update when the check completes.@endif</p>@endif
 <div class="client-mail-toolbar">
-@if($account && !in_array($tab,['webmail','mailing_lists','spam','rdns','statistics','queue','logs','explorer','auto_forward','autoresponders','sending_limits','dkim','spf','dmarc'],true))<button type="button" data-mail-open class="customer-primary" @disabled(!$ready && !($tab === 'mailboxes' && ($localManagement ?? false)))>{{ ['domains'=>'Add Mail Domain','mailboxes'=>'Create Mailbox','aliases'=>'Add Alias / Forwarder','explorer'=>'Search Mailbox'][$tab] ?? 'Manage '.$groups[$group]['tabs'][$tab] }}</button>@endif
+@if($account && !in_array($tab,['webmail','spam','rdns','statistics','queue','logs','explorer','auto_forward','autoresponders','sending_limits','dkim','spf','dmarc'],true))<button type="button" data-mail-open class="customer-primary" @disabled(!$ready && !($tab === 'mailboxes' && ($localManagement ?? false)))>{{ ['domains'=>'Add Mail Domain','mailboxes'=>'Create Mailbox','aliases'=>'Add Alias / Forwarder','explorer'=>'Search Mailbox'][$tab] ?? 'Manage '.$groups[$group]['tabs'][$tab] }}</button>@endif
 @if($account && in_array($tab,['domains','mailboxes','aliases'],true))<a class="client-mail-export" href="{{ route('client.email.export',['account'=>$account->id,'kind'=>['domains'=>'domain','mailboxes'=>'mailbox','aliases'=>'alias'][$tab],'q'=>$filters['q'] ?? '', 'status'=>$filters['status'] ?? ''],absolute:false) }}">Export Filtered List (CSV)</a>@endif
 </div>
 @if($tab==='webmail')
@@ -45,8 +45,6 @@
 @elseif($tab==='statistics')
 @if($counts!==null)<div class="client-mail-cards">@foreach($counts as $key=>$value)<article>{{ ucfirst($key) }}<strong>{{ $value }}</strong></article>@endforeach</div>@else<p>{{ $statisticsUnavailable ? 'Live statistics collection is currently unavailable. Ask your administrator to inspect collection if this continues.' : 'Statistics have not been collected yet. Mail status refreshes automatically when needed.' }}</p>@endif
 <p class="client-mail-note">Counts include observed events attributed to your mail domains only. Journal coverage may be partial. SMTP receipt events without a recipient domain cannot be attributed and are excluded.</p>
-@elseif($tab==='mailing_lists')
-{!! $mailingListPanel !!}
 @elseif($tab==='dmarc')
 @include('client-mail-dmarc')
 @elseif($tab==='spf')
@@ -83,7 +81,7 @@ $clientRecord = ['id'=>$row->id,'name'=>$row->name,'kind'=>$row->kind,'status'=>
 @else{{ $row->details['routing'] ?? 'Not recorded' }}@endif
 </td>@endif</tr>@empty<tr><td colspan="{{ $tab==='mailboxes' ? 4 : 6 }}">No matching mail resources.</td></tr>@endforelse</tbody></table></div></section>
 @endif
-@if(!in_array($tab,['webmail','mailing_lists','spam','rdns','statistics','explorer'],true))<footer class="client-mail-pagination">Showing {{ $total ? ($page-1)*$perPage+1 : 0 }}–{{ min($page*$perPage,$total) }} of {{ $total }}
+@if(!in_array($tab,['webmail','spam','rdns','statistics','explorer'],true))<footer class="client-mail-pagination">Showing {{ $total ? ($page-1)*$perPage+1 : 0 }}–{{ min($page*$perPage,$total) }} of {{ $total }}
 @if($page>1)<a data-mail-page href="{{ route('client.email.index',array_merge($filters,['page'=>$page-1]),absolute:false) }}">Previous</a>@endif
 @if($page*$perPage<$total)<a data-mail-page href="{{ route('client.email.index',array_merge($filters,['page'=>$page+1]),absolute:false) }}">Next</a>@endif</footer>@endif
 @if($account)

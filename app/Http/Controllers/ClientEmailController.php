@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Contracts\MailingListPanel;
 use App\Http\Requests\StoreClientMailOperationRequest;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
@@ -34,10 +33,13 @@ class ClientEmailController extends Controller
 
     private function groups(): array
     {
-        return array_intersect_key(PanelFeatureSettings::emailGroups(), array_flip(['accounts', 'protection', 'activity']));
+        $groups = array_intersect_key(PanelFeatureSettings::emailGroups(), array_flip(['accounts', 'protection', 'activity']));
+        unset($groups['accounts']['tabs']['mailing_lists']);
+
+        return $groups;
     }
 
-    public function index(Request $request, MailingListPanel $mailingListPanel): Response|JsonResponse
+    public function index(Request $request): Response|JsonResponse
     {
         $this->authorizeClient($request);
         $groups = $this->groups();
@@ -51,10 +53,6 @@ class ClientEmailController extends Controller
             'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'per_page' => ['nullable', Rule::in([10, 20, 50])],
             'period' => ['nullable', Rule::in(['1', '6', '24'])],
-            'lists_page' => ['nullable', 'integer', 'min:1', 'max:10000'],
-            'members_page' => ['nullable', 'integer', 'min:1', 'max:10000'],
-            'held_page' => ['nullable', 'integer', 'min:1', 'max:10000'],
-            'list_name' => ['nullable', 'regex:/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z/'],
         ]);
         $group = $filters['group'] ?? 'accounts';
         $tab = $filters['tab'] ?? $groups[$group]['default'];
@@ -128,7 +126,6 @@ class ClientEmailController extends Controller
         });
         $spamPolicy = array_intersect_key($facts['spam'] ?? [], array_flip(['header_score', 'reject_score']));
         $rdns = array_intersect_key(is_array($facts['rdns'] ?? null) ? $facts['rdns'] : [], array_flip(['hostname', 'server_ip', 'ptr', 'forward_matches', 'ptr_matches', 'helo', 'checked_at']));
-        $mailingListPanelView = $tab === 'mailing_lists' ? $mailingListPanel->client($request, $account, $filters)?->render() : '';
         $activity = in_array($tab, ['logs', 'queue'], true);
         $search = mb_strtolower($activity ? ($filters['queue_id'] ?? '') : ($filters['q'] ?? ''));
         $activitySnapshot = $tab === 'logs' ? array_key_exists('delivery_events', $facts['statistics'] ?? []) : $checkedAt !== null;
@@ -150,8 +147,7 @@ class ClientEmailController extends Controller
         $total = $rows->count();
         $page = min((int) ($filters['page'] ?? 1), max(1, (int) ceil($total / $perPage)));
         $rows = $rows->slice(($page - 1) * $perPage, $perPage);
-        $mailingListPanel = $mailingListPanelView ?? '';
-        $data = compact('groups', 'group', 'tab', 'mailingListPanel', 'accounts', 'account', 'resources', 'mailDomains', 'mailboxes', 'webDomains', 'filters', 'rows', 'checkedAt', 'ready', 'localManagement', 'forwardLimit', 'counts', 'statisticsUnavailable', 'period', 'webmailLinks', 'webmailStatuses', 'spamPolicy', 'rdns', 'page', 'perPage', 'total', 'sendingLimits', 'sendingPolicies', 'activitySnapshot', 'activityOptions');
+        $data = compact('groups', 'group', 'tab', 'accounts', 'account', 'resources', 'mailDomains', 'mailboxes', 'webDomains', 'filters', 'rows', 'checkedAt', 'ready', 'localManagement', 'forwardLimit', 'counts', 'statisticsUnavailable', 'period', 'webmailLinks', 'webmailStatuses', 'spamPolicy', 'rdns', 'page', 'perPage', 'total', 'sendingLimits', 'sendingPolicies', 'activitySnapshot', 'activityOptions');
         if ($request->expectsJson()) {
             return response()->json(['html' => view('client-email-content', $data)->render()])->header('Cache-Control', 'no-store, private');
         }
