@@ -503,7 +503,7 @@ def redirect_include(kind, identifier, domain, enabled=None):
     return f'    include {path};\n'
 
 
-MODSEC_SHARED = Path('/etc/nginx/modsec/modsecurity.conf')
+MODSEC_SHARED = Path('/etc/nginx/modsecurity.conf')
 MODSEC_ENGINE = re.compile(r'(?m)^([ \t]*SecRuleEngine[ \t]+)(On|Off|DetectionOnly)([ \t]*(?:#.*)?)$', re.I)
 
 
