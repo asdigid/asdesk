@@ -127,8 +127,7 @@ class PanelSecondFactorController extends Controller
             $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($actor->can('accessAdmin', User::class)
                 && $actor->getAuthPassword() === $request->user()->getAuthPassword(), 403);
-            $currentEnforcesMfa = array_filter(array_intersect_key((array) $current, $policy)) !== [];
-            if (($actor->client_totp_secret || in_array(true, $policy, true) || $currentEnforcesMfa)
+            if (($actor->client_totp_secret || in_array(true, $policy, true))
                 && ! PanelSecondFactor::verified($request, $actor, recent: true, key: 'security_settings_mfa')) {
                 throw ValidationException::withMessages(['policy' => 'Verify your authenticator again before changing the policy.']);
             }

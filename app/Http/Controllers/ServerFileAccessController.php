@@ -90,7 +90,7 @@ class ServerFileAccessController extends Controller
             [$verified, $requiresCode] = DB::transaction(function () use ($user, $code): array {
                 $policy = DB::table('asdig_mfa_policy')->lockForUpdate()->find(1);
                 abort_unless($policy, 503);
-                $requiresCode = (bool) ($policy->server_mode ?? true);
+                $requiresCode = (bool) ($policy->server_mode ?? false);
                 $locked = User::query()->lockForUpdate()->findOrFail($user->id);
                 abort_unless($locked->canAccessWorkspace('admin') && $locked->getAuthPassword() === $user->getAuthPassword(), 403);
                 if ($requiresCode) {
@@ -130,7 +130,7 @@ class ServerFileAccessController extends Controller
 
     private static function requiresCode(): bool
     {
-        return (bool) (PanelSecondFactor::policy()->server_mode ?? true);
+        return (bool) (PanelSecondFactor::policy()->server_mode ?? false);
     }
 
     private function duration(Request $request): int

@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('asdig_mfa_policy', function (Blueprint $table): void {
-            $table->boolean('server_mode')->default(true);
+            $table->boolean('server_mode')->default(false);
         });
     }
 

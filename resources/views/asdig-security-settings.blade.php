@@ -35,7 +35,7 @@
     <form method="post" action="{{ route('admin.mfa.policy', absolute: false) }}" class="mt-3 space-y-3">
         @csrf
         @foreach (['admin_login' => 'Admin Login', 'admin_files' => 'Admin File Manager', 'client_files' => 'Client File Manager', 'server_mode' => 'Server Mode 2FA', 'web_terminal' => 'Web Terminal 2FA', 'api_tokens' => 'API Token Creation 2FA'] as $key => $label)
-            <label class="block text-sm"><input type="checkbox" name="{{ $key }}" value="1" @checked($policy->{$key} ?? ($key === 'server_mode'))> {{ $label }}</label>
+            <label class="block text-sm"><input type="checkbox" name="{{ $key }}" value="1" @checked($policy->{$key} ?? false)> {{ $label }}</label>
         @endforeach
         @if (property_exists($policy, 'server_mode_duration_minutes'))
             <label class="block text-sm">Default Server mode duration
