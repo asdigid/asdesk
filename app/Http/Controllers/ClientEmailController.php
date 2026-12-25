@@ -74,6 +74,7 @@ class ClientEmailController extends Controller
         $facts = $state?->facts ?? [];
         $checkedAt = $state?->checked_at;
         $ready = $state?->ready() ?? false;
+        $localManagement = $state?->localManagementReady() ?? false;
         $forwardLimit = $state?->forwardRecipientLimit();
         $ownedDomains = $mailDomains->pluck('name');
         $events = collect($facts['statistics']['delivery_events'] ?? [])->filter(fn ($row) => is_array($row) && $ownedDomains->contains($row['domain'] ?? null))->map(fn ($row) => array_intersect_key($row, array_flip(['time', 'domain', 'outcome', 'queue_id', 'dsn'])))->values();
@@ -150,7 +151,7 @@ class ClientEmailController extends Controller
         $page = min((int) ($filters['page'] ?? 1), max(1, (int) ceil($total / $perPage)));
         $rows = $rows->slice(($page - 1) * $perPage, $perPage);
         $mailingListPanel = $mailingListPanelView ?? '';
-        $data = compact('groups', 'group', 'tab', 'mailingListPanel', 'accounts', 'account', 'resources', 'mailDomains', 'mailboxes', 'webDomains', 'filters', 'rows', 'checkedAt', 'ready', 'forwardLimit', 'counts', 'statisticsUnavailable', 'period', 'webmailLinks', 'webmailStatuses', 'spamPolicy', 'rdns', 'page', 'perPage', 'total', 'sendingLimits', 'sendingPolicies', 'activitySnapshot', 'activityOptions');
+        $data = compact('groups', 'group', 'tab', 'mailingListPanel', 'accounts', 'account', 'resources', 'mailDomains', 'mailboxes', 'webDomains', 'filters', 'rows', 'checkedAt', 'ready', 'localManagement', 'forwardLimit', 'counts', 'statisticsUnavailable', 'period', 'webmailLinks', 'webmailStatuses', 'spamPolicy', 'rdns', 'page', 'perPage', 'total', 'sendingLimits', 'sendingPolicies', 'activitySnapshot', 'activityOptions');
         if ($request->expectsJson()) {
             return response()->json(['html' => view('client-email-content', $data)->render()])->header('Cache-Control', 'no-store, private');
         }
