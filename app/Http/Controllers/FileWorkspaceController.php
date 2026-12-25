@@ -12,9 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class FileWorkspaceController extends Controller
 {
-    public function index(): RedirectResponse
+    public function index(): Response
     {
-        return to_route('admin.file-workspace.server-access')->header('Cache-Control', 'no-store, private');
+        return response()->view('file-workspace-launcher')->header('Cache-Control', 'no-store, private');
     }
 
     public function explorer(Request $request): Response|RedirectResponse

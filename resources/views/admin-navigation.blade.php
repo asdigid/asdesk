@@ -60,7 +60,7 @@
                                 ? route($childRoute, $childGroup['parameters'] ?? [], absolute: false)
                                 : route('admin.planned-workspace', ['workspace' => $childKey], absolute: false);
                         @endphp
-                        <li><a data-sidebar-child="{{ $childKey }}" @if (isset($childGroup['email_group'])) data-email-group="{{ $childGroup['email_group'] }}" @endif href="{{ $childUrl }}" @if ($childActive) aria-current="page" @endif class="block rounded-lg px-3 py-2 text-sm {{ $childActive ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50' }}" data-menu-search-terms="{{ $childSearch }}">@include('admin-menu-icon', ['iconLabel' => $childLabel])<span>{{ $childLabel }}</span>@if (!empty($childGroup['planned'])) <span class="ml-1 text-xs">{{ \App\AdminAppearance::text('Planned') }}</span>@endif</a></li>
+                        <li><a data-sidebar-child="{{ $childKey }}" @if (isset($childGroup['email_group'])) data-email-group="{{ $childGroup['email_group'] }}" @endif href="{{ $childUrl }}" @if ($childKey === 'files') target="_blank" rel="noopener" @endif @if ($childActive) aria-current="page" @endif class="block rounded-lg px-3 py-2 text-sm {{ $childActive ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50' }}" data-menu-search-terms="{{ $childSearch }}">@include('admin-menu-icon', ['iconLabel' => $childLabel])<span>{{ $childLabel }}</span>@if (!empty($childGroup['planned'])) <span class="ml-1 text-xs">{{ \App\AdminAppearance::text('Planned') }}</span>@endif</a></li>
                     @endforeach
                 </ul>
             </details>
