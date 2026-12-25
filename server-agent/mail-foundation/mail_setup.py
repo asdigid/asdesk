@@ -61,26 +61,44 @@ def preflight(stage,opts):
  if run(['/usr/bin/dig','@1.1.1.1',opts['hostname'],'AAAA','+short']):raise ValueError('Mail hostname has IPv6 DNS. Configure and verify IPv6 separately before this IPv4-only mail install.')
  previous=receipt()
  # Mailman may install the Postfix tools before the mail services are configured.
- pristine_postfix=False
  postfix=Path('/etc/postfix')
+ pristine_postfix=False
+ postfix_inventory_ok=False
  if not previous and postfix.is_dir() and not postfix.is_symlink():
   verification=subprocess.run(['/usr/bin/rpm','--verify','postfix'],capture_output=True,text=True)
   inventory=subprocess.run(['/usr/bin/rpm','-ql','postfix'],capture_output=True,text=True)
   installed_paths=set(inventory.stdout.splitlines())
-  pristine_postfix=(verification.returncode==0 and not verification.stdout.strip() and inventory.returncode==0
-                    and all(str(path) in installed_paths for path in postfix.rglob('*')))
+  postfix_inventory_ok=(inventory.returncode==0
+                        and all(str(path) in installed_paths for path in postfix.rglob('*')))
+  pristine_postfix=(verification.returncode==0 and not verification.stdout.strip() and postfix_inventory_ok)
 
- # ASDesk's local outbound-mail setup may already have started the pristine
- # package Postfix on loopback. Adopt that service only when its effective
- # hostname and listeners prove it is the expected local-only instance.
+ # ASDesk's local outbound-mail setup changes only inet_interfaces in the
+ # packaged Postfix configuration. Accept that exact loopback-only change,
+ # but reject any other effective setting that differs from package defaults.
  local_postfix=False
+ local_postfix_package=pristine_postfix
  postfix_state=run(['/usr/bin/systemctl','show','postfix.service','-p','ActiveState','--value'])
  if postfix_state=='active':
   interfaces=run(['/usr/sbin/postconf','-h','inet_interfaces'])
   mail_host=run(['/usr/sbin/postconf','-h','myhostname'])
+  if not pristine_postfix and postfix_inventory_ok:
+   verification_lines=[line.split() for line in verification.stdout.splitlines()]
+   only_main_cf_changed=(verification.returncode==1 and verification_lines==[['S.5....T.','c','/etc/postfix/main.cf']])
+   effective={}
+   defaults={}
+   for line in run(['/usr/sbin/postconf','-n']).splitlines():
+    key,separator,value=line.partition('=')
+    if separator:effective[key.strip()]=value.strip()
+   for line in run(['/usr/sbin/postconf','-d']).splitlines():
+    key,separator,value=line.partition('=')
+    if separator:defaults[key.strip()]=value.strip()
+   only_asdesk_loopback_override=(effective.get('inet_interfaces')=='loopback-only'
+                                  and all(key=='inet_interfaces' or defaults.get(key)==value
+                                          for key,value in effective.items()))
+   local_postfix_package=only_main_cf_changed and only_asdesk_loopback_override
   listeners=run(['/usr/sbin/ss','-ltnH','sport = :25']).splitlines()
   local_addresses={line.split()[3] for line in listeners if len(line.split())>=4}
-  local_postfix=(pristine_postfix and interfaces in ('localhost','loopback-only')
+  local_postfix=(local_postfix_package and interfaces in ('localhost','loopback-only')
                  and mail_host==opts['hostname'] and bool(local_addresses)
                  and local_addresses<={'127.0.0.1:25','[::1]:25'})
   if not local_postfix:raise ValueError('Active Postfix is not the verified ASDesk loopback service; it will not be overwritten.')
@@ -89,7 +107,7 @@ def preflight(stage,opts):
 
  if not previous:
   for folder in ['/etc/postfix','/etc/dovecot','/etc/rspamd']:
-   if folder=='/etc/postfix' and pristine_postfix:continue
+   if folder=='/etc/postfix' and local_postfix:continue
    if Path(folder).exists() and any(Path(folder).iterdir()):raise ValueError('Existing mail configuration requires review: '+folder)
  if previous.get('config_hashes') and config_hashes()!=previous['config_hashes']:raise ValueError('Mail configuration changed after the previous rollback; no files will be overwritten.')
  if previous.get('stage')=='ready':raise ValueError('Mail foundation is already installed; use a reviewed upgrade.')
@@ -97,7 +115,7 @@ def preflight(stage,opts):
  if Path('/etc/asdesk-mail').exists():raise ValueError('Mail service configuration already exists. No existing mail configuration will be adopted.')
  for package,service in [('postfix','postfix'),('dovecot','dovecot'),('rspamd','rspamd')]:
   installed=subprocess.run(['/usr/bin/rpm','-q',package],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
-  if installed and not (package=='postfix' and pristine_postfix) and (not previous or not previous.get('config_hashes')):raise ValueError('Existing or partially installed '+package+' requires review before configuration can be overwritten.')
+  if installed and not (package=='postfix' and local_postfix) and (not previous or not previous.get('config_hashes')):raise ValueError('Existing or partially installed '+package+' requires review before configuration can be overwritten.')
   state=subprocess.run(['/usr/bin/systemctl','show',service+'.service','-p','ActiveState','--value'],capture_output=True,text=True).stdout.strip()
   if state not in ('inactive','failed','') and not (service=='postfix' and local_postfix):raise ValueError('Existing mail service is active; it will not be overwritten.')
   enabled=subprocess.run(['/usr/bin/systemctl','is-enabled',service+'.service'],capture_output=True,text=True).stdout.strip()
