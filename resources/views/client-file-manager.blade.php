@@ -1,4 +1,5 @@
 <!doctype html><html lang="{{ app()->getLocale() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>File Manager · ASDIG Panel for Client</title>
+@include('asdesk-color-tokens')
 @vite(['resources/css/app.css','resources/js/app.js'])
 @include('customer-workspace-assets')
 <style>
@@ -390,6 +391,66 @@ body.client-files-fullscreen #file-workspace .asdig-file-scroll{height:100%;max-
 #file-workspace .asdig-file-tree-item button:focus-visible,
 #file-workspace .asdig-file-favorite-row button:focus-visible {outline:2px solid #0f766e;outline-offset:1px}
 
+/* ASDESK CLIENT FILE BLUE REFINEMENT V1 */
+body[data-customer-role="client"] {--asdig-accent:var(--color-primary);--asdig-accent-hover:var(--color-primary-hover);--asdig-accent-soft:var(--color-active-bg)}
+#file-workspace .asdig-file-browser {border-color:var(--color-border);background:var(--color-surface)}
+#file-workspace .asdig-file-top {min-height:28px;gap:4px 8px;padding:4px 8px;background:var(--color-link);color:var(--color-on-primary)}
+#file-workspace .asdig-file-top h1 {margin:0;color:var(--color-on-primary)!important;font-size:12px;line-height:16px}
+#file-workspace .asdig-file-top .asdig-file-controls {gap:4px}
+#file-workspace .asdig-file-top .asdig-file-controls select {appearance:none;box-sizing:border-box;height:26px;min-height:26px!important;padding:2px 24px 2px 8px!important;border:1px solid var(--color-border);border-radius:2px;background-color:var(--color-surface);background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2212%22%20height=%2212%22%20viewBox=%220%200%2012%2012%22%3E%3Cpath%20d=%22m3%204.5%203%203%203-3%22%20fill=%22none%22%20stroke=%22%23334155%22%20stroke-width=%221.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E");background-position:right 8px center;background-repeat:no-repeat;color:var(--color-text);font-size:12px!important;line-height:16px}
+#file-workspace .asdig-file-top select[data-file-storage-root] {min-width:72px}
+#file-workspace .asdig-file-top select[data-file-layout-theme] {min-width:88px}
+#file-workspace .asdig-file-top select[data-file-layout-theme] option {min-height:22px;padding:3px 8px 3px 18px;font-size:12px}
+#file-workspace .asdig-file-top select[data-file-layout-theme] option:checked {background:var(--color-link);color:var(--color-on-primary)}
+#file-workspace .asdig-file-toolbar,
+#file-workspace .asdig-file-grid > aside,
+#file-workspace .asdig-file-footer {background:var(--color-surface-subtle)}
+#file-workspace .asdig-file-toolbar {border-bottom:1px solid var(--color-border)}
+#file-workspace .asdig-file-scroll :is(th,td) {border-bottom-color:var(--color-border)}
+#file-workspace .asdig-file-scroll th {background:var(--color-surface-subtle);color:var(--asdig-accent)}
+#file-workspace .asdig-file-scroll tbody tr:nth-child(odd) {background:var(--color-surface-subtle)}
+#file-workspace .asdig-file-scroll tbody tr:nth-child(even) {background:var(--color-surface)}
+#file-workspace .asdig-file-scroll tbody tr:nth-child(odd) > :is(td,th) {background-color:var(--color-surface-subtle)}
+#file-workspace .asdig-file-scroll tbody tr:nth-child(even) > :is(td,th) {background-color:var(--color-surface)}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-top {background:var(--color-link)}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-tree-item:has([aria-current]) {background:var(--color-active-bg);border-radius:4px;box-shadow:inset 3px 0 var(--color-brand-green)!important}
+#file-workspace .asdig-file-tree-item:has(> button[aria-current]) {background:var(--color-active-bg);border-radius:4px;box-shadow:inset 3px 0 var(--color-brand-green)!important}
+#file-workspace .asdig-file-tree-item > button[aria-current]:not(.asdig-file-tree-toggle) {color:var(--color-link);font-weight:700!important}
+#file-workspace .asdig-file-tree-item > button:not(.asdig-file-tree-toggle),
+#file-workspace .asdig-file-scroll .asdig-file-link,
+#file-workspace .asdig-file-tree-item button[aria-current] {color:var(--asdig-accent)}
+#file-workspace :is(.asdig-file-tree-item,.asdig-file-favorite-row) button:hover:not(:disabled),
+#file-workspace .asdig-file-crumbs button:hover,
+#file-workspace .asdig-file-scroll tbody tr:hover {background:var(--asdig-accent-soft);color:var(--asdig-accent)}
+#file-workspace .asdig-file-scroll tbody tr[data-highlighted],
+#file-workspace .asdig-file-scroll tbody tr[data-highlighted] > :is(td,th) {background-color:var(--asdig-accent-soft)!important}
+#file-workspace .asdig-file-scroll tbody tr[data-highlighted] {outline:1px solid var(--color-focus-ring);outline-offset:-1px}
+#file-workspace .asdig-file-scroll tbody tr[data-selected],
+#file-workspace .asdig-file-scroll tbody tr[data-selected] > :is(td,th) {background-color:var(--color-blue-100)!important}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll tbody tr[data-highlighted],
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll tbody tr[data-highlighted] > :is(td,th) {background-color:var(--color-surface-subtle)!important}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll tbody tr[data-selected],
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll tbody tr[data-selected] > :is(td,th) {background-color:var(--color-active-bg)!important}
+#file-workspace .asdig-file-scroll input[type=checkbox] {accent-color:var(--asdig-accent)}
+#file-workspace .asdig-file-scroll button:focus-visible,
+#file-workspace .asdig-file-tree-item button:focus-visible,
+#file-workspace .asdig-file-favorite-row button:focus-visible {outline-color:var(--color-focus-ring)}
+#file-workspace[data-layout-theme="classic"] .asdig-file-grid > aside {padding:8px;background:var(--color-surface);border-right:1px solid var(--color-border)}
+#file-workspace[data-layout-theme="classic"] .asdig-file-tree-item {min-height:24px;padding-block:1px}
+#file-workspace[data-layout-theme="classic"] .asdig-file-scroll :is(th,td) {padding:4px 8px}
+#file-workspace[data-layout-theme="classic"] .asdig-file-scroll tbody tr {height:30px}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-grid > aside {padding:12px;background:color-mix(in srgb,var(--color-primary) 8%,var(--color-surface));border-right:1px solid var(--color-border)}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-tree-item {min-height:32px;padding-block:4px;border-radius:4px}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll :is(th,td) {padding:9px 12px}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll tbody tr {height:38px}
+#file-workspace[data-layout-theme="explorer"] .asdig-file-scroll th {border-bottom:2px solid color-mix(in srgb,var(--color-primary) 22%,var(--color-border))}
+#client-files-loader {border-color:var(--color-primary);background:color-mix(in srgb,var(--color-primary) 72%,transparent)}
+body.asdig-file-page.client-files-fullscreen #customer-content {padding:8px!important}
+body.client-files-fullscreen #customer-content > * + * {margin-top:0!important}
+#file-workspace .client-files-view-link {display:inline-grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border-color:var(--color-primary-hover);background:var(--color-primary-hover);color:var(--color-on-primary)}
+#file-workspace .client-files-view-link:hover {background:var(--color-primary-active)}
+#file-workspace .client-files-view-link svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
 </style>
 <!-- ASDIG CLIENT FILE COMPACT V2 END -->
 </head><body data-customer-role="client" class="asdig-file-page {{ request()->boolean('fullscreen') ? 'client-files-fullscreen' : '' }}">
@@ -413,9 +474,9 @@ body.client-files-fullscreen #file-workspace .asdig-file-scroll{height:100%;max-
                 </select>
 
                 @if (request()->boolean('fullscreen'))
-                <a data-client-files-view data-base-url="{{ route('client.files.index', absolute: false) }}" href="{{ route('client.files.index', absolute: false) }}" class="client-files-view-link">Back to panel</a>
+                <a data-client-files-view data-base-url="{{ route('client.files.index', absolute: false) }}" href="{{ route('client.files.index', absolute: false) }}" class="client-files-view-link" aria-label="Back to panel" title="Back to panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg></a>
                 @else
-                <a data-client-files-view data-base-url="{{ route('client.files.index', absolute: false) }}?fullscreen=1" href="{{ route('client.files.index', absolute: false) }}?fullscreen=1" target="_blank" rel="noopener noreferrer" class="client-files-view-link" title="Open file manager in a new tab">Full screen ↗</a>
+                <a data-client-files-view data-base-url="{{ route('client.files.index', absolute: false) }}?fullscreen=1" href="{{ route('client.files.index', absolute: false) }}?fullscreen=1" target="_blank" rel="noopener noreferrer" class="client-files-view-link" aria-label="Open fullscreen File Manager in a new tab" title="Open fullscreen File Manager in a new tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg></a>
                 @endif
             </div>
         </header>
