@@ -50,7 +50,7 @@ def publish(agent, settings, username, operation_id, source, storage_class, file
     if not base.is_dir():
         raise ValueError('The configured backup folder must be a trusted administrator-owned directory.')
     owner = 0
-    group = grp.getgrnam('asdig').gr_gid
+    group = grp.getgrnam('asdesk').gr_gid
     if storage_class != 'admin_manual':
         user = pwd.getpwnam(username)
         owner = user.pw_uid
@@ -159,7 +159,7 @@ def resolve_receipt(agent, identifier, username, receipt):
             info = candidate.lstat()
             owner = 0 if storage_class == 'admin_manual' else pwd.getpwnam(username).pw_uid
             if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != owner
-                    or info.st_gid != grp.getgrnam('asdig').gr_gid or info.st_mode & 0o027):
+                    or info.st_gid != grp.getgrnam('asdesk').gr_gid or info.st_mode & 0o027):
                 raise ValueError('Recorded account backup archive ownership or type changed.')
             return candidate
         expected_parent = candidate.parent
@@ -174,7 +174,7 @@ def resolve_receipt(agent, identifier, username, receipt):
         archive_info = candidate.lstat()
         if (not stat.S_ISREG(archive_info.st_mode) or archive_info.st_nlink != 1
                 or archive_info.st_uid != pwd.getpwnam(username).pw_uid
-                or archive_info.st_gid != grp.getgrnam('asdig').gr_gid or archive_info.st_mode & 0o027):
+                or archive_info.st_gid != grp.getgrnam('asdesk').gr_gid or archive_info.st_mode & 0o027):
             raise ValueError('Recorded account backup archive ownership or type changed.')
         return candidate
     # Compatibility for archives created before per-account storage was enabled.
@@ -217,7 +217,7 @@ def retire_account(agent, account_id, username):
         if checksum(source) != expected or source.stat().st_size != receipt.get('bytes'):
             raise ValueError('An account backup failed recovery-vault verification.')
         directory = DELETED_ACCOUNTS / username
-        group = grp.getgrnam('asdig').gr_gid
+        group = grp.getgrnam('asdesk').gr_gid
         for folder in (DELETED_ACCOUNTS.parent, DELETED_ACCOUNTS, directory):
             agent.trusted_chain(folder)
             try:

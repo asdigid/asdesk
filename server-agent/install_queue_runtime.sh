@@ -5,7 +5,6 @@ source_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 agent_dir=/usr/local/libexec/asdesk-agent
 state_dir=/var/lib/asdesk-agent
 getent group asdesk >/dev/null
-getent group asdig >/dev/null || /usr/sbin/groupadd --system asdig
 [[ -d "$state_dir" && -d "$agent_dir" ]] || { echo 'Existing ASDIG agent installation is required.' >&2; exit 1; }
 python_files=(agent.py queue_wakeup.py worker.py management.py private_state.py mongodb_manager.py postgresql_manager.py mongodb_setup.py pgadmin_account_sso.py account_backups.py account_backup_archive.py backup_deletion.py backup_restore.py restore_files.py backup_storage.py inspect_backup.py account_settings.py credentials.py ssh_policy.py domains.py domain_actions.py domain_reuse.py dns_auto.py dns_advanced.py zone_records.py dns_manager.py sql_manager.py sql_rules.py database_scope.py mail_rules.py mail_scope.py workspace_scope.py mail_delegates.py mail_manager.py mail_auto_forward.py mail_auth_verification.py automatic_mail_dns.py webmail_setup.py install_webmail_lite.py configure_sogo.py update_webmail_lite_ui.py update_sogo_ui.py server_settings.py global_service_proxy.py date_time_settings.py service_monitor.py disk_usage.py php_runtime.py php_versions.py php_releases.py php_extensions.py media_tools.py startup_services.py php_settings.py php_ini.py ioncube.py service_ssl.py ssl_workspace.py bind_configuration.py mail_statistics.py sending_limits.py disk_quota.py web_server.py web_site_diagnostics.py monitoring_logs.py live_monitor.py monitoring_history.py service_tools.py)
 production_workers=(

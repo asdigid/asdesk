@@ -623,7 +623,7 @@ def account_root(account_id, storage='home'):
                 pass
             fd = os.open(name, DIR, dir_fd=base)
             if created:
-                os.fchown(fd, user.pw_uid, grp.getgrnam('asdig').gr_gid)
+                os.fchown(fd, user.pw_uid, grp.getgrnam('asdesk').gr_gid)
                 os.fchmod(fd, 0o750)
     finally:
         os.close(base)
@@ -631,7 +631,7 @@ def account_root(account_id, storage='home'):
         folder_info = os.fstat(fd)
         if folder_info.st_uid != user.pw_uid:
             raise ValueError('Account storage ownership changed.')
-        if storage == 'backup' and (folder_info.st_gid != grp.getgrnam('asdig').gr_gid or folder_info.st_mode & 0o027):
+        if storage == 'backup' and (folder_info.st_gid != grp.getgrnam('asdesk').gr_gid or folder_info.st_mode & 0o027):
             raise ValueError('Account backup storage permissions require administrator review.')
         os.setgroups([])
         os.setgid(user.pw_gid)

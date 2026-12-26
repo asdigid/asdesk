@@ -169,7 +169,7 @@ def apply(worker, payload):
                     local_target(agent, storage, archive_path, checksum)
                 else:
                     account_uid = pwd.getpwnam(source['username']).pw_uid
-                    account_gid = __import__('grp').getgrnam('asdig').gr_gid
+                    account_gid = __import__('grp').getgrnam('asdesk').gr_gid
                     local_target(agent, storage, archive_path, checksum, owner_uid=account_uid, group_gid=account_gid)
                 # Legacy backups may have both the staging archive and shared export.
                 local_target(agent, storage, EXPORT/(str(key)+'.tar.gz'), checksum)

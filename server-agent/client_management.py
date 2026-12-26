@@ -82,7 +82,7 @@ def scan_home(username):
         finally:
             os.close(base_fd)
         info = os.fstat(backup_fd)
-        if info.st_uid != user.pw_uid or info.st_gid != grp.getgrnam('asdig').gr_gid or info.st_mode & 0o027:
+        if info.st_uid != user.pw_uid or info.st_gid != grp.getgrnam('asdesk').gr_gid or info.st_mode & 0o027:
             os.close(backup_fd)
             backup_fd = None
             raise ValueError('The account backup folder requires administrator review.')

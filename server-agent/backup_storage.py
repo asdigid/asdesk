@@ -18,7 +18,7 @@ CONFIG = Path('/etc/asdesk-agent/backups.json')
 KEY = Path('/etc/asdesk-agent/backup_id_ed25519')
 HOSTS = Path('/etc/asdesk-agent/backup_known_hosts')
 DEFAULTS = {'local_directory': '/backup', 'remote_enabled': False,
-            'remote_host': '', 'remote_port': 22, 'remote_user': 'root', 'remote_directory': '/backup/asdig-medina',
+            'remote_host': '', 'remote_port': 22, 'remote_user': 'root', 'remote_directory': '/backup/asdesk-medina',
             'deleted_account_retention_days': 0}
 FIELDS = set(DEFAULTS)
 RETENTION = 'deleted_account_retention_days'
@@ -50,9 +50,9 @@ def validate(value):
         raise ValueError('Deleted-account recovery retention must be between 0 and 3650 days.')
     local = value['local_directory']
     if not isinstance(local, str) or len(local) > 240 or not re.fullmatch(r'/(?:backup|mnt|srv/backups|var/backups/asdesk|var/lib/asdesk-backups)(?:/[a-zA-Z0-9_-]+)*', local):
-        raise ValueError('Choose a dedicated local directory under /backup, /mnt, /srv/backups, /var/backups/asdesk or /var/lib/asdig-backups.')
+        raise ValueError('Choose a dedicated local directory under /backup, /mnt, /srv/backups, /var/backups/asdesk or /var/lib/asdesk-backups.')
     if local in ('/mnt', '/srv/backups'):
-        raise ValueError('Choose an ASDIG subdirectory, not the storage root.')
+        raise ValueError('Choose an ASDesk subdirectory, not the storage root.')
     if type(value['remote_enabled']) is not bool or type(value['remote_port']) is not int or not 1 <= value['remote_port'] <= 65535:
         raise ValueError('Invalid remote switch or SSH port.')
     if not isinstance(value['remote_host'], str) or (value['remote_host'] and not re.fullmatch(r'[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?', value['remote_host'])):
@@ -60,7 +60,7 @@ def validate(value):
     if not isinstance(value['remote_user'], str) or not re.fullmatch(r'[a-z_][a-z0-9_-]{0,31}', value['remote_user']):
         raise ValueError('Invalid remote SSH username.')
     if not isinstance(value['remote_directory'], str) or len(value['remote_directory']) > 240 or not re.fullmatch(r'/(?:backup|backups|srv/backups|mnt/backups)/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*', value['remote_directory']):
-        raise ValueError('Use a dedicated remote backup subdirectory, for example /backup/asdig-medina.')
+        raise ValueError('Use a dedicated remote backup subdirectory, for example /backup/asdesk-medina.')
     if value['remote_enabled'] and not value['remote_host']:
         raise ValueError('Remote host is required to enable remote copies.')
     return dict(value)
@@ -89,7 +89,7 @@ def local_directory(agent, value):
     path = Path(value)
     agent.trusted_chain(path)
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    group = grp.getgrnam('asdig').gr_gid
+    group = grp.getgrnam('asdesk').gr_gid
     os.chown(path, 0, group)
     os.chmod(path, 0o750)
     agent.trusted_chain(path)
