@@ -55,9 +55,9 @@ def normalize(root, roots=None):
                         if not directory and (not stat.S_ISREG(actual.st_mode) or actual.st_nlink != 1):
                             counts['skipped'] += 1
                             continue
-                        # Tighten permissions. Preserve intentionally stricter modes and special bits.
+                        # Website files do not need execute bits; preserve stricter read/write modes and special bits.
                         current = stat.S_IMODE(actual.st_mode)
-                        ceiling = 0o750 if directory else 0o750 if current & 0o100 else 0o640
+                        ceiling = 0o750 if directory else 0o644
                         required = 0o700 if directory else 0o600
                         mode = (current & (ceiling | 0o7000)) | required
                         if not boundary and mode != current:
