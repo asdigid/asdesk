@@ -16,6 +16,7 @@
             @include('account-password-fields', ['passwordId' => 'account-password', 'passwordRequired' => true])
             <div class="border-t border-slate-100 pt-6"><h2 class="text-base font-semibold">Hosting settings</h2></div>
             <div class="grid gap-6 md:grid-cols-2">
+                <div class="grid gap-6 md:col-span-2 md:grid-cols-2">
                     <div>
                         <label for="hosting_package_id" class="mb-2 block text-sm font-medium text-slate-700">Hosting package</label>
                         <select id="hosting_package_id" name="hosting_package_id" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
@@ -27,13 +28,24 @@
 <p class="mt-2 text-xs leading-5 text-slate-500">The hosting package supplies resource limits for this account.</p>
                             <p class="mt-1 text-xs leading-5 text-slate-500">Manage in <a href="{{ route('admin.hosting-packages.index', absolute: false) }}" target="_blank" rel="noopener" class="text-blue-600 hover:underline">Packages</a> or <button type="button" data-account-choice-create="package" data-create-url="{{ route('admin.hosting-packages.create', absolute: false) }}" class="text-blue-600 hover:underline">add a hosting package</button>.</p>
                     </div>
+                    <div>
+                        <label for="php_version" class="mb-2 block text-sm font-medium text-slate-700">PHP version</label>
+                        <select id="php_version" name="php_version" required class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+                            <option value="default" @selected(old('php_version', 'default') === 'default')>Website default (PHP {{ $websitePhpDefault }})</option>
+                            @foreach ($websitePhpVersions as $version)
+                                <option value="{{ $version }}" @selected(old('php_version', 'default') === $version)>PHP {{ $version }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
                 <div class="md:col-span-2"><label for="document_root" class="mb-2 block text-sm font-medium text-slate-700">Website path <span class="font-normal text-slate-400">(optional)</span></label><input id="document_root" name="document_root" type="text" maxlength="512" autocomplete="off" value="{{ old('document_root') }}" placeholder="/home/username/public_html" aria-describedby="document-root-hint" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"><p id="document-root-hint" class="mt-2 text-xs leading-5 text-slate-500">Leave blank to use <span id="default-document-root" class="font-mono">/home/USERNAME/public_html</span>. Custom paths must be inside the account directory.</p></div>
-                <div><label for="php_version" class="mb-2 block text-sm font-medium text-slate-700">PHP version</label><select id="php_version" name="php_version" required class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"><option value="default" @selected(old('php_version', 'default') === 'default')>Website default (PHP {{ $websitePhpDefault }})</option>@foreach ($websitePhpVersions as $version)<option value="{{ $version }}" @selected(old('php_version', 'default') === $version)>PHP {{ $version }}</option>@endforeach</select></div>
+
                 @foreach (app()->tagged(\App\Contracts\HostingAccountFormExtension::class) as $extension)
                     @foreach ($extension->adminFields() as $fieldView)
                         @include($fieldView)
                     @endforeach
                 @endforeach
+            </div>
             <div class="grid gap-6 md:grid-cols-3">
                 <div class="rounded-xl border border-slate-200 p-4"><input type="hidden" name="ssh_enabled" value="{{ ($account->status ?? '') === 'suspended' && $account->ssh_enabled ? '1' : '0' }}"><label class="flex items-center gap-3 text-sm font-medium text-slate-700"><input type="checkbox" name="ssh_enabled" value="1" @checked(old('ssh_enabled', $account->ssh_enabled ?? false)) @disabled(($account->status ?? '') === 'suspended') class="rounded border-slate-300 text-blue-600">Enable SSH access</label><p class="mt-2 text-xs leading-5 text-slate-500">Allows SSH and SFTP with this account’s credentials.</p></div>
                 <div class="rounded-xl border border-slate-200 p-4"><input type="hidden" name="ssl_requested" value="0"><label class="flex items-start gap-3"><input type="checkbox" name="ssl_requested" value="1" @checked((string) old('ssl_requested', '0') === '1') class="mt-1 h-4 w-4 accent-blue-600"><span><span class="block text-sm font-medium">Generate free SSL after provisioning</span><span class="mt-1 block text-xs leading-5 text-slate-500">Requires public DNS to point to this server. You can request SSL later.</span></span></label></div>
@@ -46,7 +58,7 @@
                     <p class="mt-2 text-xs leading-5 text-slate-500">Include this account in enabled schedules after provisioning. Manage membership in <a href="{{ route('admin.scheduled-backups.index', absolute: false) }}" class="text-blue-700 underline">Scheduled Backups</a>.</p>
                 </div>
             </div>
-            <div class="flex flex-wrap items-center gap-4 border-t border-slate-100 pt-6"><button class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Create Account</button><a href="{{ route('admin.hosting-accounts.index', absolute: false) }}" class="text-sm font-medium text-slate-600 hover:text-blue-600">Cancel</a><p class="text-xs text-slate-500">After you submit, you can follow setup progress.</p></div>
+            <div class="flex items-center gap-4 border-t border-slate-100 pt-6"><button class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">Create Account</button><a href="{{ route('admin.hosting-accounts.index', absolute: false) }}" class="text-sm font-medium text-slate-600 hover:text-blue-600">Cancel</a><p class="text-xs text-slate-500">After you submit, you can follow setup progress.</p></div>
         </form>
     </section>
 </div>
