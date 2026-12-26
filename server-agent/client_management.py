@@ -364,7 +364,16 @@ def validate_backup_client(agent_module, operation):
         if isinstance(payload,str):payload=json.loads(payload)
         changes=payload.get('changes',{}) if isinstance(payload,dict) else {}
         expected = {'backup_id','review_id','revision','databases','mailboxes','website','restore_access','restore_mail_resources','replace_credentials'}
-        if not isinstance(changes, dict) or not expected <= changes.keys() or changes.keys() - expected - {'recreate_missing_mailboxes', 'website_domains'}:
+        optional = {'recreate_missing_mailboxes', 'website_domains', 'restore_missing_files', 'website_file_domains'}
+        if not isinstance(changes, dict) or not expected <= changes.keys() or changes.keys() - expected - optional:
+            return False
+        website_file_domains = changes.get('website_file_domains')
+        if ('restore_missing_files' in changes and changes['restore_missing_files'] is not True
+                or 'website_file_domains' in changes and (
+                    changes.get('restore_missing_files') is not True or not changes['website']
+                    or not isinstance(website_file_domains, list) or not 1 <= len(website_file_domains) <= 100
+                    or any(not isinstance(domain, str) or not domain for domain in website_file_domains)
+                    or len(set(website_file_domains)) != len(website_file_domains))):
             return False
         if 'recreate_missing_mailboxes' in changes and (changes['recreate_missing_mailboxes'] is not True or not changes['mailboxes']):
             return False
