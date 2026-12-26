@@ -40,8 +40,7 @@ require __DIR__.'/asdesk-client-email.php';
 
 require __DIR__.'/asdesk-client-files.php';
 
-// ASDIG CLIENT MANAGEMENT V1
-require __DIR__.'/asdesk-client-management.php';
+require __DIR__.'/asdesk-client-workspaces.php';
 
 // ASDIG REMAINING CLIENT FILE TOOLS V1
 require __DIR__.'/asdesk-client-file-tools.php';

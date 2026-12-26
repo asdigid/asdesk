@@ -50,7 +50,7 @@
 @if(!$settingsUser->linux_hosting_account_id)<form><input type="hidden" name="action" value="sessions"><label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label><button>Sign out other sessions</button></form>@endif
 @else<p>Session listing requires database session storage.</p>@endif<p role="status" class="cs-status" aria-live="polite"></p>
 <h2>Recent password sign-ins</h2><p>Sign-ins recorded since this update. Authenticator verification may still be required.</p><div style="overflow:auto"><table><thead><tr><th>Time (UTC)</th><th>IP address</th><th>Browser</th></tr></thead><tbody>@forelse($loginEvents as $event)<tr><td>{{ $event->created_at }}</td><td>{{ $event->ip_address }}</td><td>{{ $event->user_agent }}</td></tr>@empty<tr><td colspan="3">No sign-ins recorded yet.</td></tr>@endforelse</tbody></table></div>
-<a href="{{ route('client.management.index',['page'=>'protection'],absolute:false) }}">Directory Protection</a> · <a href="{{ route('client.file-tools.index',['page'=>'lock'],absolute:false) }}">File System Lock</a></section>
+<a href="{{ route('client.security-center.directory-protection.index', absolute: false) }}">Directory Protection</a> · <a href="{{ route('client.file-tools.index',['page'=>'lock'],absolute:false) }}">File System Lock</a></section>
 <section class="cs-card" data-cs-panel="appearance" id="cs-panel-appearance" role="tabpanel" aria-labelledby="cs-tab-appearance" hidden>
     <h2>{{ __('asdig-client::appearance.title') }}</h2>
     @if(session('client_appearance_saved'))

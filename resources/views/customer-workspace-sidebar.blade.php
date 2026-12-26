@@ -60,7 +60,7 @@ body[data-customer-role="client"][data-sidebar-collapsed] .customer-topbar{paddi
 <button type="button" class="customer-sidebar-collapse" aria-controls="customer-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <aside data-session-isolated="{{ request()->attributes->get('asdig_session_scope') === 'customer' ? '1' : '0' }}" id="customer-sidebar" class="customer-sidebar" aria-label="Workspace navigation">
     <div class="customer-drawer-brand-row">
-    <a title="ASDesk" aria-label="ASDesk home" class="customer-brand" href="{{ route($sidebarExtension?->homeRoute() ?? 'client.dashboard') }}">
+    <a title="ASDesk" aria-label="ASDesk home" class="customer-brand" href="{{ route($sidebarExtension?->homeRoute() ?? 'client.menu') }}">
         <img src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('asdesk-icon.svg'))) }}" width="32" height="32" alt="" class="customer-brand-icon">
         <span class="customer-brand-expanded">
             <img src="data:image/svg+xml;base64,{{ base64_encode(file_get_contents(public_path('asdesk-logo-color.svg'))) }}" width="443" height="156" alt="" class="customer-brand-wordmark">
@@ -96,7 +96,7 @@ body[data-customer-role="client"][data-sidebar-collapsed] .customer-topbar{paddi
         @if ($sidebarExtension)
             @include($sidebarExtension->sidebarView())
         @else
-            <a href="{{ route('client.dashboard') }}" data-client-dashboard title="Dashboard" aria-label="Dashboard">@include('customer-menu-icon', ['menuIconLabel' => 'Dashboard'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Dashboard') }}</span></a>
+            <a href="{{ route('client.menu') }}" data-client-dashboard title="Dashboard" aria-label="Dashboard">@include('customer-menu-icon', ['menuIconLabel' => 'Dashboard'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Dashboard') }}</span></a>
             <details class="customer-menu-group" @if(request()->routeIs('client.domains.*')) open @endif><summary title="Domains &amp; DNS" aria-label="Domains &amp; DNS">@include('customer-menu-icon', ['menuIconLabel' => 'Domains & DNS'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Domains & DNS') }}</span></summary><div class="customer-menu-children">
                 <a data-domain-workspace="domains" href="{{ route('client.domains.index', ['workspace'=>'domains'], absolute:false) }}" @if(request()->routeIs('client.domains.*') && request('workspace','domains') === 'domains') aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Domains'])
 Domains</a>
@@ -121,28 +121,27 @@ Database Tools</a>
                 <a href="{{ route('client.email.follow-ups.index', absolute: false) }}" @if(request()->routeIs('client.email.follow-ups.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Follow-ups'])
 {{ \App\AdminAppearance::text('Follow-ups') }}</a>
             </div></details>
-            <details class="customer-menu-group" @if(request()->routeIs('client.files.*') || request()->routeIs('client.file-tools.*') || (request()->routeIs('client.management.*') && in_array(request()->route('page'),['disk','sftp']))) open @endif><summary title="File Management" aria-label="File Management">@include('customer-menu-icon', ['menuIconLabel' => 'File Management'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('File Management') }}</span></summary><div class="customer-menu-children">
+            <details class="customer-menu-group" @if(request()->routeIs('client.files.*') || request()->routeIs('client.file-tools.*') || request()->routeIs('client.file-management.*')) open @endif><summary title="File Management" aria-label="File Management">@include('customer-menu-icon', ['menuIconLabel' => 'File Management'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('File Management') }}</span></summary><div class="customer-menu-children">
                 <a href="{{ route('client.file-tools.index',['page'=>'lock'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='lock') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'File System Lock'])File System Lock</a>
                 <a href="{{ route('client.file-tools.index',['page'=>'scan'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='scan') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Antivirus Scan'])Antivirus Scan</a>
                 <a href="{{ route('client.files.index',absolute:false) }}" @if(request()->routeIs('client.files.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'File Manager'])
 File Manager</a>
                 <a href="{{ route('client.file-tools.index',['page'=>'ftp'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='ftp') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'FTP Accounts'])FTP Accounts</a>
-                <a href="{{ route('client.management.index',['page'=>'sftp'],absolute:false) }}" @if(request()->routeIs('client.management.*') && request()->route('page')==='sftp') aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'SFTP Accounts'])SFTP Accounts</a>
+                <a href="{{ route('client.file-management.sftp-accounts.index', absolute: false) }}" @if(request()->routeIs('client.file-management.sftp-accounts.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'SFTP Accounts'])SFTP Accounts</a>
                 
-                <a href="{{ route('client.management.index',['page'=>'disk'],absolute:false) }}" @if(request()->routeIs('client.management.*') && request()->route('page')==='disk') aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Disk Usage'])Disk Usage</a>
+                <a href="{{ route('client.file-management.disk-usage.index', absolute: false) }}" @if(request()->routeIs('client.file-management.disk-usage.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Disk Usage'])Disk Usage</a>
                 <a href="{{ route('client.file-tools.index',['page'=>'logs'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='logs') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Log Viewer'])Log Viewer</a>
                 <a href="{{ route('client.file-tools.index',['page'=>'repair'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='repair') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Fix Permissions'])Fix Permissions</a>
             </div></details>
-            <!-- ASDIG CLIENT MANAGEMENT V1 -->
-            <a href="{{ route('client.management.index',['page'=>'backup'],absolute:false) }}" @if(request()->routeIs('client.management.*') && in_array(request()->route('page'),['backup','restore'])) aria-current="page" @endif>@include('customer-menu-icon',['menuIconLabel'=>'Backup & Restore'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Backup & Restore') }}</span></a>
-            <a href="{{ route('client.management.index',['page'=>'cron'],absolute:false) }}" @if(request()->routeIs('client.management.*') && request()->route('page')==='cron') aria-current="page" @endif>
+            <a href="{{ route('client.backup-restore.index', absolute: false) }}" @if(request()->routeIs('client.backup-restore.*')) aria-current="page" @endif>@include('customer-menu-icon',['menuIconLabel'=>'Backup & Restore'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Backup & Restore') }}</span></a>
+            <a href="{{ route('client.scheduled-tasks.index', absolute: false) }}" @if(request()->routeIs('client.scheduled-tasks.*')) aria-current="page" @endif>
                 @include('customer-menu-icon', ['menuIconLabel' => 'Scheduled Tasks'])
                 <span class="customer-menu-label">{{ \App\AdminAppearance::text('Scheduled Tasks') }}</span>
             </a>
-            @php($securityPages = ['protection' => 'Directory Protection', 'ssh-keys' => 'SSH Keys', 'shell' => 'Shell Access'])
-            <details class="customer-menu-group" @if(request()->routeIs('client.management.*') && isset($securityPages[request()->route('page')])) open @endif><summary title="Security Center" aria-label="Security Center">@include('customer-menu-icon', ['menuIconLabel' => 'Security Center'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Security Center') }}</span></summary><div class="customer-menu-children">
-                @foreach($securityPages as $securityPage => $securityLabel)
-                    <a href="{{ route('client.management.index',['page'=>$securityPage],absolute:false) }}" @if(request()->routeIs('client.management.*') && request()->route('page')===$securityPage) aria-current="page" @endif>
+            @php($securityPages = ['protection' => ['Directory Protection', 'client.security-center.directory-protection.index'], 'ssh-keys' => ['SSH Keys', 'client.security-center.ssh-keys.index'], 'shell' => ['Shell Access', 'client.security-center.shell-access.index']])
+            <details class="customer-menu-group" @if(request()->routeIs('client.security-center.*')) open @endif><summary title="Security Center" aria-label="Security Center">@include('customer-menu-icon', ['menuIconLabel' => 'Security Center'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Security Center') }}</span></summary><div class="customer-menu-children">
+                @foreach($securityPages as $securityPage => [$securityLabel, $securityRoute])
+                    <a href="{{ route($securityRoute, absolute: false) }}" @if(request()->routeIs(str_replace('.index', '.*', $securityRoute))) aria-current="page" @endif>
                         @include('customer-secondary-menu-icon', ['secondaryIconLabel' => $securityLabel]){{ $securityLabel }}
                     </a>
                 @endforeach

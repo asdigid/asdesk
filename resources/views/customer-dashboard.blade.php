@@ -161,7 +161,7 @@ html[data-client-theme=dark] .customer-expiry[data-tone=danger]{color:var(--colo
             @endif
             </div>
         </section>
-        <section data-home-storage data-url="{{ route('client.management.read', ['page' => 'disk', 'account' => $selected->id], absolute: false) }}">
+        <section data-home-storage data-url="{{ route('client.file-management.disk-usage.data', ['account' => $selected->id], absolute: false) }}">
             <h2>Home Storage</h2>
             <div class="customer-dashboard-card-body" tabindex="0" role="region" aria-label="Home Storage details">
                 <dl class="customer-information">
@@ -216,7 +216,7 @@ html[data-client-theme=dark] .customer-expiry[data-tone=danger]{color:var(--colo
             <p class="customer-dashboard-note">Shows run history. It doesn't confirm that the backup can be restored.
                 @include('dashboard-info', ['id' => 'backup-status-info', 'label' => 'About backup status', 'description' => 'Run history does not verify the current availability of the archive or the health of a remote copy.'])
             </p>
-            <a class="customer-card-action" href="{{ route('client.management.index', ['page' => 'backup', 'account' => $selected->id], absolute: false) }}">Manage backups</a>
+            <a class="customer-card-action" href="{{ route('client.backup-restore.index', ['account' => $selected->id], absolute: false) }}">Manage backups</a>
         </section>
         <section class="customer-status-card" @if (!$hasResourceLimits) data-limits-empty @endif>
             <h2>Account resource limits</h2>

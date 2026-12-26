@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('client')->name('client.')->middleware(['auth', 'auth.session', RespectPanelMaintenance::class])->group(function (): void {
     Route::get('/', [ClientPortalController::class, 'index'])->name('dashboard');
+    Route::get('menu', [ClientPortalController::class, 'index'])->name('menu');
     Route::post('logout', [AdminSessionController::class, 'destroy'])->name('logout');
     Route::post('dns-zones', [ClientDnsController::class, 'store'])->middleware('throttle:5,1')->name('dns-zones.store');
     Route::post('dns-zones/{zone}/records', [ClientDnsEditorController::class, 'store'])->whereNumber('zone')->middleware('throttle:10,1')->name('dns-editor.store');

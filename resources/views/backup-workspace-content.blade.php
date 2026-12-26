@@ -2,7 +2,7 @@
     $backupWorkspaceProvider = collect(app()->tagged(\App\Contracts\ClientBackupWorkspaceAccess::class))
         ->first(fn ($provider) => $provider->handlesRequest(request()));
 @endphp
-<div id="cm-root" class="cm-wrap" data-page="{{ $page }}" data-base="{{ url('/client/management') }}" data-token="{{ csrf_token() }}" @if($backupWorkspaceProvider) data-workspace-endpoint="{{ route($backupWorkspaceProvider->workspaceRouteName(), absolute: false) }}" @endif>
+<div id="cm-root" class="cm-wrap" data-page="{{ $page }}" data-base="{{ url('/client') }}" data-token="{{ csrf_token() }}" @if($backupWorkspaceProvider) data-workspace-endpoint="{{ route($backupWorkspaceProvider->workspaceRouteName(), absolute: false) }}" @endif>
 <div id="cb-account-home"><div class="cm-toolbar" id="cb-account-toolbar"><label>Hosting account<select id="cm-account"><option value="">Choose hosting account</option>@foreach($accounts as $account)<option value="{{ $account->id }}" data-user="{{ $account->username }}">{{ $account->username }} · {{ $account->primary_domain }}</option>@endforeach</select></label><button type="button" id="cm-refresh">Refresh</button></div></div>
 <div id="cm-status" role="status" aria-live="polite">Choose a hosting account.</div>
 <nav class="cb-tabs" aria-label="Backup sections"><button type="button" data-backup-tab="backup">Backup Manager</button><button type="button" data-backup-tab="automatic">Automatic Backup</button><button type="button" data-backup-tab="restore">Restore Backups</button></nav>

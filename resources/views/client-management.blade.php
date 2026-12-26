@@ -35,7 +35,7 @@ dialog[data-client-management-dialog]::backdrop{background:color-mix(in srgb, va
 @php($titles=['disk'=>'Disk Usage','sftp'=>'SFTP Accounts','protection'=>'Directory Protection','backup'=>'Backup','restore'=>'Restore','cron'=>'Scheduled Tasks','ssh-keys'=>'SSH Keys','shell'=>'Shell Access'])
 @include('customer-client-header',['clientPageTitle'=>$titles[$page]])
 <div class="customer-page-heading"><h1>{{ $titles[$page] }}</h1></div>
-<div id="cm-root" class="cm-wrap" data-page="{{ $page }}" data-base="{{ url('/client/management') }}" data-token="{{ csrf_token() }}">
+<div id="cm-root" class="cm-wrap" data-page="{{ $page }}" data-base="{{ url('/client') }}" data-token="{{ csrf_token() }}">
 <div class="cm-toolbar"><label>Hosting account<select id="cm-account"><option value="">Choose hosting account</option>@foreach($accounts as $account)<option value="{{ $account->id }}" data-user="{{ $account->username }}">{{ $account->username }} · {{ $account->primary_domain }}</option>@endforeach</select></label><button type="button" id="cm-refresh">Refresh</button></div>
 <div id="cm-status" role="status" aria-live="polite">Choose a hosting account.</div>
 <div id="cm-content" hidden>
@@ -60,7 +60,7 @@ dialog[data-client-management-dialog]::backdrop{background:color-mix(in srgb, va
         <h2>Connect via SSH</h2>
         <p class="cm-note">Shell access is enabled. Use an SSH client on your device to connect as the selected hosting user.</p>
         <p id="cm-shell-command" class="cm-note"></p>
-        <a href="{{ route('client.management.index',['page'=>'ssh-keys'],absolute:false) }}">Manage SSH keys</a>
+        <a href="{{ route('client.security-center.ssh-keys.index', absolute: false) }}">Manage SSH keys</a>
     @endif
 </section>
 @elseif($page==='sftp')
