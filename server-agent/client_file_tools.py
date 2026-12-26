@@ -43,6 +43,19 @@ def json_read(path, default=None):
 def save(path,value):
     management.write(path,json.dumps(value),0o600)
 
+def ensure_state_directories():
+    try:
+        agent.trusted_chain(STATE)
+        STATE.mkdir(mode=0o700,exist_ok=True)
+        agent.trusted_chain(STATE)
+        agent.root_owned(STATE,True)
+        for directory in (JOBS,LOCKS):
+            directory.mkdir(mode=0o700,exist_ok=True)
+            agent.trusted_chain(directory)
+            agent.root_owned(directory,True)
+    except (OSError,agent.Refused):
+        raise ValueError('File tool job storage requires administrator review.') from None
+
 def owned_directory(row,user,request):
     websites=management.websites(row)
     site=next((item for item in websites if item['name']==request.get('hostname')),None)
@@ -401,6 +414,7 @@ def child_identity(user):
 
 def run_job(key):
     if not re.fullmatch(r'[a-f0-9]{32}',key):raise ValueError('Invalid job.')
+    ensure_state_directories()
     path=JOBS/(key+'.json');record=json_read(path)
     if record['status']!='queued':return
     record.update(status='running',message='Validating account and directory.');save(path,record)
@@ -448,6 +462,7 @@ def run_job(key):
 
 def dispatch(request):
     with management.locked():
+        ensure_state_directories()
         row,user=management.account(request)
         page=request.get('page');operation=request.get('operation')
         if operation=='job':return job_status(request,row)
