@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import PurePosixPath
 import re
+import secrets
+import shutil
 import stat
 import subprocess
 import sys
@@ -194,10 +196,119 @@ def exchange(home, relative, plan):
         os.close(parent)
 
 
+def restore_selected(home, relative, paths, source):
+    """Restore only named missing regular files without replacing live paths."""
+    if not isinstance(paths, list) or not 1 <= len(paths) <= 100 or len(set(paths)) != len(paths):
+        raise ValueError('Choose between one and one hundred unique website files.')
+    normalized = {}
+    for value in paths:
+        if not isinstance(value, str) or len(value) > 1024 or value.startswith('/') or '\\' in value:
+            raise ValueError('Invalid website file path.')
+        parts = PurePosixPath(value).parts
+        if not parts or '/'.join(parts) != value or any(part in ('.', '..') or not re.fullmatch(r'[A-Za-z0-9_.-]+', part) for part in parts):
+            raise ValueError('Invalid website file path.')
+        normalized[value] = parts
+    parent, target = open_parent(home, relative)
+    root = None
+    restored = []
+    total = 0
+    try:
+        root = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+        root_info = os.fstat(root)
+        if root_info.st_uid != os.getuid() or root_info.st_mode & 0o022:
+            raise ValueError('Website directory ownership or write permissions changed.')
+        prefix = PurePosixPath(relative).parts
+        with tarfile.open(fileobj=source, mode='r|gz') as archive:
+            for member in archive:
+                path = PurePosixPath(member.name)
+                if path.is_absolute() or '..' in path.parts or '\\' in member.name or any(ord(char) < 32 for char in member.name):
+                    raise ValueError('Unsafe website archive path.')
+                if path.parts[:len(prefix)] != prefix:
+                    continue
+                file_parts = path.parts[len(prefix):]
+                relative_file = '/'.join(file_parts)
+                if relative_file not in normalized:
+                    continue
+                if relative_file in restored:
+                    raise ValueError('Duplicate website archive path.')
+                if not member.isfile():
+                    raise ValueError('Selected backup entry is not a regular file.')
+                if member.size < 0 or total + member.size > 20 * 1024**3:
+                    raise ValueError('Selected website files exceed the restore size limit.')
+                directory = os.dup(root)
+                try:
+                    for part in file_parts[:-1]:
+                        created = False
+                        try:
+                            os.mkdir(part, 0o750, dir_fd=directory)
+                            os.fsync(directory)
+                            created = True
+                        except FileExistsError:
+                            pass
+                        child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+                        info = os.fstat(child)
+                        if info.st_uid != os.getuid() or info.st_mode & 0o022:
+                            os.close(child)
+                            raise ValueError('Website folder ownership or write permissions changed.')
+                        if created:
+                            subprocess.run(['/usr/bin/setfacl', '-m', 'u:nginx:r-x,d:u:nginx:r-x',
+                                            '/proc/self/fd/'+str(child)], pass_fds=(child,), check=True, timeout=30)
+                        os.close(directory)
+                        directory = child
+                    try:
+                        os.stat(file_parts[-1], dir_fd=directory, follow_symlinks=False)
+                    except FileNotFoundError:
+                        pass
+                    else:
+                        raise ValueError('A selected website file now exists; it was preserved.')
+                    if shutil.disk_usage('/proc/self/fd/'+str(root)).free < member.size + 16 * 1024**2:
+                        raise ValueError('Insufficient website disk space for selected files.')
+                    temporary = '.asdesk-restore-' + secrets.token_hex(8)
+                    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+                    try:
+                        with os.fdopen(descriptor, 'wb') as output, archive.extractfile(member) as data:
+                            remaining = member.size
+                            while remaining:
+                                block = data.read(min(1024*1024, remaining))
+                                if not block:
+                                    raise ValueError('Truncated website backup.')
+                                output.write(block)
+                                remaining -= len(block)
+                            output.flush()
+                            os.fchmod(output.fileno(), member.mode & 0o755)
+                            os.fsync(output.fileno())
+                            subprocess.run(['/usr/bin/setfacl', '-m', 'u:nginx:r--',
+                                            '/proc/self/fd/'+str(output.fileno())],
+                                           pass_fds=(output.fileno(),), check=True, timeout=30)
+                        os.link(temporary, file_parts[-1], src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+                    finally:
+                        try:
+                            os.unlink(temporary, dir_fd=directory)
+                        except FileNotFoundError:
+                            pass
+                    os.fsync(directory)
+                    restored.append(relative_file)
+                    total += member.size
+                finally:
+                    os.close(directory)
+        if set(restored) != set(normalized):
+            raise ValueError('A selected website file was absent from the verified backup.')
+        os.fsync(root)
+        os.fsync(parent)
+        return {'files': len(restored), 'bytes': total, 'restored': restored}
+    finally:
+        if root is not None:
+            os.close(root)
+        os.close(parent)
+
+
 if __name__ == '__main__':
-    if os.getuid() < 1000 or len(sys.argv) != 5 or sys.argv[1] not in ('initialize', 'prepare', 'exchange'):
+    if os.getuid() < 1000 or len(sys.argv) != 5 or sys.argv[1] not in ('initialize', 'prepare', 'exchange', 'restore-selected'):
         raise SystemExit('Run website restore only as its unprivileged account.')
     action, home, relative, encoded = sys.argv[1:]
     data = json.loads(encoded)
-    result = initialize(home, relative) if action == 'initialize' else prepare(home, relative, data['token'], sys.stdin.buffer, data['before']) if action == 'prepare' else exchange(home, relative, data)
+    result = (initialize(home, relative) if action == 'initialize' else
+              prepare(home, relative, data['token'], sys.stdin.buffer, data['before']) if action == 'prepare' else
+              exchange(home, relative, data) if action == 'exchange' else
+              restore_selected(home, relative, data['paths'], sys.stdin.buffer))
     print(json.dumps(result))

@@ -130,8 +130,8 @@ class ClientManagementController extends Controller
             'source_database' => ['nullable', 'string', 'max:64'],
             'suffix' => ['nullable', 'string', 'max:32'],
             'mailbox' => ['nullable', 'string', 'max:254'],
-            'components' => ['required_if:operation,components', 'array', 'min:1', 'max:3'],
-            'components.*' => ['required', 'distinct', Rule::in(['files', 'database', 'mailbox'])],
+            'components' => ['required_if:operation,components', 'array', 'min:1', 'max:4'],
+            'components.*' => ['required', 'distinct', Rule::in(['files', 'missing_files', 'database', 'mailbox'])],
         ]);
         $account = $this->account($request, (int) $input['account']);
         if ($page === 'ssh-keys') {
@@ -177,14 +177,20 @@ class ClientManagementController extends Controller
                     'mailboxes' => [$mailbox ? 'required' : 'sometimes', 'array', 'min:1', 'max:100'],
                     'website_domains' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
                     'website_domains.*' => ['required', 'string', 'distinct', 'max:253'],
+                    'website_file_domain' => ['sometimes', 'string', 'max:253'],
+                    'website_files' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
+                    'website_files.*' => ['required', 'string', 'distinct', 'max:1024'],
                     'mailbox_mode' => ['sometimes', Rule::in(['existing', 'full'])],
                     'mailboxes.*' => ['required', 'string', 'max:254', 'distinct'],
                 ]);
                 $request->replace([
                     'confirmation' => $input['confirmation'] ?? '',
                     'acknowledge' => $input['acknowledge'] ?? false,
-                    'website' => in_array('files', $components, true),
+                    'website' => in_array('files', $components, true) || in_array('missing_files', $components, true),
+                    'restore_missing_files' => in_array('missing_files', $components, true),
                     ...(isset($selections['website_domains']) ? ['website_domains' => $selections['website_domains']] : []),
+                    ...(isset($selections['website_file_domain']) ? ['website_file_domain' => $selections['website_file_domain']] : []),
+                    ...(isset($selections['website_files']) ? ['website_files' => $selections['website_files']] : []),
                     'databases' => $database ? $selections['databases'] : [],
                     'mailboxes' => $mailbox ? $selections['mailboxes'] : [],
                 ]);
@@ -309,6 +315,7 @@ class ClientManagementController extends Controller
                 ->sort()->values()->all();
             $result['backed_up_websites'] = $report['backed_up_websites'] ?? [];
             $result['restorable_websites'] = (object) ($report['restorable_websites'] ?? []);
+            $result['file_restore_websites'] = (object) ($report['file_restore_websites'] ?? []);
             $result['website_restore_blocked'] = empty($report['missing_primary_restore']) && HostingDomain::query()
                 ->where('hosting_account_id', $operation->hosting_account_id)
                 ->exists();

@@ -201,10 +201,14 @@ class AccountOperationController extends Controller
             'confirmation' => ['required', 'in:RESTORE'],
             'acknowledge' => ['accepted'],
             'website' => ['sometimes', 'boolean'],
+            'restore_missing_files' => ['sometimes', 'boolean'],
             'restore_website_domains' => ['sometimes', 'boolean'],
             'restore_custom_dns' => ['sometimes', 'boolean'],
             'website_domains' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
             'website_domains.*' => ['required', 'string', 'distinct', 'max:253'],
+            'website_file_domain' => ['sometimes', 'string', 'max:253'],
+            'website_files' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
+            'website_files.*' => ['required', 'string', 'distinct', 'max:1024'],
             'restore_access' => ['sometimes', 'boolean'],
             'restore_mail_resources' => ['sometimes', 'boolean'],
             'replace_credentials' => ['sometimes', 'boolean'],
@@ -238,6 +242,15 @@ class AccountOperationController extends Controller
             || array_diff($websiteDomains, array_keys($report['restorable_websites'] ?? [])))) {
             throw ValidationException::withMessages(['website_domains' => 'Choose eligible websites from the verified backup.']);
         }
+        $websiteFiles = $input['website_files'] ?? [];
+        $websiteFileDomain = $input['website_file_domain'] ?? null;
+        $restoreMissingFiles = $request->boolean('restore_missing_files');
+        if (($restoreMissingFiles || $websiteFiles || $websiteFileDomain !== null)
+            && (! $restoreMissingFiles || ! $request->boolean('website') || ! is_string($websiteFileDomain)
+                || ! isset($report['file_restore_websites'][$websiteFileDomain]) || ! $websiteFiles
+                || array_diff($websiteFiles, $report['file_restore_websites'][$websiteFileDomain]))) {
+            throw ValidationException::withMessages(['website_files' => 'Choose missing website files from the verified backup.']);
+        }
         $databases = array_filter($input['databases'] ?? [], fn ($value): bool => $value !== null);
         $mailboxes = $input['mailboxes'] ?? [];
         $components = collect($report['components'] ?? [])->keyBy('name');
@@ -255,22 +268,24 @@ class AccountOperationController extends Controller
                 throw ValidationException::withMessages(['mailboxes' => 'Choose a verified mailbox that is active under the destination account.']);
             }
         }
-        if (! $databases && ! $mailboxes && ! $restoreWebsiteDomains && ! $restoreCustomDns && ! $request->boolean('website')
+        if (! $databases && ! $mailboxes && ! $restoreWebsiteDomains && ! $restoreCustomDns && ! $websiteFiles && ! $request->boolean('website')
             && ! $request->boolean('restore_access') && ! $request->boolean('restore_mail_resources')) {
             throw ValidationException::withMessages(['components' => 'Select at least one component to restore.']);
         }
         $this->rejectPendingRestore($review->account);
 
-        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $restoreWebsiteDomains, $restoreCustomDns): RedirectResponse|JsonResponse {
+        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns): RedirectResponse|JsonResponse {
             $source = AccountOperation::query()->whereKey($report['source_backup_id'])->lockForUpdate()->firstOrFail();
             $this->requireAvailableBackup($source);
 
             return $this->queue($review->account, 'restore_components', [
                 'backup_id' => $source->id, 'review_id' => $review->id, 'revision' => $report['source_sha256'],
                 'databases' => (object) $databases, 'mailboxes' => $mailboxes, 'website' => $request->boolean('website'),
+                ...($restoreMissingFiles ? ['restore_missing_files' => true] : []),
                 ...($restoreCustomDns ? ['restore_custom_dns' => true] : []),
                 ...($restoreWebsiteDomains ? ['restore_website_domains' => true] : []),
                 ...($websiteDomains ? ['website_domains' => $websiteDomains] : []),
+                ...($websiteFiles ? ['website_file_domain' => $websiteFileDomain, 'website_files' => $websiteFiles] : []),
                 'restore_access' => $request->boolean('restore_access'),
                 'restore_mail_resources' => $request->boolean('restore_mail_resources'),
                 'replace_credentials' => $request->boolean('replace_credentials'),
