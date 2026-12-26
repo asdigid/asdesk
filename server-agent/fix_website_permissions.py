@@ -22,6 +22,12 @@ def normalize(root, roots=None):
     uid, gid = os.getuid(), os.getgid()
     root_mount = mount_id(root)
     counts = {'changed': 0, 'skipped': 0, 'checked': 0, 'limit_reached': False}
+    root_info = os.fstat(root)
+    if root_info.st_uid == uid and root_info.st_gid == gid and stat.S_ISDIR(root_info.st_mode):
+        counts['checked'] += 1
+        if stat.S_IMODE(root_info.st_mode) != 0o755:
+            os.fchmod(root, 0o755)
+            counts['changed'] += 1
 
     websites, ancestors = website_scope(roots or [])
 
@@ -55,11 +61,9 @@ def normalize(root, roots=None):
                         if not directory and (not stat.S_ISREG(actual.st_mode) or actual.st_nlink != 1):
                             counts['skipped'] += 1
                             continue
-                        # Website files do not need execute bits; preserve stricter read/write modes and special bits.
+                        # Apply the standard hosting modes to account-owned website entries.
                         current = stat.S_IMODE(actual.st_mode)
-                        ceiling = 0o750 if directory else 0o644
-                        required = 0o700 if directory else 0o600
-                        mode = (current & (ceiling | 0o7000)) | required
+                        mode = 0o755 if directory else 0o644
                         if not boundary and mode != current:
                             os.fchmod(child, mode)
                             counts['changed'] += 1

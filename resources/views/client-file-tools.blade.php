@@ -41,7 +41,7 @@
 <p class="cft-note">Read-only ClamAV scan as your hosting user. Findings are reported; files are never deleted or quarantined. Signature downloads must finish before the first scan.</p><div class="cft-actions"><button type="button" data-job="scan" class="cft-primary">Start scan</button></div>
 <p class="cft-note">Limits: 100 MiB per file, 200 MiB archive scan size, up to 850 seconds. Links and other mounts are excluded. Review output for skipped or unreadable files.</p>
 @elseif($page==='repair')
-<p class="cft-note">Tightens permissions for account-owned website files using the existing native repair helper. It preserves intentionally stricter modes and does not reassign ownership, modify application content, repair databases or reset passwords.</p><div class="cft-actions"><button type="button" data-job="repair" class="cft-primary">Repair website permissions</button></div><p class="cft-note">Root-owned or foreign-owned files require administrator review. Unlock the website first.</p>
+<p class="cft-note">Sets account-owned website folders to 0755 and files to 0644. It does not reassign ownership, modify application content, repair databases or reset passwords.</p><div class="cft-actions"><button type="button" data-job="repair" class="cft-primary">Repair website permissions</button></div><p class="cft-note">Root-owned or foreign-owned files require administrator review. Unlock the website first.</p>
 @elseif($page==='logs')
 
 <p class="cft-note">Read-only tail of this website’s dedicated Nginx log, up to 32 KiB. Other websites and system logs are excluded.</p><pre id="cft-log"></pre>
