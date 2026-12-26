@@ -9,9 +9,33 @@ import re
 import secrets
 import stat
 import sys
+import tarfile
 import time
 
 ROOT=Path('/usr/local/libexec/asdesk-agent')
+
+PURGE = r'''
+import os, shutil, stat, sys
+home, archive = sys.argv[1:]
+if '/' in archive or not archive.startswith('.asdig-delete-'):
+    raise SystemExit('Invalid cleanup archive name.')
+fd = os.open(home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    if os.fstat(fd).st_uid != os.getuid():
+        raise SystemExit('Account directory ownership changed.')
+    child = os.open('domains', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+    os.close(fd)
+    fd = child
+    info = os.fstat(fd)
+    if info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise SystemExit('Website parent directory is unsafe.')
+    target = os.stat(archive, dir_fd=fd, follow_symlinks=False)
+    if not stat.S_ISDIR(target.st_mode) or target.st_uid != os.getuid():
+        raise SystemExit('Cleanup directory ownership changed.')
+    shutil.rmtree(os.path.join(home, 'domains', archive))
+finally:
+    os.close(fd)
+'''
 
 def overlap(left,right):
     left=Path(left);right=Path(right)
@@ -19,11 +43,23 @@ def overlap(left,right):
 
 def web_references(text):
     paths=[];uncertain=False;names=[]
-    for value in re.findall(r'\b(?:root|alias)\s+([^;]+);',text,re.M):
+    config=[]
+    for line in text.splitlines():
+        quote=None;escaped=False
+        for index,character in enumerate(line):
+            if escaped:escaped=False;continue
+            if character=='\\':escaped=True;continue
+            if quote:
+                if character==quote:quote=None
+            elif character in ('"',"'"):quote=character
+            elif character=='#':line=line[:index];break
+        config.append(line)
+    directives='\n'.join(config)
+    for value in re.findall(r'(?:^|[{};])\s*(?:root|alias)\s+([^;]+);',directives,re.M):
         value=value.strip().strip('"\'')
         if '$' in value or not value.startswith('/'):uncertain=True
         else:paths.append(value)
-    for group in re.findall(r'\bserver_name\s+([^;{}]+);',text):names.extend(group.split())
+    for group in re.findall(r'(?:^|[{};])\s*server_name\s+([^;{}]+);',directives,re.M):names.extend(group.split())
     if any(name.startswith('~') for name in names):uncertain=True
     return paths,names,uncertain
 
@@ -140,7 +176,7 @@ def execute(worker,payload,directory):
     else:
         p={'id':0,'username':row['owner'],'label':row['name'],'uid':row['uid'],'gid':row['gid']}
     archive=('.asdig-recovery-' if mode=='archive_retry' else '.asdig-delete-')+str(worker.operation['id'])+'-'+secrets.token_hex(8)
-    base=Path(row['path']);moved=False
+    base=Path(row['path']);moved=False;backup_complete=False
     a.create_file(directory/'selection.json',json.dumps({'mode':mode,'row':row,'archive':str(base.parent/archive)}),0o600)
     try:
         worker.progress('backup','Preserving selected directory before cleanup.')
@@ -149,12 +185,15 @@ def execute(worker,payload,directory):
             dw.update(p['id'],status='queued',stage='queued',attempts=0,next_attempt_at=None,message='Retrying after administrator directory recovery.')
             a.run(['/usr/bin/systemctl','start','--no-block','asdig-domain-queue.service'])
             return {'message':'Files archived and domain setup requeued.','archive':str(base.parent/archive),'domain':p['id']}
-        cleanup=load(worker,'domain_delete')
-        cleanup.tar_command(p,base.parent/archive,directory/'website-files.tar')
+        backup=directory/'website-files.tar'
+        with tarfile.open(backup,'x',format=tarfile.PAX_FORMAT) as tar:
+            tar.add(base.parent/archive,arcname=base.name,recursive=True)
+        backup.chmod(0o600)
+        backup_complete=True
         worker.progress('remove','Removing the unused directory as its Linux owner.')
-        a.run(['/usr/sbin/runuser','-u',row['owner'],'--','/usr/bin/python3','-I','-c',cleanup.PURGE,'/home/'+row['owner'],archive],300)
+        a.run(['/usr/sbin/runuser','-u',row['owner'],'--','/usr/bin/python3','-I','-c',PURGE,'/home/'+row['owner'],archive],300)
         return {'message':'Unused directory removed. A private recovery backup was saved.'}
     except Exception:
         # Preserve partial cleanup for review; restore original name if it still exists.
-        if moved and (base.parent/archive).exists() and not base.exists():reuse.move(dw,p,archive,base.name)
+        if moved and not backup_complete and (base.parent/archive).exists() and not base.exists():reuse.move(dw,p,archive,base.name)
         raise
