@@ -141,12 +141,14 @@ async function openReview(id){
   const fileWebsites=Object.entries(data.file_restore_websites||{});
   const restorableWebsites=data.restorable_websites||{};
   const missingWebsiteDirectories=data.missing_website_directories||{};
-  const hasWebsiteRecovery=Object.keys(restorableWebsites).length>0||fileWebsites.length>0||Object.keys(missingWebsiteDirectories).length>0;
+  const websiteDomains=[...new Set([...backedUpWebsites,...Object.keys(restorableWebsites),...fileWebsites.map(([domain])=>domain),...Object.keys(missingWebsiteDirectories)])].sort((a,b)=>a.localeCompare(b));
+  const hasWebsiteRecovery=websiteDomains.length>0;
   q('[data-restore-card=files]').disabled=!hasWebsiteRecovery;
   q('[data-restore-unavailable=files]').hidden=hasWebsiteRecovery;
   coverage.textContent=backedUpWebsites.length
-   ? 'This backup includes '+backedUpWebsites.join(', ')+'. All missing website files and folders across these sites will be restored.'
+   ? 'This backup includes '+backedUpWebsites.join(', ')+'. Select websites to restore all their missing files and folders.'
    : 'This backup does not include registered website directories.';
+  renderRestoreChoices('files',websiteDomains);
   const names=(data.components||[]).map(component=>component.name);
   renderRestoreChoices('database',names.filter(name=>name.endsWith('.sql')).map(name=>name.slice(0,-4)));
   const mailboxArchives=names.filter(name=>name.startsWith('mail-')&&name.endsWith('.tar.gz'));
@@ -184,7 +186,7 @@ function renderRestoreChoices(type,names,missing=[]){
  scrollPanel.className='cb-restore-choices';
  scrollPanel.tabIndex=0;
  scrollPanel.setAttribute('role','region');
- scrollPanel.setAttribute('aria-label',type==='database'?'Database choices':'Mailbox choices');
+  scrollPanel.setAttribute('aria-label',type==='database'?'Database choices':type==='mailbox'?'Mailbox choices':'Website choices');
  list.append(scrollPanel);
  const choices=names.map(name=>{
   const choice=el('input');
@@ -312,10 +314,12 @@ q('#cm-create-backup').onclick=async()=>{if(await confirmChange('Create a new ac
   const labels={files:'all missing website files and folders',database:'databases ('+Object.keys(databases).join(', ')+')',mailbox:'mailboxes ('+mailboxes.join(', ')+')'};
   const recreate=Array.from(q('#cm-restore-form').querySelectorAll('[data-recreate-mailbox]:enabled:checked'),input=>input.value);
   const recreationNote=recreate.length?' Will be recreated: '+recreate.join(', ')+'. Set a new password before signing in.':'';
-  if(await confirmChange('Restore '+components.map(component=>labels[component]).join(', ')+'? This changes live account data.'+recreationNote)){
+  const websiteDomains=[...q('#cm-restore-form').querySelectorAll('[data-restore-choice=files]:checked')].map(input=>input.value);
+  if(components.includes('files')&&!websiteDomains.length){message('Select at least one website to restore.',true);return;}
+  if(await confirmChange('Restore '+components.map(component=>labels[component]).join(', ')+'?'+(websiteDomains.length?' Missing website files and folders will be restored for: '+websiteDomains.join(', ')+'.':'')+' This changes live account data.'+recreationNote)){
    const fields=new FormData(event.target);
    fields.delete('components[]');
-   await submit({...Object.fromEntries(fields),operation:'components',components,...(components.includes('files')?{restore_missing_files:true}:{}),...(Object.keys(databases).length?{databases}:{}),...(mailboxes.length?{mailboxes}:{}),review_id:reviewId,acknowledge:true,confirmation:fields.get('confirmation')||'RESTORE'});
+   await submit({...Object.fromEntries(fields),operation:'components',components,...(components.includes('files')?{restore_missing_files:true,website_file_domains:websiteDomains}:{}),...(Object.keys(databases).length?{databases}:{}),...(mailboxes.length?{mailboxes}:{}),review_id:reviewId,acknowledge:true,confirmation:fields.get('confirmation')||'RESTORE'});
   }
  };
 }

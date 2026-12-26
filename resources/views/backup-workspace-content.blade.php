@@ -16,8 +16,9 @@
 <legend>Website files</legend>
 <label class="cm-check"><input type="checkbox" name="components[]" value="files"> Restore website files</label>
 <p class="cm-note" data-website-backup-coverage hidden></p>
-<p class="cm-note">Restores all missing files and folders found across the websites in this backup. Existing files are preserved.</p>
+<p class="cm-note">Restores all missing files and folders for the selected websites. Existing files are preserved.</p>
 <p class="cm-note" data-restore-unavailable="files" hidden>No backed-up website files or missing website folders are available for restore.</p>
+<div data-restore-field="files" hidden></div>
 </fieldset>
 <fieldset data-restore-card="database" class="rounded-lg border border-slate-200 p-4 disabled:opacity-60" disabled>
 <legend>Database</legend>

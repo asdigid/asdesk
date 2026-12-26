@@ -202,6 +202,8 @@ class AccountOperationController extends Controller
             'acknowledge' => ['accepted'],
             'website' => ['sometimes', 'boolean'],
             'restore_missing_files' => ['sometimes', 'boolean'],
+            'website_file_domains' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
+            'website_file_domains.*' => ['required', 'string', 'distinct', 'max:253'],
             'restore_website_domains' => ['sometimes', 'boolean'],
             'restore_custom_dns' => ['sometimes', 'boolean'],
             'website_domains' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
@@ -245,9 +247,18 @@ class AccountOperationController extends Controller
         $websiteFiles = $input['website_files'] ?? [];
         $websiteFileDomain = $input['website_file_domain'] ?? null;
         $restoreMissingFiles = $request->boolean('restore_missing_files');
+        $websiteFileDomains = $input['website_file_domains'] ?? [];
+        $eligibleWebsiteFileDomains = array_values(array_unique([
+            ...($report['backed_up_websites'] ?? []),
+            ...array_keys($report['restorable_websites'] ?? []),
+            ...array_keys($report['file_restore_websites'] ?? []),
+            ...array_keys($report['missing_website_directories'] ?? []),
+        ]));
         $hasWebsiteRestore = ! empty($report['restorable_websites']) || ! empty($report['file_restore_websites'])
             || ! empty($report['missing_website_directories']);
-        if ($restoreMissingFiles && (! $request->boolean('website') || ! $hasWebsiteRestore)) {
+        if (($restoreMissingFiles && (! $request->boolean('website') || ! $hasWebsiteRestore || ! $websiteFileDomains
+            || array_diff($websiteFileDomains, $eligibleWebsiteFileDomains)))
+            || (! $restoreMissingFiles && $websiteFileDomains)) {
             throw ValidationException::withMessages(['website' => 'This backup has no recoverable missing website files or folders.']);
         }
         if ((! $restoreMissingFiles && ($websiteFiles || $websiteFileDomain !== null))
@@ -279,7 +290,7 @@ class AccountOperationController extends Controller
         }
         $this->rejectPendingRestore($review->account);
 
-        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns): RedirectResponse|JsonResponse {
+        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $websiteFileDomains, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns): RedirectResponse|JsonResponse {
             $source = AccountOperation::query()->whereKey($report['source_backup_id'])->lockForUpdate()->firstOrFail();
             $this->requireAvailableBackup($source);
 
@@ -287,6 +298,7 @@ class AccountOperationController extends Controller
                 'backup_id' => $source->id, 'review_id' => $review->id, 'revision' => $report['source_sha256'],
                 'databases' => (object) $databases, 'mailboxes' => $mailboxes, 'website' => $request->boolean('website'),
                 ...($restoreMissingFiles ? ['restore_missing_files' => true] : []),
+                ...($restoreMissingFiles ? ['website_file_domains' => $websiteFileDomains] : []),
                 ...($restoreCustomDns ? ['restore_custom_dns' => true] : []),
                 ...($restoreWebsiteDomains ? ['restore_website_domains' => true] : []),
                 ...($websiteDomains ? ['website_domains' => $websiteDomains] : []),
