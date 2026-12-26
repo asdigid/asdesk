@@ -3,10 +3,10 @@
 'use strict';
 const root=document.getElementById('cm-root'),base=root.dataset.base;let page=root.dataset.page,tab=page,historyData=null;
 const workspaceEndpoint=root.dataset.workspaceEndpoint;
-const workspacePath=value=>({disk:'file-management/disk-usage',sftp:'file-management/sftp-accounts',protection:'security-center/directory-protection',backup:'backup-restore',restore:'backup-restore/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
+const workspacePath=value=>({disk:'file-management/disk-usage',sftp:'file-management/sftp-accounts',protection:'security-center/directory-protection',backup:'backup',restore:'backup/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
 const backupRead=(mode,id)=>workspaceEndpoint?workspaceEndpoint+'?'+new URLSearchParams({read:mode,account:id}):base+'/'+workspacePath(mode)+'/data?account='+encodeURIComponent(id);
-const backupProgress=id=>workspaceEndpoint?workspaceEndpoint+'?progress='+id:base+'/backup-restore/operations/'+id;
-const backupDownload=id=>workspaceEndpoint?workspaceEndpoint+'?download='+id:base+'/backup-restore/backups/'+id+'/download';
+const backupProgress=id=>workspaceEndpoint?workspaceEndpoint+'?progress='+id:base+'/backup/operations/'+id;
+const backupDownload=id=>workspaceEndpoint?workspaceEndpoint+'?download='+id:base+'/backup/backups/'+id+'/download';
 const dialogs=Array.from(root.querySelectorAll('dialog'));
 for(const dialog of dialogs){dialog.dataset.clientBackupDialog='true';document.body.append(dialog);}
 const q=s=>root.querySelector(s)||dialogs.find(dialog=>dialog.matches(s))||dialogs.map(dialog=>dialog.querySelector(s)).find(Boolean), account=q('#cm-account'), content=q('#cm-content'), status=q('#cm-status');

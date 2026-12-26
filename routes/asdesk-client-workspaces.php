@@ -11,6 +11,8 @@ Route::prefix('client')->name('client.')->middleware(['auth', 'auth.session', Re
         ['path' => 'security-center/directory-protection', 'name' => 'security-center.directory-protection', 'page' => 'protection', 'writable' => true],
         ['path' => 'backup-restore', 'name' => 'backup-restore', 'page' => 'backup', 'writable' => true],
         ['path' => 'backup-restore/restore', 'name' => 'backup-restore.restore', 'page' => 'restore', 'writable' => true],
+        ['path' => 'backup', 'name' => 'backup', 'page' => 'backup', 'writable' => true],
+        ['path' => 'backup/restore', 'name' => 'backup.restore', 'page' => 'restore', 'writable' => true],
         ['path' => 'scheduled-tasks', 'name' => 'scheduled-tasks', 'page' => 'cron', 'writable' => true],
         ['path' => 'security-center/ssh-keys', 'name' => 'security-center.ssh-keys', 'page' => 'ssh-keys', 'writable' => true],
         ['path' => 'security-center/shell-access', 'name' => 'security-center.shell-access', 'page' => 'shell'],
@@ -37,4 +39,8 @@ Route::prefix('client')->name('client.')->middleware(['auth', 'auth.session', Re
         ->whereNumber('id')->name('backup-restore.progress');
     Route::get('backup-restore/backups/{id}/download', [ClientManagementController::class, 'download'])
         ->whereNumber('id')->name('backup-restore.download');
+    Route::get('backup/operations/{id}', [ClientManagementController::class, 'progress'])
+        ->whereNumber('id')->name('backup.progress');
+    Route::get('backup/backups/{id}/download', [ClientManagementController::class, 'download'])
+        ->whereNumber('id')->name('backup.download');
 });
