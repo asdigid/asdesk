@@ -2,6 +2,8 @@
 (() => {
 'use strict';
 const root=document.getElementById('cm-root'), page=root.dataset.page, base=root.dataset.base;
+const workspacePath=value=>({disk:'file-management/disk-usage',sftp:'file-management/sftp-accounts',protection:'security-center/directory-protection',backup:'backup-restore',restore:'backup-restore/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
+const operationPath=id=>base+'/backup-restore/operations/'+id;
 const dialogs=[...root.querySelectorAll('[data-client-management-dialog]')];
 document.querySelectorAll('body > [data-client-management-dialog]').forEach(dialog=>dialog.remove());
 const q=s=>root.querySelector(s)||dialogs.find(dialog=>dialog.matches(s))||dialogs.map(dialog=>dialog.querySelector(s)).find(Boolean), account=q('#cm-account'), content=q('#cm-content'), status=q('#cm-status');
@@ -34,7 +36,7 @@ async function submit(body){
  busy=true;account.disabled=true;root.querySelectorAll('form button,#cm-create-backup,[data-sftp-action],#cm-refresh,#cm-cron-add').forEach(b=>b.disabled=true);
  message('Applying changes…');
  try{
-  const result=await request(base+'/'+page,{...body,account:Number(account.value)});
+  const result=await request(base+'/'+workspacePath(page),{...body,account:Number(account.value)});
   dirty=false;
   if(result.operation_id){message('Operation queued.');watch(result.operation_id);}
   else{message(result.message||'Changes saved.');if(page==='protection'){q('[name=password]').value='';q('[name=password_confirmation]').value='';q('[name=password_confirmation]').setCustomValidity('');}await load();}
@@ -44,7 +46,7 @@ async function submit(body){
 function renderHistory(data){
  table(q('#cm-history'),['ID','Action','Status','Created','Actions'],data.operations.map(row=>{
   const actions=el('div');actions.append(action('Progress',()=>watch(row.id)));
-  if(row.downloadable){const a=el('a','Download');a.href=base+'/backups/'+row.id+'/download';actions.append(a);}
+  if(row.downloadable){const a=el('a','Download');a.href=base+'/backup-restore/backups/'+row.id+'/download';actions.append(a);}
   if(page==='restore'&&row.action==='restore_review'&&row.status==='succeeded')actions.append(action('Open review',()=>openReview(row.id)));
   return [row.id,row.action.replaceAll('_',' '),row.status,row.created_at?new Date(row.created_at).toLocaleString():'',actions];
  }));
@@ -95,7 +97,7 @@ async function load(){
  const turn=++generation;const id=account.value;
  if(!id){content.hidden=true;message('Choose a hosting account.');return;}
  message(page==='disk'?'Scanning readable home files…':'Loading settings…');content.hidden=true;
- try{const data=await request(base+'/'+page+'/data?account='+encodeURIComponent(id));if(turn!==generation)return;render(data);content.hidden=false;message('Settings are up to date.');}
+ try{const data=await request(base+'/'+workspacePath(page)+'/data?account='+encodeURIComponent(id));if(turn!==generation)return;render(data);content.hidden=false;message('Settings are up to date.');}
  catch(error){if(turn===generation)message(error.message,true);}
 
         } finally { finishFilteredTable(); }
@@ -103,7 +105,7 @@ async function load(){
 async function openReview(id){
  const selected=account.value;
  try{
-  const data=await request(base+'/operations/'+id);if(selected!==account.value)return;
+  const data=await request(operationPath(id));if(selected!==account.value)return;
   if(data.action!=='restore_review'||data.status!=='succeeded')throw Error('Review is not completed.');
   reviewId=id;
   const target=q('#cm-review-contents');
@@ -125,7 +127,7 @@ function watch(id){
  if(!dialog.open)dialog.showModal();
  async function poll(){
   try{
-   const data=await request(base+'/operations/'+id);if(selected!==account.value||token!==pollGeneration)return;
+   const data=await request(operationPath(id));if(selected!==account.value||token!==pollGeneration)return;
    dialog.querySelector('[data-progress-message]').textContent=data.message;
    dialog.querySelector('[data-progress-details]').textContent='Operation #'+id+'\nAction: '+data.action+'\nStage: '+data.stage+'\nStatus: '+data.status;
    if(['succeeded','failed'].includes(data.status)){
