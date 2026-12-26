@@ -71,6 +71,7 @@ def publish(agent, settings, username, operation_id, source, storage_class, file
                     raise ValueError('The configured backup folder is outside the filesystem selected for account quotas.')
 
     agent.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r-x', str(base)])
+    agent.run(['/usr/bin/setfacl', '-m', 'u:apache:--x', str(base)])
     folder = base
     for segment in archive_folder(username, storage_class).parts:
         folder /= segment
@@ -88,6 +89,7 @@ def publish(agent, settings, username, operation_id, source, storage_class, file
         if info.st_dev != base.stat().st_dev:
             raise ValueError('The backup folder crosses a filesystem boundary.')
         agent.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r-x', str(folder)])
+        agent.run(['/usr/bin/setfacl', '-m', 'u:apache:--x', str(folder)])
 
     temporary = folder / ('.' + str(operation_id) + '.' + secrets.token_hex(12) + '.partial')
     try:
@@ -101,6 +103,7 @@ def publish(agent, settings, username, operation_id, source, storage_class, file
         os.chown(temporary, owner, group)
         os.chmod(temporary, 0o640)
         agent.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r--', str(temporary)])
+        agent.run(['/usr/bin/setfacl', '-m', 'u:apache:r--', str(temporary)])
         os.rename(temporary, target)
         directory_fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
@@ -229,6 +232,7 @@ def retire_account(agent, account_id, username):
                 os.chown(folder, 0, group)
                 os.chmod(folder, 0o750)
             agent.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r-x', str(folder)])
+            agent.run(['/usr/bin/setfacl', '-m', 'u:apache:--x', str(folder)])
 
         destination = directory / source.name
         if destination.exists() or destination.is_symlink():
@@ -248,11 +252,13 @@ def retire_account(agent, account_id, username):
                 os.chown(temporary, 0, group)
                 os.chmod(temporary, 0o640)
                 agent.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r--', str(temporary)])
+                agent.run(['/usr/bin/setfacl', '-m', 'u:apache:r--', str(temporary)])
                 os.replace(temporary, destination)
             finally:
                 temporary.unlink(missing_ok=True)
 
         agent.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r--', str(destination)])
+        agent.run(['/usr/bin/setfacl', '-m', 'u:apache:r--', str(destination)])
         if source != destination:
             receipt['retired_source'] = {
                 'archive_path': receipt.get('archive_path'),
