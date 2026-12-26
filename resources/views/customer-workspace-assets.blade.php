@@ -77,6 +77,7 @@ body[data-customer-role="client"] dialog[data-client-management-dialog]{color:va
 body[data-customer-role="client"] dialog[data-client-management-dialog] button{padding:7px 12px;font-size:13px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-surface);color:var(--color-link)}
 body[data-customer-role="client"] dialog[data-client-management-dialog] .cm-primary{background:var(--color-primary);color:var(--color-on-primary)}
 body[data-customer-role="client"] #cm-root .cm-primary{background:var(--color-primary);border-color:var(--color-border)}
+body[data-customer-role="client"] :is(.customer-content,.customer-topbar,dialog) :is(button,input[type=submit],input[type=button],a[role=button]):not(:where(nav *,[role=tablist] *,[role=tab],.asdig-file-toolbar *,.asdig-file-tree-item *,.asdig-file-actions *,.asdig-file-menu *,.asdig-file-dialog-actions *,.asdig-trash-dialog *,[data-editor-size] *,.asdig-compact-dialog *,[data-file-sort],[data-file-column-resize],[aria-label]:has(svg))){box-sizing:border-box;min-height:34px;padding:6px 10px!important;font-size:13px!important;line-height:20px!important}
 </style>
 
 <script>
