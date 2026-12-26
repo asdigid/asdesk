@@ -25,9 +25,9 @@
         <p role="alert">{{ $result['read_error'] }}</p>
     @elseif ($view === 'processes')
         <p class="text-slate-600">Shows up to 100 connections, with active commands first and the longest-running activity at the top.</p>
-        <div class="overflow-auto rounded-lg border border-slate-200 bg-white">
-            <table class="w-full text-left">
-                <thead class="bg-slate-50"><tr>
+        <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr>
                     @foreach (['ID', 'User', 'Host', 'Database', 'Command', 'Seconds', 'State'] as $heading)
                         <th scope="col" class="p-3">{{ $heading }}</th>
                     @endforeach
