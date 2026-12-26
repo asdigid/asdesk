@@ -245,10 +245,15 @@ class AccountOperationController extends Controller
         $websiteFiles = $input['website_files'] ?? [];
         $websiteFileDomain = $input['website_file_domain'] ?? null;
         $restoreMissingFiles = $request->boolean('restore_missing_files');
-        if (($restoreMissingFiles || $websiteFiles || $websiteFileDomain !== null)
-            && (! $restoreMissingFiles || ! $request->boolean('website') || ! is_string($websiteFileDomain)
-                || ! isset($report['file_restore_websites'][$websiteFileDomain]) || ! $websiteFiles
-                || array_diff($websiteFiles, $report['file_restore_websites'][$websiteFileDomain]))) {
+        $hasWebsiteRestore = ! empty($report['restorable_websites']) || ! empty($report['file_restore_websites'])
+            || ! empty($report['missing_website_directories']);
+        if ($restoreMissingFiles && (! $request->boolean('website') || ! $hasWebsiteRestore)) {
+            throw ValidationException::withMessages(['website' => 'This backup has no recoverable missing website files or folders.']);
+        }
+        if ((! $restoreMissingFiles && ($websiteFiles || $websiteFileDomain !== null))
+            || ($restoreMissingFiles && (($websiteFiles || $websiteFileDomain !== null)
+                && (! is_string($websiteFileDomain) || ! isset($report['file_restore_websites'][$websiteFileDomain])
+                    || ! $websiteFiles || array_diff($websiteFiles, $report['file_restore_websites'][$websiteFileDomain]))))) {
             throw ValidationException::withMessages(['website_files' => 'Choose missing website files from the verified backup.']);
         }
         $databases = array_filter($input['databases'] ?? [], fn ($value): bool => $value !== null);

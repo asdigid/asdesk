@@ -9,7 +9,7 @@ const backupDownload=id=>workspaceEndpoint?workspaceEndpoint+'?download='+id:bas
 const dialogs=Array.from(root.querySelectorAll('dialog'));
 for(const dialog of dialogs){dialog.dataset.clientBackupDialog='true';document.body.append(dialog);}
 const q=s=>root.querySelector(s)||dialogs.find(dialog=>dialog.matches(s))||dialogs.map(dialog=>dialog.querySelector(s)).find(Boolean), account=q('#cm-account'), content=q('#cm-content'), status=q('#cm-status');
-let generation=0, revision='', reviewId=null, busy=false, dirty=false, pollTimer=null, currentAccount='', pollGeneration=0, missingFileSelections={};
+let generation=0, revision='', reviewId=null, busy=false, dirty=false, pollTimer=null, currentAccount='', pollGeneration=0;
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const bytes=v=>new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(Number(v)/1048576)+' MiB';
 function message(text,error=false){status.textContent=text;status.className=error?'cm-error':'';}
@@ -138,41 +138,15 @@ async function openReview(id){
   const backedUpWebsites=data.backed_up_websites||[];
   coverage.hidden=!backedUpWebsites.length;
   coverage.textContent='Website directories in this backup: '+backedUpWebsites.join(', ')+'.';
-  const websites=Object.entries(data.restorable_websites||{});
   const fileWebsites=Object.entries(data.file_restore_websites||{});
-  const choices=q('[data-website-restore-choices]');
-  choices.replaceChildren();
-  const sharedRoots=new Map();
-  for(const [name,path] of websites){
-   if(!sharedRoots.has(path))sharedRoots.set(path,[]);
-   sharedRoots.get(path).push(name);
-  }
-  for(const names of sharedRoots.values()){
-   const label=el('label');
-   label.className='cm-check';
-   const input=el('input');
-   input.type='checkbox';
-   input.value=names[0];
-   input.dataset.websiteNames=names.join(', ');
-   label.append(input,document.createTextNode(' '+names.join(', ')));
-   choices.append(label);
-  }
-  q('[data-website-restore-summary]').textContent=websites.map(([name])=>name).join(', ');
-  q('[data-website-restore-mode]').value='all';
-  q('[data-restore-card=files]').disabled=!websites.length&&!fileWebsites.length;
-  q('[data-restore-unavailable=files]').hidden=!!websites.length||!!fileWebsites.length;
-  const missingFileSection=q('[data-missing-file-restore]');
-  const fileDomain=q('[data-missing-file-domain]');
-  missingFileSelections={};
-  fileDomain.replaceChildren();
-  for(const [domain,paths] of fileWebsites){
-   const option=el('option',domain);option.value=domain;option.dataset.paths=JSON.stringify(paths);fileDomain.append(option);
-  }
-  missingFileSection.hidden=!fileWebsites.length;
-  q('[data-missing-file-search]').value='';
-  fileDomain.onchange=()=>{q('[data-missing-file-search]').value='';renderMissingFileChoices();};
-  q('[data-missing-file-search]').oninput=()=>renderMissingFileChoices();
-  renderMissingFileChoices();
+  const restorableWebsites=data.restorable_websites||{};
+  const missingWebsiteDirectories=data.missing_website_directories||{};
+  const hasWebsiteRecovery=Object.keys(restorableWebsites).length>0||fileWebsites.length>0||Object.keys(missingWebsiteDirectories).length>0;
+  q('[data-restore-card=files]').disabled=!hasWebsiteRecovery;
+  q('[data-restore-unavailable=files]').hidden=hasWebsiteRecovery;
+  coverage.textContent=backedUpWebsites.length
+   ? 'This backup includes '+backedUpWebsites.join(', ')+'. All missing website files and folders across these sites will be restored.'
+   : 'This backup does not include registered website directories.';
   const names=(data.components||[]).map(component=>component.name);
   renderRestoreChoices('database',names.filter(name=>name.endsWith('.sql')).map(name=>name.slice(0,-4)));
   const mailboxArchives=names.filter(name=>name.startsWith('mail-')&&name.endsWith('.tar.gz'));
@@ -249,39 +223,8 @@ function renderRestoreChoices(type,names,missing=[]){
 function selectedRestoreComponents(){
  return new FormData(q('#cm-restore-form')).getAll('components[]');
 }
-function renderMissingFileChoices(){
- const list=q('[data-missing-file-choices]');
- const selected=q('[data-missing-file-domain]').selectedOptions[0];
- const paths=selected?JSON.parse(selected.dataset.paths||'[]'):[];
- const domain=selected?.value||'';
- const selectedPaths=new Set(missingFileSelections[domain]||[]);
- const query=q('[data-missing-file-search]').value.trim().toLowerCase();
- list.replaceChildren();
- const matches=paths.filter(path=>path.toLowerCase().includes(query));
- if(!matches.length){list.append(el('p','No missing files match this filter.'));return;}
- for(const path of matches){
-  const label=el('label');label.className='cm-check';
-  const input=el('input');input.type='checkbox';input.value=path;input.checked=selectedPaths.has(path);input.dataset.missingWebsiteFile='true';
-  input.onchange=()=>{
-   const picked=new Set(missingFileSelections[domain]||[]);
-   if(input.checked)picked.add(path);else picked.delete(path);
-   if(picked.size>100){input.checked=false;message('Select no more than 100 files per restore.',true);return;}
-   missingFileSelections[domain]=Array.from(picked);
-   updateRestoreFields();
-  };
-  label.append(input,document.createTextNode(' '+path));list.append(label);
- }
- updateRestoreFields();
-}
 function updateRestoreFields(){
  const selected=selectedRestoreComponents();
- const websiteChoices=q('[data-website-restore-choices]');
- q('[data-website-restore-options]').hidden=!selected.includes('files')||!websiteChoices.childElementCount;
- websiteChoices.hidden=q('[data-website-restore-mode]').value!=='selected';
- const fileRestoreSelected=selected.includes('missing_files');
- q('[data-missing-file-domain]').disabled=!fileRestoreSelected;
- q('[data-missing-file-search]').disabled=!fileRestoreSelected;
- q('[data-missing-file-choices]').querySelectorAll('[data-missing-website-file]').forEach(input=>{input.disabled=!fileRestoreSelected;});
  const mailboxMode=q('[name=mailbox_mode]');
  q('[data-mailbox-mode]').hidden=!selected.includes('mailbox');
  mailboxMode.disabled=!selected.includes('mailbox');
@@ -298,9 +241,11 @@ function updateRestoreFields(){
   });
  });
  const confirmation=q('[data-restore-confirmation]');
- confirmation.hidden=!selected.length;
- confirmation.disabled=!selected.length;
+ const websiteOnly=selected.length===1&&selected[0]==='files';
+ confirmation.hidden=!selected.length||websiteOnly;
+ confirmation.disabled=!selected.length||websiteOnly;
  q('[data-restore-submit]').disabled=!selected.length;
+ q('[data-restore-submit]').textContent=websiteOnly?'Restore website files':'Restore selected components';
 }
 function watch(id,deletion=false){
  clearTimeout(pollTimer);const token=++pollGeneration,selected=account.value,dialog=q('#cm-progress');
@@ -355,7 +300,6 @@ q('#cm-create-backup').onclick=async()=>{if(await confirmChange('Create a new ac
 {
  q('#cm-review-form').onsubmit=event=>{event.preventDefault();void submit({operation:'review',backup_id:Number(q('[name=backup_id]').value)});};
  q('#cm-restore-form').querySelectorAll('[name="components[]"]').forEach(input=>input.addEventListener('change',updateRestoreFields));
- q('[data-website-restore-mode]').onchange=updateRestoreFields;
  q('#cm-restore-form').onsubmit=async event=>{
   event.preventDefault();
   if(!reviewId){message('Review a backup first.',true);return;}
@@ -365,20 +309,13 @@ q('#cm-create-backup').onclick=async()=>{if(await confirmChange('Create a new ac
   const mailboxes=Array.from(q('#cm-restore-form').querySelectorAll('[data-restore-choice=mailbox]:enabled:checked'),input=>input.value);
   if(components.includes('database')&&!Object.keys(databases).length){message('Select at least one database.',true);return;}
   if(components.includes('mailbox')&&!mailboxes.length){message('Select at least one mailbox.',true);return;}
-  const websiteChoices=Array.from(q('[data-website-restore-choices]').querySelectorAll('input'));
-  const selectedWebsites=components.includes('files')?websiteChoices.filter(input=>q('[data-website-restore-mode]').value==='all'||input.checked):[];
-  if(components.includes('files')&&websiteChoices.length&&!selectedWebsites.length){message('Select at least one website.',true);return;}
-  const websiteDomains=selectedWebsites.map(input=>input.value);
-  const selectedMissingFiles=components.includes('missing_files')?(missingFileSelections[q('[data-missing-file-domain]').value]||[]):[];
-  if(components.includes('missing_files')&&!selectedMissingFiles.length){message('Select at least one missing website file.',true);return;}
-  const websiteNames=selectedWebsites.map(input=>input.dataset.websiteNames).join(', ');
-  const labels={files:websiteNames?'missing website folders for '+websiteNames:'missing website folders',missing_files:'missing website files ('+selectedMissingFiles.length+')',database:'databases ('+Object.keys(databases).join(', ')+')',mailbox:'mailboxes ('+mailboxes.join(', ')+')'};
+  const labels={files:'all missing website files and folders',database:'databases ('+Object.keys(databases).join(', ')+')',mailbox:'mailboxes ('+mailboxes.join(', ')+')'};
   const recreate=Array.from(q('#cm-restore-form').querySelectorAll('[data-recreate-mailbox]:enabled:checked'),input=>input.value);
   const recreationNote=recreate.length?' Will be recreated: '+recreate.join(', ')+'. Set a new password before signing in.':'';
   if(await confirmChange('Restore '+components.map(component=>labels[component]).join(', ')+'? This changes live account data.'+recreationNote)){
    const fields=new FormData(event.target);
    fields.delete('components[]');
-   await submit({...Object.fromEntries(fields),operation:'components',components,...(websiteDomains.length?{website_domains:websiteDomains}:{}),...(selectedMissingFiles.length?{website_file_domain:q('[data-missing-file-domain]').value,website_files:selectedMissingFiles}:{}),...(Object.keys(databases).length?{databases}:{}),...(mailboxes.length?{mailboxes}:{}),review_id:reviewId,acknowledge:true});
+   await submit({...Object.fromEntries(fields),operation:'components',components,...(components.includes('files')?{restore_missing_files:true}:{}),...(Object.keys(databases).length?{databases}:{}),...(mailboxes.length?{mailboxes}:{}),review_id:reviewId,acknowledge:true,confirmation:fields.get('confirmation')||'RESTORE'});
   }
  };
 }

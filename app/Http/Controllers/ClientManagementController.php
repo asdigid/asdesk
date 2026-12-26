@@ -187,7 +187,7 @@ class ClientManagementController extends Controller
                     'confirmation' => $input['confirmation'] ?? '',
                     'acknowledge' => $input['acknowledge'] ?? false,
                     'website' => in_array('files', $components, true) || in_array('missing_files', $components, true),
-                    'restore_missing_files' => in_array('missing_files', $components, true),
+                    'restore_missing_files' => in_array('files', $components, true),
                     ...(isset($selections['website_domains']) ? ['website_domains' => $selections['website_domains']] : []),
                     ...(isset($selections['website_file_domain']) ? ['website_file_domain' => $selections['website_file_domain']] : []),
                     ...(isset($selections['website_files']) ? ['website_files' => $selections['website_files']] : []),
@@ -316,6 +316,7 @@ class ClientManagementController extends Controller
             $result['backed_up_websites'] = $report['backed_up_websites'] ?? [];
             $result['restorable_websites'] = (object) ($report['restorable_websites'] ?? []);
             $result['file_restore_websites'] = (object) ($report['file_restore_websites'] ?? []);
+            $result['missing_website_directories'] = (object) ($report['missing_website_directories'] ?? []);
             $result['website_restore_blocked'] = empty($report['missing_primary_restore']) && HostingDomain::query()
                 ->where('hosting_account_id', $operation->hosting_account_id)
                 ->exists();

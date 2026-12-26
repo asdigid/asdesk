@@ -14,22 +14,9 @@
 <div class="grid gap-4 md:grid-cols-3">
 <fieldset data-restore-card="files" class="rounded-lg border border-slate-200 p-4 disabled:opacity-60">
 <legend>Website files</legend>
-<label class="cm-check"><input type="checkbox" name="components[]" value="files"> Restore a missing website folder</label>
+<label class="cm-check"><input type="checkbox" name="components[]" value="files"> Restore website files</label>
 <p class="cm-note" data-website-backup-coverage hidden></p>
-<div data-website-restore-options hidden>
-<label>Sites to restore
-<select data-website-restore-mode><option value="all">All eligible sites</option><option value="selected">Selected sites</option></select>
-</label>
-<div data-website-restore-choices hidden></div>
-<p class="cm-note" data-website-restore-summary></p>
-</div>
-<div data-missing-file-restore hidden>
-<label class="cm-check"><input type="checkbox" name="components[]" value="missing_files"> Restore selected missing files</label>
-<label class="mt-3 block">Website<select data-missing-file-domain></select></label>
-<label class="mt-3 block">Find a missing file<input type="search" data-missing-file-search placeholder="Filter by file path" autocomplete="off"></label>
-<div data-missing-file-choices class="mt-2 max-h-64 overflow-auto rounded border border-slate-200 p-2"></div>
-<p class="cm-note">Only files currently missing from the selected website can be restored. Existing files stay untouched.</p>
-</div>
+<p class="cm-note">Restores all missing files and folders found across the websites in this backup. Existing files are preserved.</p>
 <p class="cm-note" data-restore-unavailable="files" hidden>No backed-up website files or missing website folders are available for restore.</p>
 </fieldset>
 <fieldset data-restore-card="database" class="rounded-lg border border-slate-200 p-4 disabled:opacity-60" disabled>

@@ -197,11 +197,12 @@ def exchange(home, relative, plan):
 
 
 def restore_selected(home, relative, paths, source):
-    """Restore only named missing regular files without replacing live paths."""
-    if not isinstance(paths, list) or not 1 <= len(paths) <= 100 or len(set(paths)) != len(paths):
-        raise ValueError('Choose between one and one hundred unique website files.')
+    """Restore missing archived website files and directories without replacing live paths."""
+    restore_all = paths is None
+    if not restore_all and (not isinstance(paths, list) or not 1 <= len(paths) <= 1000 or len(set(paths)) != len(paths)):
+        raise ValueError('Choose between one and one thousand unique website files.')
     normalized = {}
-    for value in paths:
+    for value in paths or []:
         if not isinstance(value, str) or len(value) > 1024 or value.startswith('/') or '\\' in value:
             raise ValueError('Invalid website file path.')
         parts = PurePosixPath(value).parts
@@ -211,6 +212,7 @@ def restore_selected(home, relative, paths, source):
     parent, target = open_parent(home, relative)
     root = None
     restored = []
+    created_directories = 0
     total = 0
     try:
         root = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
@@ -226,15 +228,44 @@ def restore_selected(home, relative, paths, source):
                 if path.parts[:len(prefix)] != prefix:
                     continue
                 file_parts = path.parts[len(prefix):]
+                if not file_parts:
+                    continue
+                if restore_all and member.isdir():
+                    directory = os.dup(root)
+                    try:
+                        for part in file_parts:
+                            created = False
+                            try:
+                                os.mkdir(part, 0o750, dir_fd=directory)
+                                os.fsync(directory)
+                                created = True
+                            except FileExistsError:
+                                pass
+                            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+                            info = os.fstat(child)
+                            if info.st_uid != os.getuid() or info.st_mode & 0o022:
+                                os.close(child)
+                                raise ValueError('Website folder ownership or write permissions changed.')
+                            if created:
+                                subprocess.run(['/usr/bin/setfacl', '-m', 'u:nginx:r-x,d:u:nginx:r-x',
+                                                '/proc/self/fd/'+str(child)], pass_fds=(child,), check=True, timeout=30)
+                                created_directories += 1
+                            os.close(directory)
+                            directory = child
+                    finally:
+                        os.close(directory)
+                    continue
+                if not member.isfile():
+                    if restore_all:
+                        continue
+                    raise ValueError('Selected backup entry is not a regular file.')
                 relative_file = '/'.join(file_parts)
-                if relative_file not in normalized:
+                if not restore_all and relative_file not in normalized:
                     continue
                 if relative_file in restored:
                     raise ValueError('Duplicate website archive path.')
-                if not member.isfile():
-                    raise ValueError('Selected backup entry is not a regular file.')
                 if member.size < 0 or total + member.size > 20 * 1024**3:
-                    raise ValueError('Selected website files exceed the restore size limit.')
+                    raise ValueError('Website files exceed the restore size limit.')
                 directory = os.dup(root)
                 try:
                     for part in file_parts[:-1]:
@@ -253,6 +284,7 @@ def restore_selected(home, relative, paths, source):
                         if created:
                             subprocess.run(['/usr/bin/setfacl', '-m', 'u:nginx:r-x,d:u:nginx:r-x',
                                             '/proc/self/fd/'+str(child)], pass_fds=(child,), check=True, timeout=30)
+                            created_directories += 1
                         os.close(directory)
                         directory = child
                     try:
@@ -260,9 +292,11 @@ def restore_selected(home, relative, paths, source):
                     except FileNotFoundError:
                         pass
                     else:
+                        if restore_all:
+                            continue
                         raise ValueError('A selected website file now exists; it was preserved.')
                     if shutil.disk_usage('/proc/self/fd/'+str(root)).free < member.size + 16 * 1024**2:
-                        raise ValueError('Insufficient website disk space for selected files.')
+                        raise ValueError('Insufficient website disk space for missing files.')
                     temporary = '.asdesk-restore-' + secrets.token_hex(8)
                     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
                     try:
@@ -291,11 +325,11 @@ def restore_selected(home, relative, paths, source):
                     total += member.size
                 finally:
                     os.close(directory)
-        if set(restored) != set(normalized):
+        if not restore_all and set(restored) != set(normalized):
             raise ValueError('A selected website file was absent from the verified backup.')
         os.fsync(root)
         os.fsync(parent)
-        return {'files': len(restored), 'bytes': total, 'restored': restored}
+        return {'files': len(restored), 'directories': created_directories, 'bytes': total, 'restored': restored}
     finally:
         if root is not None:
             os.close(root)
@@ -303,12 +337,12 @@ def restore_selected(home, relative, paths, source):
 
 
 if __name__ == '__main__':
-    if os.getuid() < 1000 or len(sys.argv) != 5 or sys.argv[1] not in ('initialize', 'prepare', 'exchange', 'restore-selected'):
+    if os.getuid() < 1000 or len(sys.argv) != 5 or sys.argv[1] not in ('initialize', 'prepare', 'exchange', 'restore-selected', 'restore-all-missing'):
         raise SystemExit('Run website restore only as its unprivileged account.')
     action, home, relative, encoded = sys.argv[1:]
     data = json.loads(encoded)
     result = (initialize(home, relative) if action == 'initialize' else
               prepare(home, relative, data['token'], sys.stdin.buffer, data['before']) if action == 'prepare' else
               exchange(home, relative, data) if action == 'exchange' else
-              restore_selected(home, relative, data['paths'], sys.stdin.buffer))
+              restore_selected(home, relative, data.get('paths') if action == 'restore-selected' else None, sys.stdin.buffer))
     print(json.dumps(result))

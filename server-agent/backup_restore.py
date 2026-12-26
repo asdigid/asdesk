@@ -67,8 +67,9 @@ def inspect_members(archive, max_members=200000, max_bytes=512*1024**3, timeout=
 
 
 def missing_website_files(archive_path, spec, sites, limit=1000):
-    """List bounded regular files that are absent beneath existing registered sites."""
-    candidates = {}
+    """List bounded absent website files and directories below registered roots."""
+    files = {}
+    directories = {}
     prefixes = {}
     for domain, root_value in sites.items():
         root = Path(root_value)
@@ -76,9 +77,10 @@ def missing_website_files(archive_path, spec, sites, limit=1000):
             continue
         relative = root.relative_to(spec.home)
         prefixes[str(relative)] = (domain, root)
-        candidates[domain] = []
+        files[domain] = []
+        directories[domain] = []
     if not prefixes:
-        return {}
+        return {}, {}
     started = time.monotonic()
     scanned = 0
     with tarfile.open(archive_path, 'r:gz') as outer:
@@ -88,7 +90,7 @@ def missing_website_files(archive_path, spec, sites, limit=1000):
                 scanned += 1
                 if scanned > 200000 or time.monotonic() - started > 120:
                     raise ValueError('Website file inventory exceeds restore review limits.')
-                if not item.isfile():
+                if not item.isfile() and not item.isdir():
                     continue
                 path = PurePosixPath(item.name)
                 name = str(path)
@@ -96,8 +98,9 @@ def missing_website_files(archive_path, spec, sites, limit=1000):
                     if not name.startswith(prefix + '/'):
                         continue
                     parts = path.parts[len(PurePosixPath(prefix).parts):]
+                    target_list = directories[domain] if item.isdir() else files[domain]
                     if (not parts or any(part in ('.', '..') or not re.fullmatch(r'[A-Za-z0-9_.-]+', part) for part in parts)
-                            or len(candidates[domain]) >= limit):
+                            or len(target_list) >= limit):
                         break
                     current = root
                     safe = True
@@ -113,9 +116,12 @@ def missing_website_files(archive_path, spec, sites, limit=1000):
                     if not safe:
                         continue
                     if not os.path.lexists(root.joinpath(*parts)):
-                        candidates[domain].append('/'.join(parts))
+                        target_list.append('/'.join(parts))
                     break
-    return {domain: sorted(paths) for domain, paths in candidates.items() if paths}
+    return (
+        {domain: sorted(paths) for domain, paths in files.items() if paths},
+        {domain: sorted(paths) for domain, paths in directories.items() if paths},
+    )
 
 
 def additional_sites(agent, spec):
@@ -408,11 +414,15 @@ def review(manager, spec, changes):
             except ValueError:
                 continue
             report['restorable_websites'][domain] = root
-        report['file_restore_websites'] = missing_website_files(
+        report['file_restore_websites'], report['missing_website_directories'] = missing_website_files(
             archive_path, spec, file_restore_roots
         )
         report['file_restore_roots'] = {
             domain: file_restore_roots[domain] for domain in report['file_restore_websites']
+        }
+        report['website_restore_roots'] = {
+            domain: file_restore_roots[domain]
+            for domain in set(report['file_restore_websites']) | set(report['missing_website_directories'])
         }
         report['limitations'] = manifest.get('limitations', [])
         report['consistency'] = manifest.get('consistency', 'Unknown snapshot consistency')
@@ -988,25 +998,39 @@ def restore_files(manager, spec, changes, confirmation, *, missing_primary=False
     return 'Website files restored and previous files preserved. The account remains suspended. Databases, email, DNS and account settings were not restored. Verify the website before reactivating the account.'
 
 
-def restore_selected_website_files(manager, spec, changes, confirmation, domain, paths):
-    """Add selected missing website files from a reviewed archive without replacing live files."""
+def restore_selected_website_files(manager, spec, changes, confirmation, domain, paths=None):
+    """Add missing website files from a reviewed archive without replacing live files."""
     import subprocess
     validate_restore_request(manager, spec, changes, confirmation)
-    if not isinstance(domain, str) or not isinstance(paths, list) or not 1 <= len(paths) <= 100:
+    if not isinstance(domain, str) or (paths is not None and (not isinstance(paths, list) or not 1 <= len(paths) <= 1000)):
         raise ValueError('Choose missing website files from the verified backup.')
     review(manager, spec, {'backup_id': changes['backup_id']})
     report = json.loads((manager.directory / 'restore-review.json').read_text())
     if report['source_sha256'] != changes['revision']:
         raise ValueError('Backup changed after restore review.')
-    previous_report = validate_restore_request(manager, spec, changes, confirmation)
     reviewed_paths = report.get('file_restore_websites', {}).get(domain)
-    if (not isinstance(reviewed_paths, list) or previous_report.get('file_restore_websites', {}).get(domain) != reviewed_paths
-            or len(set(paths)) != len(paths) or any(path not in reviewed_paths for path in paths)):
-        raise ValueError('Selected files changed or are no longer missing. Review the backup again.')
+    reviewed_directories = report.get('missing_website_directories', {}).get(domain)
+    previous_report = validate_restore_request(manager, spec, changes, confirmation)
+    if paths is None and not reviewed_paths and not reviewed_directories:
+        root = website_roots(manager.agent, spec).get(domain)
+        if (root and previous_report.get('website_restore_roots', {}).get(domain) == root
+                and report.get('backed_up_websites', []).count(domain) == 1):
+            return f'No missing website files or folders remain for {domain}. Existing files were preserved.'
+    if paths is None:
+        has_missing_content = bool(reviewed_paths or reviewed_directories)
+        previous_roots = previous_report.get('website_restore_roots', {})
+        current_roots = report.get('website_restore_roots', {})
+    else:
+        has_missing_content = isinstance(reviewed_paths, list) and bool(reviewed_paths)
+        previous_roots = previous_report.get('file_restore_roots', {})
+        current_roots = report.get('file_restore_roots', {})
+    if (not has_missing_content
+            or (paths is not None and (previous_report.get('file_restore_websites', {}).get(domain) != reviewed_paths
+                or len(set(paths)) != len(paths) or any(path not in reviewed_paths for path in paths)))):
+        raise ValueError('Missing website files changed or are no longer missing. Review the backup again.')
     root = website_roots(manager.agent, spec).get(domain)
     if (root is None or report.get('backed_up_websites', []).count(domain) != 1
-            or report.get('file_restore_roots', {}).get(domain) != root
-            or previous_report.get('file_restore_roots', {}).get(domain) != root):
+            or current_roots.get(domain) != root or previous_roots.get(domain) != root):
         raise ValueError('Selected website is no longer registered in this account.')
     document = Path(root)
     if not document.is_relative_to(spec.home) or document.is_symlink() or not document.is_dir():
@@ -1016,7 +1040,7 @@ def restore_selected_website_files(manager, spec, changes, confirmation, domain,
     helper = Path(__file__).with_name('restore_files.py')
     manager.agent.trusted_chain(helper)
     archive_path = backup_archive(manager.agent, changes['backup_id'])
-    compressed = manager.directory / ('source-home-selected-'+hashlib.sha256(domain.encode()).hexdigest()+'.tar.gz')
+    compressed = manager.directory / ('source-home-missing-'+hashlib.sha256(domain.encode()).hexdigest()+'.tar.gz')
     with tarfile.open(archive_path, 'r:gz') as outer, outer.extractfile('asdig-account/home.tar.gz') as source, compressed.open('xb') as out:
         os.chmod(compressed, 0o600)
         for block in iter(lambda: source.read(1024*1024), b''):
@@ -1029,14 +1053,16 @@ def restore_selected_website_files(manager, spec, changes, confirmation, domain,
     with compressed.open('rb') as source:
         result = subprocess.run([
             '/usr/sbin/runuser', '-u', spec.username, '--', '/usr/bin/python3', '-I', str(helper),
-            'restore-selected', str(spec.home), str(document.relative_to(spec.home)), json.dumps({'paths': paths}),
+            'restore-selected' if paths is not None else 'restore-all-missing', str(spec.home),
+            str(document.relative_to(spec.home)), json.dumps({'paths': paths} if paths is not None else {}),
         ], stdin=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1800,
            env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C.UTF-8'})
     if result.returncode:
-        manager.write_private(manager.directory/'restore-selected-files-error.json', {'stderr': result.stderr[-4096:]})
-        raise ValueError('Selected website files could not be restored. Review the operation result before retrying.')
+        manager.write_private(manager.directory/'restore-missing-files-error.json', {'stderr': result.stderr[-4096:]})
+        raise ValueError('Missing website files could not be restored. Review the operation result before retrying.')
     restored = json.loads(result.stdout)
-    return f"Restored {restored['files']} missing website files ({restored['bytes']} bytes) to {domain}. Existing files were preserved."
+    return (f"Restored {restored['files']} missing website files and {restored.get('directories', 0)} folders "
+            f"({restored['bytes']} bytes) to {domain}. Existing files were preserved.")
 
 
 def reconcile(plan):
@@ -1224,28 +1250,42 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     website_files = changes.get('website_files', [])
     website_file_domain = changes.get('website_file_domain')
     if restore_missing_files:
-        if (not website or not isinstance(website_files, list) or not 1 <= len(website_files) <= 100
-                or any(not isinstance(path, str) for path in website_files) or len(set(website_files)) != len(website_files)
-                or not isinstance(website_file_domain, str)):
+        if not website or not isinstance(website_files, list):
+            raise ValueError('Choose missing website files from the verified backup.')
+        if website_file_domain is not None and (
+                not isinstance(website_file_domain, str) or not 1 <= len(website_files) <= 1000
+                or any(not isinstance(path, str) for path in website_files) or len(set(website_files)) != len(website_files)):
+            raise ValueError('Choose missing website files from the verified backup.')
+        if website_file_domain is None and website_files:
             raise ValueError('Choose missing website files from the verified backup.')
     elif website_files or website_file_domain is not None:
         raise ValueError('Choose missing website files from the verified backup.')
     missing_primary = website and not website_domains and not restore_missing_files and additional_sites(manager.agent, spec)
     if missing_primary:
         check_missing_primary(manager.agent, spec)
-    elif website and not website_domains:
+    elif website and not website_domains and not restore_missing_files:
         manager.shared_resources(spec)
     review(manager, spec, {'backup_id': base['backup_id']})
     report = json.loads((manager.directory / 'restore-review.json').read_text())
     if report['source_sha256'] != base['revision']:
         raise ValueError('Backup changed after restore review.')
     if restore_missing_files:
-        reviewed_paths = report.get('file_restore_websites', {}).get(website_file_domain)
-        if (not isinstance(reviewed_paths, list)
-                or previous_report.get('file_restore_websites', {}).get(website_file_domain) != reviewed_paths
-                or previous_report.get('file_restore_roots', {}).get(website_file_domain) != report.get('file_restore_roots', {}).get(website_file_domain)
-                or any(path not in reviewed_paths for path in website_files)):
-            raise ValueError('Selected website files changed or are no longer missing. Review the backup again.')
+        if website_file_domain is None:
+            if (report.get('file_restore_websites') != previous_report.get('file_restore_websites')
+                    or report.get('file_restore_roots') != previous_report.get('file_restore_roots')
+                    or report.get('missing_website_directories') != previous_report.get('missing_website_directories')
+                    or report.get('website_restore_roots') != previous_report.get('website_restore_roots')
+                    or report.get('restorable_websites') != previous_report.get('restorable_websites')
+                    or not (report.get('file_restore_websites') or report.get('missing_website_directories')
+                            or report.get('restorable_websites'))):
+                raise ValueError('Recoverable website files or folders changed. Review the backup again.')
+        else:
+            reviewed_paths = report.get('file_restore_websites', {}).get(website_file_domain)
+            if (not isinstance(reviewed_paths, list)
+                    or previous_report.get('file_restore_websites', {}).get(website_file_domain) != reviewed_paths
+                    or previous_report.get('file_restore_roots', {}).get(website_file_domain) != report.get('file_restore_roots', {}).get(website_file_domain)
+                    or any(path not in reviewed_paths for path in website_files)):
+                raise ValueError('Selected website files changed or are no longer missing. Review the backup again.')
     if restore_dns:
         actor = manager.operation['requested_by']
         if type(actor) is not int or manager.agent.sql(
@@ -1267,7 +1307,17 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
         if not root or previous_report.get('restorable_websites', {}).get(domain) != root:
             raise ValueError('A selected website changed or is no longer eligible. Review the backup again.')
         website_paths.setdefault(root, domain)
-    if restore_missing_files:
+    if restore_missing_files and website_file_domain is None:
+        for domain, root in report.get('restorable_websites', {}).items():
+            if previous_report.get('restorable_websites', {}).get(domain) != root:
+                raise ValueError('A website folder changed. Review the backup again.')
+            website_paths.setdefault(root, domain)
+        file_restore_domains = set(report.get('file_restore_websites', {})) | set(report.get('missing_website_directories', {}))
+        if (report.get('file_restore_roots', {}) != previous_report.get('file_restore_roots', {})
+                or report.get('website_restore_roots', {}) != previous_report.get('website_restore_roots', {})
+                or any(not report.get('website_restore_roots', {}).get(domain) for domain in file_restore_domains)):
+            raise ValueError('A website file path changed. Review the backup again.')
+    elif restore_missing_files:
         file_root = report.get('file_restore_roots', {}).get(website_file_domain)
         if (not file_root or previous_report.get('file_restore_roots', {}).get(website_file_domain) != file_root
                 or file_root in website_paths):
@@ -1363,10 +1413,14 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     for address in mailboxes:
         checkpoint_step('mailbox:' + address, lambda address=address:
                         restore_mailbox(manager, spec, {**base, 'mailbox': address}, confirmation))
-    if restore_missing_files:
+    if restore_missing_files and website_file_domain is not None:
         checkpoint_step('website_files:'+website_file_domain, lambda:
                         restore_selected_website_files(manager, spec, base, confirmation,
                                                        website_file_domain, website_files))
+    elif restore_missing_files:
+        for domain in sorted(set(report.get('file_restore_websites', {})) | set(report.get('missing_website_directories', {}))):
+            checkpoint_step('website_files:'+domain, lambda domain=domain:
+                            restore_selected_website_files(manager, spec, base, confirmation, domain))
     for domain in website_paths.values():
         checkpoint_step('website:'+domain, lambda domain=domain:
                         restore_files(manager, spec, base, confirmation, missing_primary=True, website_domain=domain))
