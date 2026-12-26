@@ -171,7 +171,7 @@ def safe_log(row,source,hostname):
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
     try:
         info=os.fstat(fd)
-        if info.st_uid!=0 or not stat.S_ISREG(info.st_mode) or info.st_mode&0o022:raise ValueError('Website log needs administrator review.')
+        if info.st_uid not in {0,pwd.getpwnam('nginx').pw_uid} or not stat.S_ISREG(info.st_mode) or info.st_mode&0o022:raise ValueError('Website log needs administrator review.')
         os.lseek(fd,max(0,info.st_size-32768),os.SEEK_SET)
         data=os.read(fd,32768)
         if info.st_size>32768 and b'\n' in data:data=data.partition(b'\n')[2]
