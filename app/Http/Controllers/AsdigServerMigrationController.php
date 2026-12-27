@@ -16,6 +16,11 @@ class AsdigServerMigrationController extends Controller
 
     private const JOB_PATTERN = '/\A[a-f0-9]{32}\z/';
 
+    public function redirectLegacy(Request $request): RedirectResponse
+    {
+        return redirect()->route('admin.asdig-server-migration.index', $request->query(), 301);
+    }
+
     public function index(Request $request, ServerToolsController $worker): Response
     {
         $input = $request->validate(['job' => ['nullable', 'string', 'regex:'.self::JOB_PATTERN]]);
