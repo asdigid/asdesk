@@ -9,116 +9,125 @@
             <p class="text-sm text-slate-600">Move hosting accounts from a source server to this server.</p>
         </header>
 
-        <ol aria-label="Migration steps" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            @foreach ([['Connect source', 'Set up access to the current server.'], ['Fetch accounts', 'Load the source account inventory.'], ['Select accounts', 'Choose individual accounts or all eligible accounts.'], ['Run preflight', 'Check conflicts, capacity, and package mapping.'], ['Review and migrate', 'Confirm the plan and track migration jobs.']] as $step)
-                <li class="rounded-xl border {{ $loop->first ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-white' }} p-4">
-                    <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Step {{ $loop->iteration }}</span>
-                    <h2 class="mt-1 text-sm font-semibold">{{ $step[0] }}</h2>
-                    <p class="mt-1 text-xs leading-5 text-slate-600">{{ $step[1] }}</p>
-                </li>
-            @endforeach
-        </ol>
+        <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">Step 1 of 5 · Connect source</p>
 
-        <section class="rounded-xl border border-slate-200 bg-white p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h2 class="text-lg font-semibold">1. Connect source server</h2>
-                    <p class="mt-1 text-sm text-slate-600">Use the source panel API for account details, with SSH available for direct data transfer.</p>
-                </div>
-                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Connection UI preview</span>
-            </div>
-
-            <div class="mt-4 grid gap-4 lg:grid-cols-2">
-                <fieldset class="rounded-lg border border-slate-200 p-4">
-                    <legend class="px-1 text-sm font-semibold">Panel API connection</legend>
-                    <p class="mb-3 text-xs leading-5 text-slate-600">Recommended for ASDesk sources. CWP and cPanel can use their supported APIs.</p>
-                    <div class="space-y-3">
-                        <label class="block text-sm">Panel URL
-                            <input type="url" placeholder="https://source.example.com:2087" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                        </label>
-                        <label class="block text-sm">Migration API token
-                            <input type="password" placeholder="Token with migration read access" disabled autocomplete="off" class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                        </label>
+        <div class="space-y-3">
+            <details data-migration-step data-step-number="1" data-step-label="Connect source" open class="rounded-xl border border-blue-300 bg-white p-5">
+                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-100 text-sm text-blue-800">1</span>Connect source server
+                    <span class="ml-2 text-xs font-normal text-slate-500">Use the source panel API for account details and SSH for direct transfer.</span>
+                </summary>
+                <div class="mt-4 border-t border-slate-200 pt-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <p class="text-sm text-slate-600">Recommended for ASDesk sources: panel API for inventory and SSH for resumable file and database transfer.</p>
+                        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Connection UI preview</span>
                     </div>
-                </fieldset>
-
-                <fieldset class="rounded-lg border border-slate-200 p-4">
-                    <legend class="px-1 text-sm font-semibold">SSH connection</legend>
-                    <p class="mb-3 text-xs leading-5 text-slate-600">Use SSH for direct, resumable transfer of account files and database dumps.</p>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="block text-sm sm:col-span-2">Source host
-                            <input type="text" placeholder="source.example.com" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                        </label>
-                        <label class="block text-sm">SSH port
-                            <input type="number" value="22" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                        </label>
-                        <label class="block text-sm">SSH user
-                            <input type="text" placeholder="Restricted migration user" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                        </label>
+                    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+                        <fieldset class="rounded-lg border border-slate-200 p-4">
+                            <legend class="px-1 text-sm font-semibold">Panel API connection</legend>
+                            <p class="mb-3 text-xs leading-5 text-slate-600">Use ASDesk, CWP, or cPanel API access to read the source inventory.</p>
+                            <div class="space-y-3">
+                                <label class="block text-sm">Panel URL
+                                    <input type="url" placeholder="https://source.example.com:2087" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                                </label>
+                                <label class="block text-sm">Migration API token
+                                    <input type="password" placeholder="Token with migration read access" disabled autocomplete="off" class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                                </label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="rounded-lg border border-slate-200 p-4">
+                            <legend class="px-1 text-sm font-semibold">SSH connection</legend>
+                            <p class="mb-3 text-xs leading-5 text-slate-600">Use a restricted SSH user for direct, resumable data transfer.</p>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label class="block text-sm sm:col-span-2">Source host
+                                    <input type="text" placeholder="source.example.com" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                                </label>
+                                <label class="block text-sm">SSH port
+                                    <input type="number" value="22" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                                </label>
+                                <label class="block text-sm">SSH user
+                                    <input type="text" placeholder="Restricted migration user" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                                </label>
+                            </div>
+                        </fieldset>
                     </div>
-                </fieldset>
-            </div>
-
-            <div class="mt-4 flex flex-wrap items-center gap-3">
-                <button type="button" disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Test connection and fetch accounts</button>
-                <p class="text-xs text-slate-500">The connector backend is not wired yet; these controls do not store credentials or connect to a server.</p>
-            </div>
-        </section>
-
-        <section class="rounded-xl border border-slate-200 bg-white p-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-lg font-semibold">2–3. Fetch and select accounts</h2>
-                    <p class="mt-1 text-sm text-slate-600">Select eligible accounts individually or select all after reviewing the source inventory.</p>
+                    <div class="mt-4 flex flex-wrap items-center gap-3">
+                        <button type="button" disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Test connection</button>
+                        <p class="text-xs text-slate-500">The connector backend is not wired yet; these controls do not store credentials or connect to a server.</p>
+                    </div>
                 </div>
-                <button type="button" disabled class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500">Select all eligible</button>
-            </div>
-            <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-                <table class="w-full min-w-[720px] text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                        <tr>
-                            <th class="w-12 p-3"><span class="sr-only">Select account</span><input type="checkbox" disabled aria-label="Select all eligible accounts"></th>
-                            <th class="p-3">Account / domain</th>
-                            <th class="p-3">Status</th>
-                            <th class="p-3">Source package</th>
-                            <th class="p-3">Estimated size</th>
-                            <th class="p-3">Eligibility</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr><td colspan="6" class="p-8 text-center">
-                            <p class="font-medium text-slate-700">Connect to a source server to load accounts</p>
-                            <p class="mt-1 text-xs text-slate-500">The inventory will show account status, package, size, and any migration warnings here.</p>
-                        </td></tr>
-                    </tbody>
-                </table>
-            </div>
-            <p class="mt-3 text-xs text-slate-500">0 accounts selected · Unsupported or conflicting accounts will be listed with a reason.</p>
-        </section>
+            </details>
 
-        <section class="grid gap-5 xl:grid-cols-2">
-            <div class="rounded-xl border border-slate-200 bg-white p-5">
-                <h2 class="text-lg font-semibold">4. Preflight checks</h2>
-                <p class="mt-1 text-sm text-slate-600">Checks run before any destination account is changed.</p>
-                <ul class="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-                    @foreach (['Destination account conflicts', 'Disk and account capacity', 'Package and quota mapping', 'PHP and service compatibility', 'Database and mail readiness', 'Transfer and checksum readiness'] as $check)
-                        <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2"><span aria-hidden="true" class="text-slate-400">○</span>{{ $check }}</li>
-                    @endforeach
-                </ul>
-                <button type="button" disabled class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Run preflight</button>
-            </div>
+            <details data-migration-step data-step-number="2" data-step-label="Fetch accounts" class="rounded-xl border border-slate-200 bg-white p-5">
+                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">2</span>Fetch source accounts
+                    <span class="ml-2 text-xs font-normal text-slate-500">Load the available inventory.</span>
+                </summary>
+                <div class="mt-4 border-t border-slate-200 pt-4">
+                    <p class="text-sm text-slate-600">Fetch account names, domains, status, package, and estimated data size from the connected source.</p>
+                    <button type="button" disabled class="mt-4 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500">Fetch account inventory</button>
+                    <p class="mt-3 text-xs text-slate-500">Connect to a source server before fetching accounts.</p>
+                </div>
+            </details>
 
-            <div class="rounded-xl border border-slate-200 bg-white p-5">
-                <h2 class="text-lg font-semibold">5. Review and migrate</h2>
-                <p class="mt-1 text-sm text-slate-600">Review the account plan, transfer progress, and final cutover checks.</p>
-                <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                    <div class="rounded-lg bg-slate-50 p-3"><dt class="text-xs text-slate-500">Selected accounts</dt><dd class="mt-1 font-semibold">0</dd></div>
-                    <div class="rounded-lg bg-slate-50 p-3"><dt class="text-xs text-slate-500">Ready to migrate</dt><dd class="mt-1 font-semibold">0</dd></div>
-                </dl>
-                <button type="button" disabled class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Start migration</button>
-                <p class="mt-3 text-xs text-slate-500">The source stays untouched until destination verification and cutover are complete.</p>
-            </div>
-        </section>
+            <details data-migration-step data-step-number="3" data-step-label="Select accounts" class="rounded-xl border border-slate-200 bg-white p-5">
+                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">3</span>Select accounts
+                    <span class="ml-2 text-xs font-normal text-slate-500">Choose individual accounts or all eligible accounts.</span>
+                </summary>
+                <div class="mt-4 border-t border-slate-200 pt-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <p class="text-sm text-slate-600">Select eligible accounts individually or select all after reviewing the inventory.</p>
+                        <button type="button" disabled class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500">Select all eligible</button>
+                    </div>
+                    <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+                        <table class="w-full min-w-[720px] text-left text-sm">
+                            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                                <tr>
+                                    <th class="w-12 p-3"><span class="sr-only">Select account</span><input type="checkbox" disabled aria-label="Select all eligible accounts"></th>
+                                    <th class="p-3">Account / domain</th><th class="p-3">Status</th><th class="p-3">Source package</th><th class="p-3">Estimated size</th><th class="p-3">Eligibility</th>
+                                </tr>
+                            </thead>
+                            <tbody><tr><td colspan="6" class="p-8 text-center">
+                                <p class="font-medium text-slate-700">No source inventory loaded</p>
+                                <p class="mt-1 text-xs text-slate-500">Fetch accounts to see eligibility and migration warnings.</p>
+                            </td></tr></tbody>
+                        </table>
+                    </div>
+                    <p class="mt-3 text-xs text-slate-500">0 accounts selected · Unsupported or conflicting accounts will be listed with a reason.</p>
+                </div>
+            </details>
+
+            <details data-migration-step data-step-number="4" data-step-label="Run preflight" class="rounded-xl border border-slate-200 bg-white p-5">
+                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Run preflight
+                    <span class="ml-2 text-xs font-normal text-slate-500">Check readiness before changing destination accounts.</span>
+                </summary>
+                <div class="mt-4 border-t border-slate-200 pt-4">
+                    <ul class="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+                        @foreach (['Destination account conflicts', 'Disk and account capacity', 'Package and quota mapping', 'PHP and service compatibility', 'Database and mail readiness', 'Transfer and checksum readiness'] as $check)
+                            <li class="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2"><span aria-hidden="true" class="text-slate-400">○</span>{{ $check }}</li>
+                        @endforeach
+                    </ul>
+                    <button type="button" disabled class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Run preflight</button>
+                </div>
+            </details>
+
+            <details data-migration-step data-step-number="5" data-step-label="Review and migrate" class="rounded-xl border border-slate-200 bg-white p-5">
+                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">5</span>Review and migrate
+                    <span class="ml-2 text-xs font-normal text-slate-500">Confirm the plan and track migration jobs.</span>
+                </summary>
+                <div class="mt-4 border-t border-slate-200 pt-4">
+                    <dl class="grid grid-cols-2 gap-3 text-sm">
+                        <div class="rounded-lg bg-slate-50 p-3"><dt class="text-xs text-slate-500">Selected accounts</dt><dd class="mt-1 font-semibold">0</dd></div>
+                        <div class="rounded-lg bg-slate-50 p-3"><dt class="text-xs text-slate-500">Ready to migrate</dt><dd class="mt-1 font-semibold">0</dd></div>
+                    </dl>
+                    <button type="button" disabled class="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Start migration</button>
+                    <p class="mt-3 text-xs text-slate-500">The source stays untouched until destination verification and cutover are complete.</p>
+                </div>
+            </details>
+        </div>
 
         @php($control = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm')
         @php($state = $status['state'] ?? null)
@@ -231,3 +240,27 @@
         </details>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        document.querySelectorAll('[data-migration-step]').forEach((step) => {
+            step.addEventListener('toggle', () => {
+                if (!step.open) {
+                    return;
+                }
+
+                document.querySelectorAll('[data-migration-step]').forEach((otherStep) => {
+                    if (otherStep !== step) {
+                        otherStep.open = false;
+                        otherStep.classList.remove('border-blue-300');
+                        otherStep.classList.add('border-slate-200');
+                    }
+                });
+
+                step.classList.remove('border-slate-200');
+                step.classList.add('border-blue-300');
+                document.querySelector('[data-migration-current-step]').textContent = `Step ${step.dataset.stepNumber} of 5 · ${step.dataset.stepLabel}`;
+            });
+        });
+    </script>
+@endpush
