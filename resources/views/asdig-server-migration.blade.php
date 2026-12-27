@@ -22,35 +22,37 @@
                         <p class="text-sm text-slate-600">Recommended for ASDesk sources: panel API for inventory and SSH for resumable file and database transfer.</p>
                         <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Connection UI preview</span>
                     </div>
-                    <div class="mt-4 grid gap-4 lg:grid-cols-2">
-                        <fieldset class="rounded-lg border border-slate-200 p-4">
-                            <legend class="px-1 text-sm font-semibold">Panel API connection</legend>
-                            <p class="mb-3 text-xs leading-5 text-slate-600">Use ASDesk, CWP, or cPanel API access to read the source inventory.</p>
-                            <div class="space-y-3">
-                                <label class="block text-sm">Panel URL
-                                    <input type="url" placeholder="https://source.example.com:2087" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                                </label>
-                                <label class="block text-sm">Migration API token
-                                    <input type="password" placeholder="Token with migration read access" disabled autocomplete="off" class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                                </label>
-                            </div>
-                        </fieldset>
-                        <fieldset class="rounded-lg border border-slate-200 p-4">
-                            <legend class="px-1 text-sm font-semibold">SSH connection</legend>
-                            <p class="mb-3 text-xs leading-5 text-slate-600">Use a restricted SSH user for direct, resumable data transfer.</p>
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <label class="block text-sm sm:col-span-2">Source host
-                                    <input type="text" placeholder="source.example.com" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                                </label>
-                                <label class="block text-sm">SSH port
-                                    <input type="number" value="22" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                                </label>
-                                <label class="block text-sm">SSH user
-                                    <input type="text" placeholder="Restricted migration user" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
-                                </label>
-                            </div>
-                        </fieldset>
+                    <div role="tablist" aria-label="Source connection method" class="mt-4 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
+                        <button id="migration-api-tab" type="button" role="tab" aria-controls="migration-api-panel" aria-selected="true" tabindex="0" data-connection-tab="api" class="rounded-md bg-white px-4 py-2 text-sm font-semibold text-blue-800 shadow-sm">Panel API</button>
+                        <button id="migration-ssh-tab" type="button" role="tab" aria-controls="migration-ssh-panel" aria-selected="false" tabindex="-1" data-connection-tab="ssh" class="rounded-md px-4 py-2 text-sm font-semibold text-slate-600">SSH</button>
                     </div>
+
+                    <section id="migration-api-panel" role="tabpanel" aria-labelledby="migration-api-tab" data-connection-panel="api" class="mt-4 rounded-lg border border-slate-200 p-4">
+                        <p class="mb-3 text-xs leading-5 text-slate-600">Use ASDesk, CWP, or cPanel API access to read the source inventory and control migration jobs.</p>
+                        <div class="grid gap-3 lg:grid-cols-2">
+                            <label class="block text-sm">Panel URL
+                                <input type="url" placeholder="https://source.example.com:2087" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                            </label>
+                            <label class="block text-sm">Migration API token
+                                <input type="password" placeholder="Token with migration read access" disabled autocomplete="off" class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                            </label>
+                        </div>
+                    </section>
+
+                    <section id="migration-ssh-panel" role="tabpanel" aria-labelledby="migration-ssh-tab" data-connection-panel="ssh" hidden class="mt-4 rounded-lg border border-slate-200 p-4">
+                        <p class="mb-3 text-xs leading-5 text-slate-600">Use a restricted SSH user for direct, resumable transfer of account files and database dumps.</p>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <label class="block text-sm sm:col-span-2">Source host
+                                <input type="text" placeholder="source.example.com" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                            </label>
+                            <label class="block text-sm">SSH port
+                                <input type="number" value="22" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                            </label>
+                            <label class="block text-sm">SSH user
+                                <input type="text" placeholder="Restricted migration user" disabled class="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm disabled:cursor-not-allowed">
+                            </label>
+                        </div>
+                    </section>
                     <div class="mt-4 flex flex-wrap items-center gap-3">
                         <button type="button" disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white opacity-50">Test connection</button>
                         <p class="text-xs text-slate-500">The connector backend is not wired yet; these controls do not store credentials or connect to a server.</p>
@@ -260,6 +262,45 @@
                 step.classList.remove('border-slate-200');
                 step.classList.add('border-blue-300');
                 document.querySelector('[data-migration-current-step]').textContent = `Step ${step.dataset.stepNumber} of 5 · ${step.dataset.stepLabel}`;
+            });
+        });
+
+        const connectionTabs = Array.from(document.querySelectorAll('[data-connection-tab]'));
+
+        const activateConnectionTab = (activeTab, moveFocus = false) => {
+            connectionTabs.forEach((tab) => {
+                const isActive = tab === activeTab;
+                tab.setAttribute('aria-selected', String(isActive));
+                tab.tabIndex = isActive ? 0 : -1;
+                tab.classList.toggle('bg-white', isActive);
+                tab.classList.toggle('text-blue-800', isActive);
+                tab.classList.toggle('shadow-sm', isActive);
+                tab.classList.toggle('text-slate-600', !isActive);
+                document.querySelector(`[data-connection-panel="${tab.dataset.connectionTab}"]`).hidden = !isActive;
+            });
+
+            if (moveFocus) {
+                activeTab.focus();
+            }
+        };
+
+        connectionTabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => activateConnectionTab(tab));
+            tab.addEventListener('keydown', (event) => {
+                const nextIndex = event.key === 'ArrowRight'
+                    ? (index + 1) % connectionTabs.length
+                    : event.key === 'ArrowLeft'
+                        ? (index - 1 + connectionTabs.length) % connectionTabs.length
+                        : event.key === 'Home'
+                            ? 0
+                            : event.key === 'End'
+                                ? connectionTabs.length - 1
+                                : null;
+
+                if (nextIndex !== null) {
+                    event.preventDefault();
+                    activateConnectionTab(connectionTabs[nextIndex], true);
+                }
             });
         });
     </script>
