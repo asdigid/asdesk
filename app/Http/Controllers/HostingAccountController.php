@@ -82,6 +82,18 @@ class HostingAccountController extends Controller
             scheduledBackup: $request->has('scheduled_backup') ? $request->boolean('scheduled_backup') : null,
         );
 
+        if ($request->expectsJson() || $request->routeIs('asdig-api.v1.accounts.store')) {
+            return response()->json([
+                'data' => [
+                    'account_id' => $account->id,
+                    'username' => $account->username,
+                    'primary_domain' => $account->primary_domain,
+                    'status' => $account->status,
+                    'status_url' => route('asdig-api.v1.accounts.show', ['id' => $account->id], absolute: false),
+                ],
+            ], 202)->header('Cache-Control', 'no-store, private');
+        }
+
         return redirect()->route('admin.hosting-accounts.show', $account)
             ->with('status', 'Account queued for automatic provisioning.');
     }

@@ -7,6 +7,7 @@ use App\Http\Controllers\AccountToolsController;
 use App\Http\Controllers\BackupConfigurationController;
 use App\Http\Controllers\BackupDeletionController;
 use App\Http\Controllers\BackupRestoreController;
+use App\Http\Controllers\ClientApiLoginController;
 use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\HostingAccountController;
 use App\Http\Controllers\HostingPackageController;
@@ -90,5 +91,8 @@ Route::prefix('admin')->name('admin.')
         // Existing open forms can still submit safely to the previous URL.
         Route::post('hosting-accounts', [HostingAccountController::class, 'store']);
     });
+
+Route::get('client/api-login/{token}', [ClientApiLoginController::class, 'consume'])
+    ->middleware(['throttle:20,1', RespectPanelMaintenance::class])->name('client.api-login.consume');
 
 require __DIR__.'/asdesk-domains.php';

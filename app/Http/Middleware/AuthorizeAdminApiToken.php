@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\ApiIdempotency;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuthorizeAdminApiToken
 {
-    public function handle(Request $request, Closure $next, string $scope): Response
+    public function handle(Request $request, Closure $next, string $scope, ?string $mode = null): Response
     {
         if (! $request->isSecure()) {
             return response()->json(['message' => 'HTTPS is required.'], 403)
@@ -34,9 +35,20 @@ class AuthorizeAdminApiToken
             return $this->unauthorized();
         }
 
-        $response = in_array($scope, json_decode($token->scopes, true, flags: JSON_THROW_ON_ERROR), true)
-            ? $next($request)
-            : response()->json(['message' => 'This token lacks the required scope.'], 403);
+        $allowedIps = $token->allowed_ips === null
+            ? []
+            : json_decode($token->allowed_ips, true, flags: JSON_THROW_ON_ERROR);
+        if ($allowedIps !== [] && ! in_array($request->ip(), $allowedIps, true)) {
+            $response = response()->json(['message' => 'This token cannot be used from the current IP address.'], 403);
+        } elseif (! in_array($scope, json_decode($token->scopes, true, flags: JSON_THROW_ON_ERROR), true)) {
+            $response = response()->json(['message' => 'This token lacks the required scope.'], 403);
+        } else {
+            $request->attributes->set('asdig_api_token_id', (int) $token->id);
+            $request->setUserResolver(static fn (): User => $owner);
+            $response = $mode === 'idempotent'
+                ? app(ApiIdempotency::class)->run($request, fn () => $next($request))
+                : $next($request);
+        }
 
         DB::table('asdig_admin_api_audit')->insert([
             'token_id' => $token->id,

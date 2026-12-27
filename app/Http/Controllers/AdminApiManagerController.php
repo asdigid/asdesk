@@ -15,9 +15,26 @@ use Illuminate\Validation\ValidationException;
 class AdminApiManagerController extends Controller
 {
     public const SCOPES = [
-        'accounts:read' => 'Hosting accounts',
+        'accounts:read' => 'List and inspect hosting accounts',
+        'accounts:create' => 'Provision hosting accounts',
+        'accounts:suspend' => 'Suspend hosting accounts',
+        'accounts:resume' => 'Resume hosting accounts',
+        'accounts:package:update' => 'Change hosting packages',
+        'accounts:password:update' => 'Reset hosting account passwords',
+        'accounts:delete' => 'Terminate hosting accounts',
+        'packages:read' => 'List active hosting packages',
+        'sessions:create' => 'Create one-time client login links',
+        'migrations:create' => 'Start server migration steps',
+        'migrations:read' => 'Read server migration status',
         'domains:read' => 'Hosted domains',
+        'usage:read' => 'Account disk and bandwidth usage',
         'operations:read' => 'Operation status',
+    ];
+
+    public const WHMCS_SCOPES = [
+        'accounts:read', 'accounts:create', 'accounts:suspend', 'accounts:resume',
+        'accounts:package:update', 'accounts:password:update', 'accounts:delete',
+        'packages:read', 'usage:read', 'sessions:create', 'operations:read',
     ];
 
     public function index(?string $issuedToken = null): Response
@@ -25,7 +42,7 @@ class AdminApiManagerController extends Controller
         $page = route('admin.asdig-settings.index', ['section' => 'api-manager'], absolute: false);
         $tokens = DB::table('asdig_admin_api_tokens as token')
             ->leftJoin('users as owner', 'owner.id', '=', 'token.created_by')
-            ->select('token.id', 'token.name', 'token.prefix', 'token.scopes', 'token.expires_at',
+            ->select('token.id', 'token.name', 'token.integration_profile', 'token.prefix', 'token.scopes', 'token.allowed_ips', 'token.expires_at',
                 'token.revoked_at', 'token.created_at', 'owner.name as owner_name')
             ->latest('token.id')->simplePaginate(20, pageName: 'tokens')->withPath($page);
 
@@ -51,14 +68,25 @@ class AdminApiManagerController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
-            'scopes' => ['required', 'array', 'list', 'min:1', 'max:3'],
+            'integration_profile' => ['required', Rule::in(['custom', 'whmcs'])],
+            'allowed_ips_text' => ['nullable', 'string', 'max:4096'],
+            'scopes' => [Rule::requiredIf($request->input('integration_profile') === 'custom'), 'array', 'list', 'min:1', 'max:14'],
             'scopes.*' => ['required', 'string', 'distinct', Rule::in(array_keys(self::SCOPES))],
             'expires_in' => ['required', 'integer', Rule::in([7, 30, 90])],
         ]);
+        $allowedIps = array_values(array_filter(array_map(
+            'trim',
+            preg_split('/[\r\n,]+/', $data['allowed_ips_text'] ?? '') ?: [],
+        ), static fn (string $ip): bool => $ip !== ''));
+        validator(['allowed_ips' => $allowedIps], [
+            'allowed_ips' => ['array', 'max:32'],
+            'allowed_ips.*' => ['required', 'ip', 'distinct'],
+        ])->validate();
+        $scopes = $data['integration_profile'] === 'whmcs' ? self::WHMCS_SCOPES : $data['scopes'];
 
         $token = 'asdig_'.bin2hex(random_bytes(32));
         $actorId = $request->user()->getAuthIdentifier();
-        DB::transaction(function () use ($request, $data, $token, $actorId): void {
+        DB::transaction(function () use ($request, $data, $allowedIps, $scopes, $token, $actorId): void {
             $policy = DB::table('asdig_mfa_policy')->lockForUpdate()->find(1);
             abort_unless($policy, 503);
             if ($policy->api_tokens) {
@@ -74,9 +102,11 @@ class AdminApiManagerController extends Controller
             $now = now();
             $id = DB::table('asdig_admin_api_tokens')->insertGetId([
                 'name' => $data['name'],
+                'integration_profile' => $data['integration_profile'],
                 'digest' => hash('sha256', $token),
                 'prefix' => substr($token, 0, 16),
-                'scopes' => json_encode($data['scopes'], JSON_THROW_ON_ERROR),
+                'scopes' => json_encode($scopes, JSON_THROW_ON_ERROR),
+                'allowed_ips' => $allowedIps === [] ? null : json_encode($allowedIps, JSON_THROW_ON_ERROR),
                 'created_by' => $actorId,
                 'created_at' => $now,
                 'expires_at' => $now->copy()->addDays((int) $data['expires_in']),
