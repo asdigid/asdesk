@@ -115,6 +115,7 @@ class PanelSecondFactorController extends Controller
         $requirements = [
             'admin_login' => $request->boolean('admin_login'),
             'admin_files' => $request->boolean('admin_files'),
+            'client_login' => $request->boolean('client_authenticator_enabled') && $request->boolean('client_login'),
             'client_files' => $request->boolean('client_authenticator_enabled') && $request->boolean('client_files'),
             'server_mode' => $request->boolean('server_mode'),
             'web_terminal' => $request->boolean('web_terminal'),

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Contracts\WorkspaceAccessProvider;
+use App\Models\User;
 use App\Support\LinuxClientLogin;
 use App\Support\PanelSecondFactor;
 use Illuminate\Contracts\View\View;
@@ -98,6 +98,12 @@ class AdminSessionController extends Controller
 
         if ($area === 'admin' && PanelSecondFactor::policy()->admin_login) {
             return to_route('admin.mfa.challenge');
+        }
+
+        if ($area === 'client' && PanelSecondFactor::clientAuthenticatorAvailable() && (PanelSecondFactor::policy()->client_login ?? false)) {
+            return $request->user()->client_totp_secret
+                ? to_route('client.settings.challenge')
+                : redirect()->to(route('client.settings.index', absolute: false).'#security');
         }
 
         return to_route($destination);

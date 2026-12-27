@@ -35,18 +35,19 @@
     <form method="post" action="{{ route('admin.mfa.policy', absolute: false) }}" class="mt-3 space-y-3">
         @csrf
         <fieldset class="space-y-3 rounded-lg border border-slate-200 p-4">
+            <legend class="px-1 font-medium">Administrator access</legend>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="admin_login" value="1" @checked($policy->admin_login ?? false)><span>Sign in Page</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="admin_files" value="1" @checked($policy->admin_files ?? false)><span>File Manager</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="server_mode" value="1" @checked($policy->server_mode ?? false)><span>Server Mode File Manager</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="web_terminal" value="1" @checked($policy->web_terminal ?? false)><span>Web Terminal access</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="api_tokens" value="1" @checked($policy->api_tokens ?? false)><span>API tokens</span></label>
+        </fieldset>
+        <fieldset class="space-y-3 rounded-lg border border-slate-200 p-4">
             <legend class="px-1 font-medium">Client access</legend>
             <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="client_authenticator_enabled" value="1" @checked($policy->client_authenticator_enabled ?? true) data-client-authenticator-toggle><span>Allow clients to use an authenticator</span></label>
             <p class="text-sm text-slate-600">When off, client enrollment and prompts are paused. Saved client enrollments are retained.</p>
-            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="client_files" value="1" @checked($policy->client_files ?? false) data-client-files-requirement @disabled(! ($policy->client_authenticator_enabled ?? true))><span>Require it for Client File Manager</span></label>
-        </fieldset>
-        <fieldset class="space-y-3 rounded-lg border border-slate-200 p-4">
-            <legend class="px-1 font-medium">Administrator access</legend>
-            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="admin_login" value="1" @checked($policy->admin_login ?? false)><span>Require it after administrator sign-in at <code>/admin/login</code></span></label>
-            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="admin_files" value="1" @checked($policy->admin_files ?? false)><span>Require it for Admin File Manager</span></label>
-            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="server_mode" value="1" @checked($policy->server_mode ?? false)><span>Require it when unlocking Server Mode</span></label>
-            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="web_terminal" value="1" @checked($policy->web_terminal ?? false)><span>Require it for Web Terminal access</span></label>
-            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="api_tokens" value="1" @checked($policy->api_tokens ?? false)><span>Require it to create API tokens</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="client_login" value="1" @checked($policy->client_login ?? false) data-client-requirement @disabled(! ($policy->client_authenticator_enabled ?? true))><span>Sign in Page</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="client_files" value="1" @checked($policy->client_files ?? false) data-client-requirement @disabled(! ($policy->client_authenticator_enabled ?? true))><span>File Manager</span></label>
         </fieldset>
         @if (property_exists($policy, 'server_mode_duration_minutes'))
             <label class="block text-sm">Default Server mode duration
@@ -67,11 +68,14 @@
 <script>
 (() => {
     const clientAuthenticatorToggle = document.querySelector('[data-client-authenticator-toggle]');
-    const clientFilesRequirement = document.querySelector('[data-client-files-requirement]');
-    clientAuthenticatorToggle?.addEventListener('change', () => {
-        if (!clientFilesRequirement) return;
-        clientFilesRequirement.disabled = !clientAuthenticatorToggle.checked;
-        if (!clientAuthenticatorToggle.checked) clientFilesRequirement.checked = false;
-    });
+    const clientRequirements = document.querySelectorAll('[data-client-requirement]');
+    const syncClientRequirements = () => {
+        clientRequirements.forEach((requirement) => {
+            requirement.disabled = !clientAuthenticatorToggle?.checked;
+            if (requirement.disabled) requirement.checked = false;
+        });
+    };
+    clientAuthenticatorToggle?.addEventListener('change', syncClientRequirements);
+    syncClientRequirements();
 })();
 </script>
