@@ -16,7 +16,7 @@
 <main id="customer-content" class="customer-content space-y-6 p-6">
 @include('customer-client-header',['clientPageTitle'=>'Mail Follow-ups'])
 <section class="client-mail">
-<div class="client-mail-heading"><div><h1>Mail Follow-ups</h1><p>Assign and track work on inspected messages.</p></div><a class="client-mail-export" href="{{ route('client.email.index',['group'=>'activity','tab'=>'explorer','account'=>$account?->id],absolute:false) }}">Search Mailbox</a></div>
+<div class="client-mail-heading"><div><h1>Mail Follow-ups</h1><p>Assign and track work on inspected messages.</p></div><a class="client-mail-export" href="{{ route('client.email.activities',['tab'=>'explorer','account'=>$account?->id],absolute:false) }}">Search Mailbox</a></div>
 <p class="client-mail-note">Track a message from Mail Explorer. Status and notes are private to this hosting account in the panel; they do not send replies or change message flags. Assignment uses the latest mail sharing inventory. Message references may change if a message is moved or deleted.</p>
 <form method="GET" class="client-mail-filters" data-follow-up-filter>
 <label>Search<input name="q" value="{{ $filters['q'] ?? '' }}" maxlength="120" placeholder="Subject, mailbox or assignee"></label>

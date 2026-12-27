@@ -1,3 +1,4 @@
+@php($emailSectionRoute = ['accounts' => 'client.email.account', 'protection' => 'client.email.protection', 'activity' => 'client.email.activities'][$group])
 <div data-client-email @if($tab==='explorer') data-client-explorer @endif data-page-title="{{ $groups[$group]['label'] }}" data-email-group="{{ $group }}" data-mail-check-url="{{ $account ? route('client.email.refresh',absolute:false) : '' }}" data-mail-check-account="{{ $account?->id ?? '' }}" data-mail-check-action="check" data-mail-auto-check="{{ $account && !$ready ? 'true' : 'false' }}" class="client-mail">
 @include('client-email-style')
 <style>
@@ -7,19 +8,19 @@
 </style>
 
 <div class="client-mail-heading"><div><h1>{{ $groups[$group]['label'] }}</h1><p>Manage mail for your hosting account. Last verified: {{ $checkedAt ? $checkedAt->utc()->format('Y-m-d H:i:s').' UTC' : 'Not recorded' }}</p></div></div>
-<nav class="client-mail-tabs" aria-label="Email sections">@foreach($groups[$group]['tabs'] as $key=>$label)<a data-mail-page href="{{ route('client.email.index',['group'=>$group,'tab'=>$key,'account'=>$account?->id],absolute:false) }}" @if($tab===$key) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => $label])
+<nav class="client-mail-tabs" aria-label="Email sections">@foreach($groups[$group]['tabs'] as $key=>$label)<a data-mail-page href="{{ route($emailSectionRoute,['tab'=>$key,'account'=>$account?->id],absolute:false) }}" @if($tab===$key) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => $label])
 {{ $label }}</a>@endforeach</nav>
 @if($tab!=='explorer')<h2 class="client-mail-section-title">{{ $groups[$group]['tabs'][$tab] }}</h2>@endif
 @if(!in_array($tab,['webmail','explorer','queue','logs'],true))
-<form data-mail-filter method="GET" action="{{ route('client.email.index',absolute:false) }}" class="client-mail-filters"><input type="hidden" name="group" value="{{ $group }}"><input type="hidden" name="tab" value="{{ $tab }}">
+<form data-mail-filter method="GET" action="{{ route($emailSectionRoute,absolute:false) }}" class="client-mail-filters"><input type="hidden" name="tab" value="{{ $tab }}">
 @if($tab!=='statistics')<label>Search<input name="q" value="{{ $filters['q'] ?? '' }}" maxlength="120" placeholder="Mail resource or domain"></label>@endif<label>Hosting account<select name="account">@foreach($accounts as $item)<option value="{{ $item->id }}" @selected($account?->id===$item->id)>{{ $item->username }} · {{ $item->primary_domain }}</option>@endforeach</select></label>
 @if(in_array($tab,['domains','mailboxes','aliases','auto_forward','autoresponders','sending_limits','explorer'],true))<label>Status<select name="status"><option value="">All statuses</option>@foreach($resources->pluck('status')->unique()->sort() as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? '')===$status)>{{ ucfirst(str_replace('_',' ',$status)) }}</option>@endforeach</select></label>@endif
 @if($tab==='statistics')<label>Period<select name="period">@foreach(['1'=>'Last hour','6'=>'Last 6 hours','24'=>'Last 24 hours'] as $key=>$label)<option value="{{ $key }}" @selected($period===(string)$key)>{{ $label }}</option>@endforeach</select></label>
 @else<label>Entries per page<select name="per_page">@foreach([10,20,50] as $size)<option value="{{ $size }}" @selected($perPage===$size)>{{ $size }}</option>@endforeach</select></label>@endif
-<a aria-label="Reset filters" data-mail-page class="client-mail-reset" href="{{ route('client.email.index',['group'=>$group,'tab'=>$tab,'account'=>$account?->id],absolute:false) }}">Reset</a></form>
+<a aria-label="Reset filters" data-mail-page class="client-mail-reset" href="{{ route($emailSectionRoute,['tab'=>$tab,'account'=>$account?->id],absolute:false) }}">Reset</a></form>
 @endif
 @if($tab==='explorer' && $accounts->count()>1)
-<form data-mail-filter method="GET" action="{{ route('client.email.index',absolute:false) }}" class="client-mail-explorer-account"><input type="hidden" name="group" value="{{ $group }}"><input type="hidden" name="tab" value="explorer"><label>Hosting account<select name="account">@foreach($accounts as $item)<option value="{{ $item->id }}" @selected($account?->id===$item->id)>{{ $item->username }} · {{ $item->primary_domain }}</option>@endforeach</select></label></form>
+<form data-mail-filter method="GET" action="{{ route($emailSectionRoute,absolute:false) }}" class="client-mail-explorer-account"><input type="hidden" name="tab" value="explorer"><label>Hosting account<select name="account">@foreach($accounts as $item)<option value="{{ $item->id }}" @selected($account?->id===$item->id)>{{ $item->username }} · {{ $item->primary_domain }}</option>@endforeach</select></label></form>
 @endif
 @if(!$account)<p>No active hosting account is available.</p>@elseif(!$ready)<p class="client-mail-note" role="status">@if($localManagement ?? false)Checking live mail status. Local mailbox management is available while the check runs.@else Checking live mail status. Mail options will update when the check completes.@endif</p>@endif
 <div class="client-mail-toolbar">
@@ -82,8 +83,8 @@ $clientRecord = ['id'=>$row->id,'name'=>$row->name,'kind'=>$row->kind,'status'=>
 </td>@endif</tr>@empty<tr><td colspan="{{ $tab==='mailboxes' ? 4 : 6 }}">No matching mail resources.</td></tr>@endforelse</tbody></table></div></section>
 @endif
 @if(!in_array($tab,['webmail','spam','rdns','statistics','explorer'],true))<footer class="client-mail-pagination">Showing {{ $total ? ($page-1)*$perPage+1 : 0 }}–{{ min($page*$perPage,$total) }} of {{ $total }}
-@if($page>1)<a data-mail-page href="{{ route('client.email.index',array_merge($filters,['page'=>$page-1]),absolute:false) }}">Previous</a>@endif
-@if($page*$perPage<$total)<a data-mail-page href="{{ route('client.email.index',array_merge($filters,['page'=>$page+1]),absolute:false) }}">Next</a>@endif</footer>@endif
+@if($page>1)<a data-mail-page href="{{ route($emailSectionRoute,array_merge($filters,['page'=>$page-1]),absolute:false) }}">Previous</a>@endif
+@if($page*$perPage<$total)<a data-mail-page href="{{ route($emailSectionRoute,array_merge($filters,['page'=>$page+1]),absolute:false) }}">Next</a>@endif</footer>@endif
 @if($account)
 @if($tab==='explorer')
 @include('client-mail-explorer-form')

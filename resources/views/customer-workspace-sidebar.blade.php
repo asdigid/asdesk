@@ -114,8 +114,11 @@ DNS</a>
 Database Tools</a>
             </div></details>
             <details class="customer-menu-group" @if(request()->routeIs('client.email.*')) open @endif><summary title="Email" aria-label="Email">@include('customer-menu-icon', ['menuIconLabel' => 'Email Accounts'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Email') }}</span></summary><div class="customer-menu-children">
+                <a data-email-workspace="overview" href="{{ route('client.email.index',absolute:false) }}" @if(request()->routeIs('client.email.index') && !request()->query('group')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Email Overview'])
+Email Overview</a>
+                @php($emailRoutes = ['accounts' => 'client.email.account', 'protection' => 'client.email.protection', 'activity' => 'client.email.activities'])
                 @foreach(['accounts'=>'Mail Accounts','protection'=>'Protection','activity'=>'Activity'] as $key=>$label)
-                    <a data-email-workspace="{{ $key }}" href="{{ route('client.email.index',['group'=>$key],absolute:false) }}" @if(request()->routeIs('client.email.index') && request('group','accounts')===$key) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => $label])
+                    <a data-email-workspace="{{ $key }}" href="{{ route($emailRoutes[$key],absolute:false) }}" @if(request()->routeIs($emailRoutes[$key])) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => $label])
 {{ $label }}</a>
                 @endforeach
                 <a href="{{ route('client.email.follow-ups.index', absolute: false) }}" @if(request()->routeIs('client.email.follow-ups.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Follow-ups'])

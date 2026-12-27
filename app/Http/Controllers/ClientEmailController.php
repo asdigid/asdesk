@@ -39,7 +39,7 @@ class ClientEmailController extends Controller
         return $groups;
     }
 
-    public function index(Request $request): Response|JsonResponse
+    public function index(Request $request, ?string $section = null): Response|JsonResponse
     {
         $this->authorizeClient($request);
         $groups = $this->groups();
@@ -54,7 +54,21 @@ class ClientEmailController extends Controller
             'per_page' => ['nullable', Rule::in([10, 20, 50])],
             'period' => ['nullable', Rule::in(['1', '6', '24'])],
         ]);
-        $group = $filters['group'] ?? 'accounts';
+        if ($section === null && isset($filters['group'])) {
+            $legacyRoutes = ['accounts' => 'client.email.account', 'protection' => 'client.email.protection', 'activity' => 'client.email.activities'];
+            $legacyGroup = $filters['group'];
+            unset($filters['group']);
+
+            return redirect()->route($legacyRoutes[$legacyGroup], $filters);
+        }
+        if ($section === null && ! isset($filters['group'])) {
+            $accountCount = $request->user()->clientAccounts()->whereIn('status', HostingAccount::CLIENT_LOGIN_STATUSES)->count();
+
+            return response()->view('client-email-overview', compact('accountCount'))->header('Cache-Control', 'no-store, private');
+        }
+        $group = $section ?? $filters['group'] ?? 'accounts';
+        unset($filters['group']);
+        abort_unless(isset($groups[$group]), 404);
         $tab = $filters['tab'] ?? $groups[$group]['default'];
         abort_unless(isset($groups[$group]['tabs'][$tab]), 404);
         $accounts = $request->user()->clientAccounts()->whereIn('status', HostingAccount::CLIENT_LOGIN_STATUSES)->orderBy('username')->get();

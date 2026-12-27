@@ -22,9 +22,9 @@ return [
         ['Database Tools', 'client.databases.tools', []],
     ],
     'Email' => [
-        ['Mail Accounts', 'client.email.index', ['group' => 'accounts']],
-        ['Protection', 'client.email.index', ['group' => 'protection']],
-        ['Activity', 'client.email.index', ['group' => 'activity']],
+        ['Mail Accounts', 'client.email.account', []],
+        ['Protection', 'client.email.protection', []],
+        ['Activity', 'client.email.activities', []],
     ],
     'File Management' => [
         ['File System Lock', 'client.file-tools.index', ['page' => 'lock']],

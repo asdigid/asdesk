@@ -3,13 +3,13 @@
 <header><div><h3>{{ $isQueue?'Mail Queue':'Postfix Delivery Events' }}</h3><p class="client-mail-note">Last snapshot: {{ $checkedAt ? $checkedAt->utc()->format('Y-m-d H:i:s').' UTC' : 'Not collected' }}</p></div>
 @if($account)<button type="button" data-mail-refresh data-check="check" data-account="{{ $account->id }}" data-url="{{ route('client.email.refresh',absolute:false) }}">{{ $isQueue?'Refresh Queue':'Refresh Logs' }}</button>@endif</header>
 <p class="client-mail-note">{{ $isQueue?'Read-only messages whose recipients all belong to this hosting account.':'Delivery events for your mail domains only. Journal coverage may be partial.' }}</p>
-<form data-mail-filter method="GET" action="{{ route('client.email.index',absolute:false) }}" class="client-activity-filters">
-<input type="hidden" name="group" value="activity"><input type="hidden" name="tab" value="{{ $tab }}">
+<form data-mail-filter method="GET" action="{{ route('client.email.activities',absolute:false) }}" class="client-activity-filters">
+<input type="hidden" name="tab" value="{{ $tab }}">
 @if($accounts->count()>1)<label>Hosting account<select name="account">@foreach($accounts as $item)<option value="{{ $item->id }}" @selected($account?->id===$item->id)>{{ $item->username }}</option>@endforeach</select></label>@else<input type="hidden" name="account" value="{{ $account?->id }}">@endif
 <label>Exact queue ID<input name="queue_id" value="{{ $filters['queue_id'] ?? '' }}" maxlength="120" pattern="[A-Za-z0-9]*"></label>
 <label>{{ $isQueue?'Queue':'Outcome' }}<select name="status"><option value="">{{ $isQueue?'All queues':'All outcomes' }}</option>@foreach($activityOptions as $option)<option value="{{ $option }}" @selected(($filters['status'] ?? '')===$option)>{{ ucfirst($option) }}</option>@endforeach</select></label>
 <label>Entries per page<select name="per_page">@foreach([10,20,50] as $size)<option value="{{ $size }}" @selected($perPage===$size)>{{ $size }}</option>@endforeach</select></label>
-<button type="submit">Filter</button><a class="client-filter-reset" data-mail-page href="{{ route('client.email.index',['group'=>'activity','tab'=>$tab,'account'=>$account?->id],absolute:false) }}">Reset</a>
+<button type="submit">Filter</button><a class="client-filter-reset" data-mail-page href="{{ route('client.email.activities',['tab'=>$tab,'account'=>$account?->id],absolute:false) }}">Reset</a>
 </form>
 @if(!$activitySnapshot)<p class="client-mail-note" role="status">{{ $isQueue?'No queue snapshot is available. Use Refresh Queue.':'No delivery-event snapshot is available. Use Refresh Logs.' }}</p>
 @else<div class="client-activity-table"><table><thead><tr>@foreach($isQueue?['Queue ID','Queue','Arrival (UTC)','Sender','Recipients']:['Time','Domain','Outcome','Queue ID'] as $label)<th>{{ $label }}</th>@endforeach</tr></thead><tbody>
