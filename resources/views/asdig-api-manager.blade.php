@@ -38,7 +38,8 @@
                         <input id="token-name" name="name" value="{{ old('name') }}" required maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
                     </div>
                     @php($selectedProfile = old('integration_profile', 'custom'))
-                    <fieldset data-api-profile-selector>
+                    @php($selectedScopes = (array) old('scopes', $presetScopes[$selectedProfile] ?? []))
+                    <fieldset data-api-profile-selector data-profile-scopes="{{ json_encode($presetScopes, JSON_THROW_ON_ERROR) }}">
                         <legend class="text-sm font-medium">Integration preset</legend>
                         <div role="radiogroup" aria-label="Integration preset" class="mt-2 flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
                             @foreach ([
@@ -52,20 +53,18 @@
                                 </label>
                             @endforeach
                         </div>
-                        <div class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600" data-profile-panel="custom">
-                            <p>Choose individual permissions for another billing system or integration.</p>
+                        <div class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                            <p>Each preset selects its recommended permissions. Review or adjust them here before creating the token.</p>
                             <fieldset class="mt-3 space-y-2">
                                 <legend class="mb-2 font-medium text-slate-800">API permissions</legend>
                                 @foreach ($scopeOptions as $scope => $label)
                                     <label class="flex items-center gap-2 text-sm">
-                                        <input type="checkbox" name="scopes[]" value="{{ $scope }}" @checked(in_array($scope, (array) old('scopes', []), true))>
+                                        <input type="checkbox" name="scopes[]" value="{{ $scope }}" data-api-scope @checked(in_array($scope, $selectedScopes, true))>
                                         <span>{{ $label }} <code class="text-xs text-slate-600">{{ $scope }}</code></span>
                                     </label>
                                 @endforeach
                             </fieldset>
                         </div>
-                        <p class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600" data-profile-panel="whmcs" hidden>WHMCS billing lifecycle permissions: accounts, packages, usage, client login links, and operation status.</p>
-                        <p class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600" data-profile-panel="asdesk-migration" hidden>ASDesk-to-ASDesk migration permissions: list accounts, start migration preflight and staging, and read operation status.</p>
                     </fieldset>
                     <div>
                         <label for="allowed-ips" class="block text-sm font-medium">Allowed source IPs</label>
@@ -107,15 +106,24 @@
         @push('scripts')
             <script>
                 document.querySelectorAll('[data-api-profile-selector]').forEach((selector) => {
-                    const updatePanels = () => {
+                    const presets = JSON.parse(selector.dataset.profileScopes);
+                    const scopeInputs = selector.querySelectorAll('[data-api-scope]');
+                    let currentProfile = selector.querySelector('input[name="integration_profile"]:checked')?.value;
+
+                    const updateScopes = () => {
                         const selected = selector.querySelector('input[name="integration_profile"]:checked')?.value;
-                        selector.querySelectorAll('[data-profile-panel]').forEach((panel) => {
-                            panel.hidden = panel.dataset.profilePanel !== selected;
-                        });
+
+                        if (selected !== currentProfile && selected !== 'custom') {
+                            const presetScopes = presets[selected] ?? [];
+                            scopeInputs.forEach((input) => {
+                                input.checked = presetScopes.includes(input.value);
+                            });
+                        }
+
+                        currentProfile = selected;
                     };
 
-                    selector.addEventListener('change', updatePanels);
-                    updatePanels();
+                    selector.addEventListener('change', updateScopes);
                 });
             </script>
         @endpush

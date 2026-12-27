@@ -61,6 +61,10 @@ class AdminApiManagerController extends Controller
             'requireTokenCode' => (bool) PanelSecondFactor::policy()->api_tokens,
             'audit' => $audit,
             'scopeOptions' => self::SCOPES,
+            'presetScopes' => [
+                'whmcs' => self::WHMCS_SCOPES,
+                'asdesk-migration' => self::ASDESK_MIGRATION_SCOPES,
+            ],
             'issuedToken' => $issuedToken,
             'formatTime' => static fn (string $value): string => Carbon::parse($value, config('app.timezone'))
                 ->setTimezone('Asia/Jakarta')->format('d M Y H:i').' WIB',
@@ -74,7 +78,7 @@ class AdminApiManagerController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'integration_profile' => ['required', Rule::in(['custom', 'whmcs', 'asdesk-migration'])],
             'allowed_ips_text' => ['nullable', 'string', 'max:4096'],
-            'scopes' => [Rule::requiredIf($request->input('integration_profile') === 'custom'), 'array', 'list', 'min:1', 'max:14'],
+            'scopes' => ['required', 'array', 'list', 'min:1', 'max:14'],
             'scopes.*' => ['required', 'string', 'distinct', Rule::in(array_keys(self::SCOPES))],
             'expires_in' => ['required', 'integer', Rule::in([7, 30, 90])],
         ]);
@@ -86,11 +90,7 @@ class AdminApiManagerController extends Controller
             'allowed_ips' => ['array', 'max:32'],
             'allowed_ips.*' => ['required', 'ip', 'distinct'],
         ])->validate();
-        $scopes = match ($data['integration_profile']) {
-            'whmcs' => self::WHMCS_SCOPES,
-            'asdesk-migration' => self::ASDESK_MIGRATION_SCOPES,
-            default => $data['scopes'],
-        };
+        $scopes = $data['scopes'];
 
         $token = 'asdig_'.bin2hex(random_bytes(32));
         $actorId = $request->user()->getAuthIdentifier();
