@@ -1,4 +1,6 @@
-@php($emailSectionRoute = ['accounts' => 'client.email.account', 'protection' => 'client.email.protection', 'activity' => 'client.email.activities'][$group])
+@php
+$emailSectionRoute = ['accounts' => 'client.email.account', 'protection' => 'client.email.protection', 'activity' => 'client.email.activities'][$group];
+@endphp
 <div data-client-email @if($tab==='explorer') data-client-explorer @endif data-page-title="{{ $groups[$group]['label'] }}" data-email-group="{{ $group }}" data-mail-check-url="{{ $account ? route('client.email.refresh',absolute:false) : '' }}" data-mail-check-account="{{ $account?->id ?? '' }}" data-mail-check-action="check" data-mail-auto-check="{{ $account && !$ready ? 'true' : 'false' }}" class="client-mail">
 @include('client-email-style')
 <style>
