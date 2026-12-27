@@ -100,15 +100,39 @@ function formOpen(resource=null){
     function renderSearchResults(data) {
         const section = document.createElement('section');section.className = 'client-mail-search-results';
         const title = document.createElement('h3');title.textContent = (data.mailbox || 'Selected mailbox') + (data.folder ? ' · ' + data.folder : '');section.append(title);
-        const rows = Array.isArray(data.messages) ? data.messages.filter(Array.isArray).slice(0, 50) : [];
-        const summary = document.createElement('p');summary.textContent = (data.mailbox || 'Selected mailbox') + (data.folder ? ' · ' + data.folder : '') + ' · ' + rows.length + ' matching message' + (rows.length === 1 ? '' : 's');summary.setAttribute('aria-label',summary.textContent);
-        if (!rows.length) {const empty = document.createElement('p');empty.textContent = 'No messages match these filters. Try another folder, a longer date range, or fewer filters.';section.append(empty);return section;}
+        const rows = Array.isArray(data.messages) ? data.messages.slice(0, 50) : [];
+        const matches = rows.filter(Array.isArray);
+        const summary = document.createElement('p');summary.textContent = (data.mailbox || 'Selected mailbox') + (data.folder ? ' · ' + data.folder : '') + ' · ' + matches.length + ' matching message' + (matches.length === 1 ? '' : 's');summary.setAttribute('aria-label',summary.textContent);
+        if (!matches.length) {const empty = document.createElement('p');empty.textContent = 'No messages match these filters. Try another folder, a longer date range, or fewer filters.';section.append(empty);return section;}
         const wrapper = document.createElement('div');wrapper.className = 'client-mail-search-table';
         const table = document.createElement('table'), caption = document.createElement('caption'), head = document.createElement('thead'), heading = document.createElement('tr'), body = document.createElement('tbody');
         caption.textContent = 'Message metadata only · up to 50 results';table.setAttribute('aria-label',caption.textContent);
-        for (const label of ['UID', 'Received', 'Bytes', 'From', 'To', 'Subject']) {const cell = document.createElement('th');cell.scope = 'col';cell.textContent = label;heading.append(cell);}
+        for (const label of ['UID', 'Received', 'Bytes', 'From', 'To', 'Subject', 'Follow-up']) {const cell = document.createElement('th');cell.scope = 'col';cell.textContent = label;heading.append(cell);}
         head.append(heading);table.append(head);
-        for (const row of rows) {const entry = document.createElement('tr');for (let column = 0; column < 6; column++) {const cell = document.createElement('td');cell.textContent = String(row[column] ?? '—').slice(0, 500);entry.append(cell);}body.append(entry);}
+        const followUpUrl = @json(route('client.email.follow-ups.store', absolute: false));
+        for (const [index, row] of rows.entries()) {
+            if (!Array.isArray(row)) { continue; }
+            const entry = document.createElement('tr');
+            for (let column = 0; column < 6; column++) {const cell = document.createElement('td');cell.textContent = String(row[column] ?? '—').slice(0, 500);entry.append(cell);}
+            const action = document.createElement('td'), button = document.createElement('button');
+            button.type = 'button';button.className = 'customer-primary';button.textContent = 'Track follow-up';
+            button.disabled = !data.operation_id;
+            button.addEventListener('click', async () => {
+                button.disabled = true;button.textContent = 'Saving…';
+                const payload = new FormData();payload.set('operation_id', String(data.operation_id));payload.set('message_index', String(index));
+                try {
+                    const result = await json(followUpUrl, {method: 'POST', body: payload}, false);
+                    const link = document.createElement('a');link.href = result.url;link.textContent = 'View follow-up';link.setAttribute('aria-label', 'View follow-up for ' + String(row[5] ?? 'message').slice(0, 100));
+                    button.replaceWith(link);
+                } catch (error) {
+                    button.disabled = false;button.textContent = 'Retry';button.title = error.message;
+                    let status = action.querySelector('[role="status"]');
+                    if (!status) { status = document.createElement('span');status.setAttribute('role', 'status');action.append(status); }
+                    status.textContent = error.message;
+                }
+            });
+            action.append(button);entry.append(action);body.append(entry);
+        }
         table.append(body);wrapper.append(table);section.append(wrapper);return section;
     }
 

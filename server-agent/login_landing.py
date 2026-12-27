@@ -16,6 +16,7 @@ TARGET = Path('/etc/nginx/conf.d/asdesk-manage-landing.conf')
 PORT_MAP = Path('/etc/nginx/conf.d/asdesk-panel-ports-map.conf')
 MARKER = '# ASDIG login landing v1\n'
 ALLOW = '    ~^2083:/asdig-login-landing[.]js([?]|$) 0;\n'
+EMAIL_ALLOW = '    ~^2083:/client/email/(?:account|protection|activities|follow-ups)/?(?:[?]|$) 0;\n'
 
 
 def server_blocks(text):
@@ -212,6 +213,8 @@ def main():
             raise RuntimeError('Customer port map was not recognized. No files changed.')
         if ALLOW.strip() not in mapping:
             mapping = mapping[:opening.end()] + '\n' + ALLOW + mapping[opening.end():]
+        if EMAIL_ALLOW.strip() not in mapping:
+            mapping = mapping[:opening.end()] + '\n' + EMAIL_ALLOW + mapping[opening.end():]
         original[PORT_MAP] = (PORT_MAP.read_bytes(), stat.S_IMODE(PORT_MAP.stat().st_mode))
         # Check deployed routes before touching NGINX, preserving old login pages.
         verify(2083, '/login', 'data-login-landing')
