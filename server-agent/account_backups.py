@@ -119,7 +119,7 @@ def create(manager, row, spec, journal, user):
     work = manager.directory/'account-backup'
     work.mkdir(mode=0o700)
     # Read account-controlled files with the account identity, never as root.
-    capture(['/usr/sbin/runuser', '-u', spec.username, '--', '/usr/bin/tar', '--one-file-system', '--exclude=./.asdig-file-trash', '-czf', '-', '-C', str(spec.home), '.'], work/'home.tar.gz')
+    capture(['/usr/sbin/runuser', '-u', spec.username, '--', '/usr/bin/tar', '--one-file-system', '--exclude=./.asdig-file-trash', '--exclude=./.asdesk-file-trash', '-czf', '-', '-C', str(spec.home), '.'], work/'home.tar.gz')
     module_path = Path(__file__).with_name('sql_manager.py')
     agent.trusted_chain(module_path)
     loader = importlib.util.spec_from_file_location('asdig_backup_sql', module_path)

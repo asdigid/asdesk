@@ -74,6 +74,8 @@ def listing(fd):
             if len(rows) >= 2000:
                 raise ValueError('This folder has more than 2,000 visible entries.')
             try:
+                if entry.name == '.asdig' and entry.is_symlink() and os.readlink(entry.name, dir_fd=fd) == '.asdesk':
+                    continue
                 parts(entry.name)
                 info = entry.stat(follow_symlinks=False)
             except (FileNotFoundError, ValueError, UnicodeError):
@@ -394,6 +396,8 @@ def change_permissions(parent, name, mode):
 
 TRASH_ACTIONS = ('delete', 'trash_list', 'trash_restore', 'trash_purge')
 TRASH_LIMIT = 2000
+TRASH_DIRECTORY = '.asdesk-file-trash'
+LEGACY_TRASH_DIRECTORY = '.asdig-file-trash'
 
 
 def private_folder(parent, name, create=False):
@@ -408,6 +412,32 @@ def private_folder(parent, name, create=False):
         os.close(fd)
         raise ValueError('Trash storage is not private.')
     return fd
+
+
+def private_trash_folder(parent, create=False):
+    fcntl.flock(parent, fcntl.LOCK_EX)
+    try:
+        try:
+            os.stat(TRASH_DIRECTORY, dir_fd=parent, follow_symlinks=False)
+            current_exists = True
+        except FileNotFoundError:
+            current_exists = False
+        try:
+            os.stat(LEGACY_TRASH_DIRECTORY, dir_fd=parent, follow_symlinks=False)
+            legacy_exists = True
+        except FileNotFoundError:
+            legacy_exists = False
+
+        if current_exists and legacy_exists:
+            raise ValueError('Both current and legacy Trash storage exist. Ask the server administrator to merge them.')
+        if legacy_exists:
+            legacy = private_folder(parent, LEGACY_TRASH_DIRECTORY)
+            os.close(legacy)
+            os.rename(LEGACY_TRASH_DIRECTORY, TRASH_DIRECTORY, src_dir_fd=parent, dst_dir_fd=parent)
+
+        return private_folder(parent, TRASH_DIRECTORY, create)
+    finally:
+        fcntl.flock(parent, fcntl.LOCK_UN)
 
 
 def trash_operation(root, directory, request):
@@ -426,7 +456,7 @@ def trash_operation(root, directory, request):
     base = os.open(storage, DIR)
     try:
         try:
-            trash = private_folder(base, '.asdig-file-trash', create)
+            trash = private_trash_folder(base, create)
             try:
                 bucket = private_folder(trash, key, create)
             finally:

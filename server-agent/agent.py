@@ -451,6 +451,10 @@ def update(account_id, status, ssl_status, error=None, provisioned=False):
 
 def render_pool(spec):
     roots = ':'.join(dict.fromkeys([str(spec.home), str(spec.scope), '/etc/pki/tls/certs']))
+    runtime_directory = spec.home / '.asdesk'
+    legacy_runtime_directory = spec.home / '.asdig'
+    if legacy_runtime_directory.is_dir() and not legacy_runtime_directory.is_symlink() and not runtime_directory.exists():
+        runtime_directory = legacy_runtime_directory
     runtime = '' if spec.open_files is None else 'rlimit_files = '+str(spec.open_files)+'\nrequest_terminate_timeout_track_finished = yes\n'
     custom = validate_php_ini(spec.php_ini)
     memory = str(custom['memory_limit']) if custom else '128'
@@ -473,14 +477,86 @@ catch_workers_output = yes
 php_admin_flag[display_errors] = off
 php_admin_flag[log_errors] = on
 php_admin_value[memory_limit] = {memory}M
-{overrides}php_admin_value[error_log] = {spec.home}/.asdig/php-error.log
-php_admin_value[upload_tmp_dir] = {spec.home}/.asdig/tmp
-php_admin_value[sys_temp_dir] = {spec.home}/.asdig/tmp
-php_admin_value[session.save_path] = {spec.home}/.asdig/sessions
+{overrides}php_admin_value[error_log] = {runtime_directory}/php-error.log
+php_admin_value[upload_tmp_dir] = {runtime_directory}/tmp
+php_admin_value[sys_temp_dir] = {runtime_directory}/tmp
+php_admin_value[session.save_path] = {runtime_directory}/sessions
 php_admin_value[open_basedir] = {roots}
 php_admin_value[cgi.fix_pathinfo] = 0
 '''
 
+
+def ensure_runtime_storage(spec):
+    user = pwd.getpwnam(spec.username)
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    home = os.open(spec.home, directory_flags)
+    try:
+        if os.fstat(home).st_uid != user.pw_uid:
+            raise Refused('PHP runtime home is not owned by the hosting account.')
+        try:
+            legacy_info = os.stat('.asdig', dir_fd=home, follow_symlinks=False)
+        except FileNotFoundError:
+            legacy_info = None
+        try:
+            os.stat('.asdesk', dir_fd=home, follow_symlinks=False)
+            runtime_exists = True
+        except FileNotFoundError:
+            runtime_exists = False
+
+        if legacy_info is not None and stat.S_ISLNK(legacy_info.st_mode):
+            if os.readlink('.asdig', dir_fd=home) != '.asdesk' or not runtime_exists:
+                raise Refused('Legacy PHP runtime path is not the expected compatibility link.')
+        elif legacy_info is not None:
+            if not stat.S_ISDIR(legacy_info.st_mode) or legacy_info.st_uid != user.pw_uid:
+                raise Refused('Legacy PHP runtime storage is not an account-owned directory.')
+            if runtime_exists:
+                raise Refused('Both legacy and current PHP runtime directories exist; administrator review is required.')
+            os.rename('.asdig', '.asdesk', src_dir_fd=home, dst_dir_fd=home)
+            try:
+                os.symlink('.asdesk', '.asdig', dir_fd=home)
+            except OSError:
+                os.rename('.asdesk', '.asdig', src_dir_fd=home, dst_dir_fd=home)
+                raise
+
+        created_runtime = False
+        if not runtime_exists:
+            try:
+                os.mkdir('.asdesk', 0o700, dir_fd=home)
+                created_runtime = True
+            except FileExistsError:
+                pass
+        runtime = os.open('.asdesk', directory_flags, dir_fd=home)
+        try:
+            info = os.fstat(runtime)
+            if created_runtime:
+                os.fchown(runtime, user.pw_uid, user.pw_gid)
+                info = os.fstat(runtime)
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != user.pw_uid:
+                raise Refused('PHP runtime storage is not an account-owned directory.')
+            os.fchmod(runtime, 0o700)
+
+            for name in ('tmp', 'sessions'):
+                created_directory = False
+                try:
+                    os.mkdir(name, 0o700, dir_fd=runtime)
+                    created_directory = True
+                except FileExistsError:
+                    pass
+                directory = os.open(name, directory_flags, dir_fd=runtime)
+                try:
+                    info = os.fstat(directory)
+                    if created_directory:
+                        os.fchown(directory, user.pw_uid, user.pw_gid)
+                        info = os.fstat(directory)
+                    if not stat.S_ISDIR(info.st_mode) or info.st_uid != user.pw_uid:
+                        raise Refused('PHP runtime subdirectory is not an account-owned directory: '+name)
+                    os.fchmod(directory, 0o700)
+                finally:
+                    os.close(directory)
+        finally:
+            os.close(runtime)
+    finally:
+        os.close(home)
 
 def redirect_file(kind, identifier, domain):
     if kind not in ('account', 'domain') or type(identifier) is not int or identifier < 1:
@@ -1006,8 +1082,6 @@ def provision(spec, configuration, *, reuse_linux_uid=None):
         if spec.scope != spec.home:
             make_root_directory(spec.scope, 0o700)
         make_root_directory(Path(spec.document_root), 0o750)
-        for directory in (spec.home / '.asdig', spec.home / '.asdig/tmp', spec.home / '.asdig/sessions'):
-            make_root_directory(directory, 0o700)
         descriptor = os.open(spec.document_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         index = website_starter_page(spec.domain)
         create_file(Path(spec.document_root) / 'index.html', index)
@@ -1018,6 +1092,7 @@ def provision(spec, configuration, *, reuse_linux_uid=None):
                 os.chown(root, user.pw_uid, user.pw_gid)
                 for name in names:
                     os.chown(os.path.join(root, name), user.pw_uid, user.pw_gid, follow_symlinks=False)
+        ensure_runtime_storage(spec)
         for path in [spec.home] + list(Path(spec.document_root).parents):
             if path == spec.home or path == spec.scope or str(path).startswith(str(spec.scope)+'/'):
                 run(['/usr/bin/setfacl', '-m', 'u:nginx:--x', str(path)])
@@ -1078,7 +1153,8 @@ def recovery_plan(spec, row, journal):
             raise Refused('Active configuration already exists; refusing to overwrite: '+str(active))
         failed = Path(str(active)+'.failed')
         root_owned(failed)
-        if failed.read_text() != expected:
+        legacy_expected = expected.replace(str(spec.home)+'/.asdesk/', str(spec.home)+'/.asdig/')
+        if failed.read_text() not in (expected, legacy_expected):
             raise Refused('Preserved configuration differs from the validated template: '+str(failed))
     return {'action': 'recover', 'account_id': spec.account_id, 'username': spec.username, 'domain': spec.domain, 'website_path': spec.document_root, 'changes': ['restore validated PHP-FPM and Nginx configurations', 'wait for readiness and verify PHP identity', 'attempt requested SSL'], 'preserved': ['Linux user', 'home and website files', 'existing account settings']}
 
@@ -1103,6 +1179,7 @@ def recover(spec, configuration, journal):
             run(['/usr/bin/setfacl', '-m', 'u:nginx:r--', '/proc/'+str(os.getpid())+'/fd/'+str(stream.fileno())])
         update(spec.account_id, 'provisioning', 'pending' if spec.ssl_requested else 'not_requested')
         journal['stage'] = 'recovering website and PHP'; save_state(spec.account_id, journal)
+        ensure_runtime_storage(spec)
         create_file(spec.pool_file, render_pool(spec))
         create_file(spec.site_file, render_nginx(spec))
         reload_configs(spec)

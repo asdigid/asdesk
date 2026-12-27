@@ -137,7 +137,9 @@ def edit(manager, row, spec, journal, tls, changes):
             raise ValueError('Reactivate the account before changing its document root.')
     new = agent.validate_spec(proposed, manager.configuration)
     if spec.ssl_requested and not new.ssl_requested: raise ValueError('SSL cannot be disabled through account editing.')
-    runtime_changed = agent.render_pool(new) != agent.render_pool(spec)
+    legacy_runtime_directory = spec.home / '.asdig'
+    legacy_runtime_needs_migration = legacy_runtime_directory.is_dir() and not legacy_runtime_directory.is_symlink()
+    runtime_changed = agent.render_pool(new) != agent.render_pool(spec) or legacy_runtime_needs_migration
     shell_changed = new.ssh_enabled != spec.ssh_enabled
     if row['status'] == 'suspended' and (runtime_changed or shell_changed or new.ssl_requested != spec.ssl_requested or changes['hosting_package_id'] != row.get('hosting_package_id')):
         raise ValueError('Reactivate the account before changing package, PHP, SSH or SSL.')
@@ -163,6 +165,7 @@ def edit(manager, row, spec, journal, tls, changes):
         if runtime_changed:
             runtime_applied = True
             manager.progress('php')
+            agent.ensure_runtime_storage(spec)
             if switched: agent.create_file(new.pool_file, agent.render_pool(new))
             else: manager.replace(spec.pool_file, agent.render_pool(new))
         if switched or root_changed:
