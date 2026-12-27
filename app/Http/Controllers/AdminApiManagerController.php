@@ -37,6 +37,10 @@ class AdminApiManagerController extends Controller
         'packages:read', 'usage:read', 'sessions:create', 'operations:read',
     ];
 
+    public const ASDESK_MIGRATION_SCOPES = [
+        'accounts:read', 'migrations:create', 'migrations:read', 'operations:read',
+    ];
+
     public function index(?string $issuedToken = null): Response
     {
         $page = route('admin.asdig-settings.index', ['section' => 'api-manager'], absolute: false);
@@ -68,7 +72,7 @@ class AdminApiManagerController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
-            'integration_profile' => ['required', Rule::in(['custom', 'whmcs'])],
+            'integration_profile' => ['required', Rule::in(['custom', 'whmcs', 'asdesk-migration'])],
             'allowed_ips_text' => ['nullable', 'string', 'max:4096'],
             'scopes' => [Rule::requiredIf($request->input('integration_profile') === 'custom'), 'array', 'list', 'min:1', 'max:14'],
             'scopes.*' => ['required', 'string', 'distinct', Rule::in(array_keys(self::SCOPES))],
@@ -82,7 +86,11 @@ class AdminApiManagerController extends Controller
             'allowed_ips' => ['array', 'max:32'],
             'allowed_ips.*' => ['required', 'ip', 'distinct'],
         ])->validate();
-        $scopes = $data['integration_profile'] === 'whmcs' ? self::WHMCS_SCOPES : $data['scopes'];
+        $scopes = match ($data['integration_profile']) {
+            'whmcs' => self::WHMCS_SCOPES,
+            'asdesk-migration' => self::ASDESK_MIGRATION_SCOPES,
+            default => $data['scopes'],
+        };
 
         $token = 'asdig_'.bin2hex(random_bytes(32));
         $actorId = $request->user()->getAuthIdentifier();

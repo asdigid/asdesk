@@ -37,23 +37,35 @@
                         <label for="token-name" class="block text-sm font-medium">Token name</label>
                         <input id="token-name" name="name" value="{{ old('name') }}" required maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
                     </div>
-                    <div>
-                        <label for="integration-profile" class="block text-sm font-medium">Integration profile</label>
-                        <select id="integration-profile" name="integration_profile" class="mt-1 rounded-lg border border-slate-300 px-3 py-2">
-                            <option value="custom" @selected(old('integration_profile', 'custom') === 'custom')>Other billing system · choose scopes</option>
-                            <option value="whmcs" @selected(old('integration_profile') === 'whmcs')>WHMCS · billing account lifecycle</option>
-                        </select>
-                        <p class="mt-1 text-xs text-slate-600">WHMCS automatically receives the standard account, usage, and operation scopes. For other billing systems, select permissions below; both use the same JSON contract.</p>
-                    </div>
-                    <fieldset class="space-y-2">
-                        <legend class="mb-1 text-sm font-medium">API permissions</legend>
-                        <p class="mb-2 text-xs text-slate-600">Selections apply to the custom profile. The WHMCS profile uses the standard billing scope set.</p>
-                        @foreach ($scopeOptions as $scope => $label)
-                            <label class="flex items-center gap-2 text-sm">
-                                <input type="checkbox" name="scopes[]" value="{{ $scope }}" @checked(in_array($scope, (array) old('scopes', []), true))>
-                                <span>{{ $label }} <code class="text-xs text-slate-600">{{ $scope }}</code></span>
-                            </label>
-                        @endforeach
+                    @php($selectedProfile = old('integration_profile', 'custom'))
+                    <fieldset data-api-profile-selector>
+                        <legend class="text-sm font-medium">Integration preset</legend>
+                        <div role="radiogroup" aria-label="Integration preset" class="mt-2 flex flex-wrap gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                            @foreach ([
+                                'custom' => 'Custom',
+                                'whmcs' => 'WHMCS',
+                                'asdesk-migration' => 'ASDesk Migration',
+                            ] as $profile => $label)
+                                <label class="cursor-pointer">
+                                    <input class="peer sr-only" type="radio" name="integration_profile" value="{{ $profile }}" @checked($selectedProfile === $profile)>
+                                    <span class="inline-flex min-h-10 items-center rounded-md border border-transparent px-4 py-2 text-sm font-medium text-slate-600 transition peer-checked:border-blue-200 peer-checked:bg-white peer-checked:text-blue-800 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500">{{ $label }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <div class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600" data-profile-panel="custom">
+                            <p>Choose individual permissions for another billing system or integration.</p>
+                            <fieldset class="mt-3 space-y-2">
+                                <legend class="mb-2 font-medium text-slate-800">API permissions</legend>
+                                @foreach ($scopeOptions as $scope => $label)
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <input type="checkbox" name="scopes[]" value="{{ $scope }}" @checked(in_array($scope, (array) old('scopes', []), true))>
+                                        <span>{{ $label }} <code class="text-xs text-slate-600">{{ $scope }}</code></span>
+                                    </label>
+                                @endforeach
+                            </fieldset>
+                        </div>
+                        <p class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600" data-profile-panel="whmcs" hidden>WHMCS billing lifecycle permissions: accounts, packages, usage, client login links, and operation status.</p>
+                        <p class="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600" data-profile-panel="asdesk-migration" hidden>ASDesk-to-ASDesk migration permissions: list accounts, start migration preflight and staging, and read operation status.</p>
                     </fieldset>
                     <div>
                         <label for="allowed-ips" class="block text-sm font-medium">Allowed source IPs</label>
@@ -92,6 +104,22 @@
             </section>
         </div>
 
+        @push('scripts')
+            <script>
+                document.querySelectorAll('[data-api-profile-selector]').forEach((selector) => {
+                    const updatePanels = () => {
+                        const selected = selector.querySelector('input[name="integration_profile"]:checked')?.value;
+                        selector.querySelectorAll('[data-profile-panel]').forEach((panel) => {
+                            panel.hidden = panel.dataset.profilePanel !== selected;
+                        });
+                    };
+
+                    selector.addEventListener('change', updatePanels);
+                    updatePanels();
+                });
+            </script>
+        @endpush
+
         <section class="rounded-xl border border-slate-200 bg-white p-5">
             <h2 class="mb-3 text-lg font-semibold">Tokens</h2>
             <div class="overflow-x-auto">
@@ -101,7 +129,7 @@
                         @forelse ($tokens as $token)
                             @php($status = $token->revoked_at !== null ? 'Revoked' : (\Illuminate\Support\Carbon::parse($token->expires_at)->lte(now()) ? 'Expired' : 'Active'))
                             <tr class="border-b border-slate-100">
-                                <td class="p-2 font-medium">{{ $token->name }}<br><code class="text-xs text-slate-500">{{ $token->prefix }}…</code><br><span class="text-xs text-slate-500">{{ strtoupper($token->integration_profile) }}</span></td>
+                                <td class="p-2 font-medium">{{ $token->name }}<br><code class="text-xs text-slate-500">{{ $token->prefix }}…</code><br><span class="text-xs text-slate-500">{{ match ($token->integration_profile) { 'whmcs' => 'WHMCS', 'asdesk-migration' => 'ASDesk Migration', default => 'Custom' } }}</span></td>
                                 <td class="p-2">{{ $token->owner_name ?? 'Deleted user' }}</td>
                                 <td class="p-2">{{ implode(', ', json_decode($token->scopes, true, flags: JSON_THROW_ON_ERROR)) }}<br><span class="text-xs text-slate-500">Origins: {{ $token->allowed_ips ? implode(', ', json_decode($token->allowed_ips, true, flags: JSON_THROW_ON_ERROR)) : 'any IP' }}</span></td>
                                 <td class="p-2">{{ $formatTime($token->expires_at) }}</td>
