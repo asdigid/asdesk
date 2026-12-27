@@ -229,9 +229,9 @@ return [
         ],
     ],
     'asdig-server-migration' => [
-        'label' => 'ASDesk Server Migration',
+        'sidebar_parent' => 'migration',
+        'label' => 'ASDesk Migration',
         'route' => 'admin.asdig-server-migration.index',
-        'icon' => 'M4 7h16M4 12h16M4 17h16M7 4v16m10-16v16',
         'matches' => ['admin.asdig-server-migration.*'],
     ],
     'services' => [
