@@ -229,14 +229,9 @@ return [
         ],
     ],
     'asdig-server-migration' => [
-        'sidebar_parent' => 'migration',
-        'label' => 'ASDesk Migration',
+        'label' => 'ASDesk Server Migration',
         'route' => 'admin.asdig-server-migration.index',
         'matches' => ['admin.asdig-server-migration.*'],
-        'items' => [
-            ['label' => 'Account Migration', 'route' => 'admin.asdig-server-migration.index', 'matches' => ['admin.asdig-server-migration.*']],
-            ['label' => 'Server Migration'],
-        ],
     ],
     'services' => [
         'sidebar_label' => 'Server Operations', 'sidebar_children' => true,
