@@ -11,7 +11,7 @@
 @endforeach
 
 <section class="mb-4 rounded-xl border border-slate-200 bg-white p-5">
-    <h2 class="font-semibold">Your authenticator</h2>
+    <h2 class="font-semibold">Administrator authenticator</h2>
     @if ($enrolled)
         <p class="mt-2 text-sm">Enrolled</p>
         <a class="mt-2 inline-block text-sm text-blue-700" href="{{ route('admin.mfa.challenge', ['settings' => 1], absolute: false) }}">Verify authenticator</a>
@@ -21,24 +21,33 @@
             @csrf
             <input type="hidden" name="action" value="setup">
             <label class="block text-sm">Current password
-                <input name="current_password" type="password" required autocomplete="current-password" class="block rounded border border-slate-300 p-2">
+                <input name="current_password" type="password" required autocomplete="current-password" class="mt-1 block w-full max-w-2xl rounded border border-slate-300 p-2">
             </label>
             <button class="rounded bg-blue-700 px-3 py-2 text-sm text-white">{{ $enrolled ? 'Replace authenticator' : 'Set up authenticator' }}</button>
         </form>
     @endif
-    <p class="mt-3 text-sm text-slate-600">File Manager Server mode uses this same authenticator. Turning off Server Mode 2FA leaves the password unlock and selected duration in place.</p>
+    <p class="mt-3 text-sm text-slate-600">Server Mode uses this authenticator when an administrator unlocks file management. Turning off that requirement keeps password unlock and the selected duration in place.</p>
 </section>
 
 <section class="rounded-xl border border-slate-200 bg-white p-5">
-    <h2 class="font-semibold">Require two-factor authentication</h2>
-    <p class="mt-2 text-sm text-slate-600">Every active administrator must enroll before a policy can be enabled. Use Verify authenticator before saving security settings. Web Terminal verification is valid for 10 minutes.</p>
+    <h2 class="font-semibold">Two-factor requirements</h2>
+    <p class="mt-2 text-sm text-slate-600">Use Verify authenticator before saving security settings. Every active administrator must enroll before an administrator requirement can be enabled. Web Terminal verification lasts 10 minutes.</p>
     <form method="post" action="{{ route('admin.mfa.policy', absolute: false) }}" class="mt-3 space-y-3">
         @csrf
-        <label class="block text-sm"><input type="checkbox" name="client_authenticator_enabled" value="1" @checked($policy->client_authenticator_enabled ?? true) data-client-authenticator-toggle> Allow clients to use an authenticator</label>
-        <p class="text-sm text-slate-600">When off, client authenticator enrollment and prompts are paused. Saved client enrollments are retained.</p>
-        @foreach (['admin_login' => 'Admin Login', 'admin_files' => 'Admin File Manager', 'client_files' => 'Client File Manager', 'server_mode' => 'Server Mode 2FA', 'web_terminal' => 'Web Terminal 2FA', 'api_tokens' => 'API Token Creation 2FA'] as $key => $label)
-            <label class="block text-sm"><input type="checkbox" name="{{ $key }}" value="1" @checked($policy->{$key} ?? false) @if ($key === 'client_files') data-client-files-requirement @disabled(! ($policy->client_authenticator_enabled ?? true)) @endif> {{ $label }}</label>
-        @endforeach
+        <fieldset class="space-y-3 rounded-lg border border-slate-200 p-4">
+            <legend class="px-1 font-medium">Client access</legend>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="client_authenticator_enabled" value="1" @checked($policy->client_authenticator_enabled ?? true) data-client-authenticator-toggle><span>Allow clients to use an authenticator</span></label>
+            <p class="text-sm text-slate-600">When off, client enrollment and prompts are paused. Saved client enrollments are retained.</p>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="client_files" value="1" @checked($policy->client_files ?? false) data-client-files-requirement @disabled(! ($policy->client_authenticator_enabled ?? true))><span>Require it for Client File Manager</span></label>
+        </fieldset>
+        <fieldset class="space-y-3 rounded-lg border border-slate-200 p-4">
+            <legend class="px-1 font-medium">Administrator access</legend>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="admin_login" value="1" @checked($policy->admin_login ?? false)><span>Require it after administrator sign-in at <code>/admin/login</code></span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="admin_files" value="1" @checked($policy->admin_files ?? false)><span>Require it for Admin File Manager</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="server_mode" value="1" @checked($policy->server_mode ?? false)><span>Require it when unlocking Server Mode</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="web_terminal" value="1" @checked($policy->web_terminal ?? false)><span>Require it for Web Terminal access</span></label>
+            <label class="flex items-start gap-2 text-sm"><input class="mt-1" type="checkbox" name="api_tokens" value="1" @checked($policy->api_tokens ?? false)><span>Require it to create API tokens</span></label>
+        </fieldset>
         @if (property_exists($policy, 'server_mode_duration_minutes'))
             <label class="block text-sm">Default Server mode duration
                 <select name="server_mode_duration_minutes" class="mt-1 block rounded border border-slate-300 p-2">
@@ -50,7 +59,7 @@
             </label>
         @endif
         <label class="block text-sm">Current password
-            <input name="current_password" type="password" required autocomplete="current-password" class="block rounded border border-slate-300 p-2">
+            <input name="current_password" type="password" required autocomplete="current-password" class="mt-1 block w-full max-w-2xl rounded border border-slate-300 p-2">
         </label>
         <button class="rounded bg-blue-700 px-3 py-2 text-sm text-white">Save policy</button>
     </form>
