@@ -3,7 +3,7 @@
 'use strict';
 const root=document.getElementById('cm-root'),base=root.dataset.base;let page=root.dataset.page,tab=page,historyData=null;
 const workspaceEndpoint=root.dataset.workspaceEndpoint;
-const workspacePath=value=>({disk:'file-management/disk-usage',sftp:'file-management/sftp-accounts',protection:'security-center/directory-protection',backup:'backup',restore:'backup/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
+const workspacePath=value=>({disk:'files/disk-usage',sftp:'files/sftp',protection:'security-center/directory-protection',backup:'backup',restore:'backup/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
 const backupRead=(mode,id)=>workspaceEndpoint?workspaceEndpoint+'?'+new URLSearchParams({read:mode,account:id}):base+'/'+workspacePath(mode)+'/data?account='+encodeURIComponent(id);
 const backupProgress=id=>workspaceEndpoint?workspaceEndpoint+'?progress='+id:base+'/backup/operations/'+id;
 const backupDownload=id=>workspaceEndpoint?workspaceEndpoint+'?download='+id:base+'/backup/backups/'+id+'/download';

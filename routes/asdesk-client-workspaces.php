@@ -6,8 +6,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('client')->name('client.')->middleware(['auth', 'auth.session', RespectPanelMaintenance::class])->group(function (): void {
     $workspaces = [
-        ['path' => 'file-management/disk-usage', 'name' => 'file-management.disk-usage', 'page' => 'disk'],
-        ['path' => 'file-management/sftp-accounts', 'name' => 'file-management.sftp-accounts', 'page' => 'sftp', 'writable' => true],
+        ['path' => 'files/disk-usage', 'name' => 'file-management.disk-usage', 'page' => 'disk'],
+        ['path' => 'files/sftp', 'name' => 'file-management.sftp-accounts', 'page' => 'sftp', 'writable' => true],
+        ['path' => 'file-management/disk-usage', 'name' => 'file-management.legacy.disk-usage', 'page' => 'disk'],
+        ['path' => 'file-management/sftp-accounts', 'name' => 'file-management.legacy.sftp-accounts', 'page' => 'sftp', 'writable' => true],
         ['path' => 'security-center/directory-protection', 'name' => 'security-center.directory-protection', 'page' => 'protection', 'writable' => true],
         ['path' => 'backup-restore', 'name' => 'backup-restore', 'page' => 'backup', 'writable' => true],
         ['path' => 'backup-restore/restore', 'name' => 'backup-restore.restore', 'page' => 'restore', 'writable' => true],

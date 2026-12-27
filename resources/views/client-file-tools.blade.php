@@ -26,7 +26,8 @@
 @php($titles=['lock'=>'File System Lock','scan'=>'Antivirus Scan','ftp'=>'FTP Accounts','logs'=>'Log Viewer','repair'=>'Fix Permissions'])
 @include('customer-client-header',['clientPageTitle'=>$titles[$page]])
 <div class="customer-page-heading"><h1>{{ $titles[$page] }}</h1></div>
-<div id="cft-root" data-page="{{ $page }}" data-base="{{ url('/client/file-tools/'.$page.'/data') }}" data-token="{{ csrf_token() }}">
+@php($workspacePaths = ['lock' => '/client/files/lock', 'scan' => '/client/files/scan', 'ftp' => '/client/files/ftp', 'logs' => '/client/files/logs', 'repair' => '/client/files/fix-permission'])
+<div id="cft-root" data-page="{{ $page }}" data-base="{{ url($workspacePaths[$page].'/data') }}" data-token="{{ csrf_token() }}">
 <section class="cft-account-toolbar"><label>Hosting account<select id="cft-account"><option value="">Choose account</option>@foreach($accounts as $account)<option value="{{ $account->id }}">{{ $account->username }} · {{ $account->primary_domain }}</option>@endforeach</select></label><button type="button" id="cft-refresh">Refresh</button><div class="cft-status-group"><span>Status:</span><span id="cft-status" data-state="idle" role="status" aria-live="polite"><span id="cft-status-text">Choose a hosting account</span></span></div></section>
 <div id="cft-content" hidden>
 <section><div class="{{ $page === 'logs' ? 'cft-log-controls' : 'cft-grid' }}"><label>Website<select id="cft-site"></select></label>

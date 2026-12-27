@@ -2,8 +2,7 @@
 (() => {
 'use strict';
 const root=document.getElementById('cm-root'), page=root.dataset.page, base=root.dataset.base;
-const workspacePath=value=>({disk:'file-management/disk-usage',sftp:'file-management/sftp-accounts',protection:'security-center/directory-protection',backup:'backup-restore',restore:'backup-restore/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
-const operationPath=id=>base+'/backup-restore/operations/'+id;
+const workspacePath=value=>({disk:'files/disk-usage',sftp:'files/sftp',protection:'security-center/directory-protection',backup:'backup',restore:'backup/restore',cron:'scheduled-tasks','ssh-keys':'security-center/ssh-keys',shell:'security-center/shell-access'})[value]||value;
 const dialogs=[...root.querySelectorAll('[data-client-management-dialog]')];
 document.querySelectorAll('body > [data-client-management-dialog]').forEach(dialog=>dialog.remove());
 const q=s=>root.querySelector(s)||dialogs.find(dialog=>dialog.matches(s))||dialogs.map(dialog=>dialog.querySelector(s)).find(Boolean), account=q('#cm-account'), content=q('#cm-content'), status=q('#cm-status');
@@ -46,7 +45,7 @@ async function submit(body){
 function renderHistory(data){
  table(q('#cm-history'),['ID','Action','Status','Created','Actions'],data.operations.map(row=>{
   const actions=el('div');actions.append(action('Progress',()=>watch(row.id)));
-  if(row.downloadable){const a=el('a','Download');a.href=base+'/backup-restore/backups/'+row.id+'/download';actions.append(a);}
+  if(row.downloadable){const a=el('a','Download');a.href=base+'/backups/'+row.id+'/download';actions.append(a);}
   if(page==='restore'&&row.action==='restore_review'&&row.status==='succeeded')actions.append(action('Open review',()=>openReview(row.id)));
   return [row.id,row.action.replaceAll('_',' '),row.status,row.created_at?new Date(row.created_at).toLocaleString():'',actions];
  }));
@@ -105,7 +104,7 @@ async function load(){
 async function openReview(id){
  const selected=account.value;
  try{
-  const data=await request(operationPath(id));if(selected!==account.value)return;
+  const data=await request(base+'/operations/'+id);if(selected!==account.value)return;
   if(data.action!=='restore_review'||data.status!=='succeeded')throw Error('Review is not completed.');
   reviewId=id;
   const target=q('#cm-review-contents');
@@ -127,7 +126,7 @@ function watch(id){
  if(!dialog.open)dialog.showModal();
  async function poll(){
   try{
-   const data=await request(operationPath(id));if(selected!==account.value||token!==pollGeneration)return;
+   const data=await request(base+'/operations/'+id);if(selected!==account.value||token!==pollGeneration)return;
    dialog.querySelector('[data-progress-message]').textContent=data.message;
    dialog.querySelector('[data-progress-details]').textContent='Operation #'+id+'\nAction: '+data.action+'\nStage: '+data.stage+'\nStatus: '+data.status;
    if(['succeeded','failed'].includes(data.status)){

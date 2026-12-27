@@ -122,16 +122,16 @@ Database Tools</a>
 {{ \App\AdminAppearance::text('Follow-ups') }}</a>
             </div></details>
             <details class="customer-menu-group" @if(request()->routeIs('client.files.*') || request()->routeIs('client.file-tools.*') || request()->routeIs('client.file-management.*')) open @endif><summary title="File Management" aria-label="File Management">@include('customer-menu-icon', ['menuIconLabel' => 'File Management'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('File Management') }}</span></summary><div class="customer-menu-children">
-                <a href="{{ route('client.file-tools.index',['page'=>'lock'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='lock') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'File System Lock'])File System Lock</a>
-                <a href="{{ route('client.file-tools.index',['page'=>'scan'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='scan') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Antivirus Scan'])Antivirus Scan</a>
+                <a href="{{ route('client.file-tools.lock.index', absolute: false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='lock') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'File System Lock'])File System Lock</a>
+                <a href="{{ route('client.file-tools.scan.index', absolute: false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='scan') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Antivirus Scan'])Antivirus Scan</a>
                 <a href="{{ route('client.files.index',absolute:false) }}" @if(request()->routeIs('client.files.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'File Manager'])
 File Manager</a>
-                <a href="{{ route('client.file-tools.index',['page'=>'ftp'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='ftp') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'FTP Accounts'])FTP Accounts</a>
+                <a href="{{ route('client.file-tools.ftp.index', absolute: false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='ftp') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'FTP Accounts'])FTP Accounts</a>
                 <a href="{{ route('client.file-management.sftp-accounts.index', absolute: false) }}" @if(request()->routeIs('client.file-management.sftp-accounts.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'SFTP Accounts'])SFTP Accounts</a>
                 
                 <a href="{{ route('client.file-management.disk-usage.index', absolute: false) }}" @if(request()->routeIs('client.file-management.disk-usage.*')) aria-current="page" @endif>@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Disk Usage'])Disk Usage</a>
-                <a href="{{ route('client.file-tools.index',['page'=>'logs'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='logs') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Log Viewer'])Log Viewer</a>
-                <a href="{{ route('client.file-tools.index',['page'=>'repair'],absolute:false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='repair') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Fix Permissions'])Fix Permissions</a>
+                <a href="{{ route('client.file-tools.logs.index', absolute: false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='logs') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Log Viewer'])Log Viewer</a>
+                <a href="{{ route('client.file-tools.repair.index', absolute: false) }}" @if(request()->routeIs('client.file-tools.*') && request()->route('page')==='repair') aria-current="page" @endif>@include('customer-secondary-menu-icon',['secondaryIconLabel'=>'Fix Permissions'])Fix Permissions</a>
             </div></details>
             <a href="{{ route('client.backup.index', absolute: false) }}" @if(request()->routeIs('client.backup.*')) aria-current="page" @endif>@include('customer-menu-icon',['menuIconLabel'=>'Backup & Restore'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Backup & Restore') }}</span></a>
             <a href="{{ route('client.scheduled-tasks.index', absolute: false) }}" @if(request()->routeIs('client.scheduled-tasks.*')) aria-current="page" @endif>
@@ -145,29 +145,6 @@ File Manager</a>
                         @include('customer-secondary-menu-icon', ['secondaryIconLabel' => $securityLabel]){{ $securityLabel }}
                     </a>
                 @endforeach
-            </div></details>
-            <details class="customer-menu-group"><summary title="Addons" aria-label="Addons">@include('customer-menu-icon', ['menuIconLabel' => 'Addons'])<span class="customer-menu-label">{{ \App\AdminAppearance::text('Addons') }}</span></summary><div class="customer-menu-children">
-                @php($appFeatures = \App\PanelFeatureSettings::current())
-                @if ($appFeatures['script_installer_enabled'] ?? false)
-                    <a href="{{ route('client.scripts.index', absolute: false) }}" @if(request()->routeIs('client.scripts.*')) aria-current="page" @endif>
-                        @include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Scripts']) Script Installer
-                    </a>
-                @endif
-                @if ($appFeatures['site_builder_enabled'] ?? false)
-                    <span class="customer-planned-item" aria-disabled="true">@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Site.pro Website Builder'])
-                    <span>Site Builder</span><small>Next phase</small></span>
-                @endif
-
-                @if ($appFeatures['git_manager_enabled'] ?? false)
-                    <span class="customer-planned-item" aria-disabled="true">@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Git Manager'])
-                    <span>Git Manager</span><small>Next phase</small></span>
-                @endif
-                <span class="customer-planned-item" aria-disabled="true">@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Cloudflare'])
-<span>Cloudflare</span><small>Planned</small></span>
-                <span class="customer-planned-item" aria-disabled="true">@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Node.js Apps'])
-<span>Node.js Apps</span><small>Planned</small></span>
-                <span class="customer-planned-item" aria-disabled="true">@include('customer-secondary-menu-icon', ['secondaryIconLabel' => 'Tomcat Manager'])
-<span>Tomcat Manager</span><small>Planned</small></span>
             </div></details>
             <a href="{{ route('client.settings.index',absolute:false) }}" @if(request()->routeIs('client.settings.*') && !in_array(request()->query('view'), ['documentation', 'troubleshooting', 'support', 'about'], true)) aria-current="page" @endif>
                 @include('customer-menu-icon', ['menuIconLabel' => 'Account Settings'])
