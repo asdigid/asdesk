@@ -213,18 +213,30 @@ return [
         'label' => 'CWP Migration',
         'route' => 'admin.migration.cwp',
         'matches' => ['admin.cwp-migration.*', 'admin.migration.cwp', 'admin.migration.cwp.guide'],
+        'items' => [
+            ['label' => 'Account Migration', 'route' => 'admin.migration.cwp', 'matches' => ['admin.cwp-migration.*', 'admin.migration.cwp', 'admin.migration.cwp.guide']],
+            ['label' => 'Server Migration'],
+        ],
     ],
     'cpanel-migration' => [
         'sidebar_parent' => 'migration',
         'label' => 'cPanel Migration',
         'route' => 'admin.migration.cpanel',
-        'matches' => ['admin.migration.cpanel'],
+        'matches' => ['admin.migration.cpanel*'],
+        'items' => [
+            ['label' => 'Account Migration', 'route' => 'admin.migration.cpanel', 'matches' => ['admin.migration.cpanel*']],
+            ['label' => 'Server Migration'],
+        ],
     ],
     'asdig-server-migration' => [
         'sidebar_parent' => 'migration',
-        'label' => 'ASDesk Server Migration',
+        'label' => 'ASDesk Migration',
         'route' => 'admin.asdig-server-migration.index',
         'matches' => ['admin.asdig-server-migration.*'],
+        'items' => [
+            ['label' => 'Account Migration', 'route' => 'admin.asdig-server-migration.index', 'matches' => ['admin.asdig-server-migration.*']],
+            ['label' => 'Server Migration'],
+        ],
     ],
     'services' => [
         'sidebar_label' => 'Server Operations', 'sidebar_children' => true,

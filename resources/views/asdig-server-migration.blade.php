@@ -1,11 +1,11 @@
 @extends('admin-layout')
 
-@section('title', 'ASDesk Server Migration')
+@section('title', 'ASDesk Account Migration')
 
 @section('content')
     <div class="space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-2xl font-semibold">ASDesk Server Migration</h1>
+            <h1 class="text-2xl font-semibold">ASDesk Account Migration</h1>
             <a href="{{ route('admin.backup-restore.index', absolute: false) }}" class="text-sm font-medium text-blue-700">Restore Backup</a>
         </div>
 
