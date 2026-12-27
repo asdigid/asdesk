@@ -17,6 +17,11 @@ final class PanelSecondFactor
             ?? throw new \RuntimeException('ASDIG two-factor policy is missing.');
     }
 
+    public static function clientAuthenticatorAvailable(): bool
+    {
+        return (bool) (self::policy()->client_authenticator_enabled ?? true);
+    }
+
     public static function grant(Request $request, User $user, string $key = 'panel_mfa'): void
     {
         $request->session()->put($key, [

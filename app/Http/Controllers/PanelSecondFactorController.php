@@ -112,26 +112,29 @@ class PanelSecondFactorController extends Controller
             'current_password' => ['required', 'string', 'max:1024', 'current_password'],
             'server_mode_duration_minutes' => ['sometimes', 'required', 'integer', Rule::in(PanelSecondFactor::SERVER_MODE_DURATIONS)],
         ]);
-        $policy = [
+        $requirements = [
             'admin_login' => $request->boolean('admin_login'),
             'admin_files' => $request->boolean('admin_files'),
-            'client_files' => $request->boolean('client_files'),
+            'client_files' => $request->boolean('client_authenticator_enabled') && $request->boolean('client_files'),
             'server_mode' => $request->boolean('server_mode'),
             'web_terminal' => $request->boolean('web_terminal'),
             'api_tokens' => $request->boolean('api_tokens'),
         ];
+        $policy = $requirements + [
+            'client_authenticator_enabled' => $request->boolean('client_authenticator_enabled'),
+        ];
 
-        DB::transaction(function () use ($request, $policy, $validated): void {
+        DB::transaction(function () use ($request, $policy, $requirements, $validated): void {
             $current = DB::table('asdig_mfa_policy')->lockForUpdate()->find(1);
             abort_unless($current, 503);
             $actor = User::query()->lockForUpdate()->findOrFail($request->user()->id);
             abort_unless($actor->can('accessAdmin', User::class)
                 && $actor->getAuthPassword() === $request->user()->getAuthPassword(), 403);
-            if (($actor->client_totp_secret || in_array(true, $policy, true))
+            if (($actor->client_totp_secret || in_array(true, $requirements, true))
                 && ! PanelSecondFactor::verified($request, $actor, recent: true, key: 'security_settings_mfa')) {
                 throw ValidationException::withMessages(['policy' => 'Verify your authenticator again before changing the policy.']);
             }
-            if (in_array(true, $policy, true) && User::query()
+            if (in_array(true, $requirements, true) && User::query()
                 ->where('is_admin', true)->where('is_active', true)->whereNull('client_totp_secret')->exists()) {
                 throw ValidationException::withMessages(['policy' => 'Every active administrator must enroll before administrator 2FA can be required.']);
             }

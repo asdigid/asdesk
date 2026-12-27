@@ -24,7 +24,8 @@ class RequirePanelSecondFactor
 
         $policy = PanelSecondFactor::policy();
         $loginRequired = $admin && $policy->admin_login && ! PanelSecondFactor::verified($request, $user);
-        $filesRequired = $files && ($admin ? $policy->admin_files : $policy->client_files)
+        $clientFilesRequireSecondFactor = ($policy->client_authenticator_enabled ?? true) && $policy->client_files;
+        $filesRequired = $files && ($admin ? $policy->admin_files : $clientFilesRequireSecondFactor)
             && ! PanelSecondFactor::verified($request, $user, recent: true);
 
         if (! $loginRequired && ! $filesRequired) {

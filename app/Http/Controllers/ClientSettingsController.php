@@ -67,6 +67,7 @@ class ClientSettingsController extends Controller
         return response()->view('client-settings', ['settingsUser' => $user, 'sessions' => $sessions,
             'loginEvents' => DB::table('client_login_events')->where('user_id', $user->id)->latest('id')->limit(20)->get(['ip_address', 'user_agent', 'created_at']),
             'challenge' => false,
+            'clientAuthenticatorAvailable' => PanelSecondFactor::clientAuthenticatorAvailable(),
             'canLinkEmail' => $user->linux_hosting_account_id !== null && $user->clientAccounts()->whereNull('login_user_id')->exists(),
         ])->header('Cache-Control', 'no-store, private');
     }
@@ -105,6 +106,9 @@ class ClientSettingsController extends Controller
                 : $emailLink->confirm($request, $user);
 
             return response()->json(['message' => $message]);
+        }
+        if (in_array($data['action'], ['setup', 'enable', 'disable'], true)) {
+            abort_unless(PanelSecondFactor::clientAuthenticatorAvailable(), 404);
         }
 
         if ($data['action'] === 'profile') {
@@ -181,6 +185,7 @@ class ClientSettingsController extends Controller
     public function challenge(Request $request): Response
     {
         $user = $this->client($request);
+        abort_unless(PanelSecondFactor::clientAuthenticatorAvailable() && $user->client_totp_secret, 404);
 
         return response()->view('client-settings', ['settingsUser' => $user, 'sessions' => collect(),
             'challenge' => true])->header('Cache-Control', 'no-store, private');
@@ -189,6 +194,7 @@ class ClientSettingsController extends Controller
     public function verify(Request $request): JsonResponse
     {
         $user = $this->client($request);
+        abort_unless(PanelSecondFactor::clientAuthenticatorAvailable(), 404);
         $code = $request->validate(['code' => ['required', 'string', 'max:64']])['code'];
         $user = DB::transaction(function () use ($user, $code): User {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);

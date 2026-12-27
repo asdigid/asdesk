@@ -34,8 +34,10 @@
     <p class="mt-2 text-sm text-slate-600">Every active administrator must enroll before a policy can be enabled. Use Verify authenticator before saving security settings. Web Terminal verification is valid for 10 minutes.</p>
     <form method="post" action="{{ route('admin.mfa.policy', absolute: false) }}" class="mt-3 space-y-3">
         @csrf
+        <label class="block text-sm"><input type="checkbox" name="client_authenticator_enabled" value="1" @checked($policy->client_authenticator_enabled ?? true) data-client-authenticator-toggle> Allow clients to use an authenticator</label>
+        <p class="text-sm text-slate-600">When off, client authenticator enrollment and prompts are paused. Saved client enrollments are retained.</p>
         @foreach (['admin_login' => 'Admin Login', 'admin_files' => 'Admin File Manager', 'client_files' => 'Client File Manager', 'server_mode' => 'Server Mode 2FA', 'web_terminal' => 'Web Terminal 2FA', 'api_tokens' => 'API Token Creation 2FA'] as $key => $label)
-            <label class="block text-sm"><input type="checkbox" name="{{ $key }}" value="1" @checked($policy->{$key} ?? false)> {{ $label }}</label>
+            <label class="block text-sm"><input type="checkbox" name="{{ $key }}" value="1" @checked($policy->{$key} ?? false) @if ($key === 'client_files') data-client-files-requirement @disabled(! ($policy->client_authenticator_enabled ?? true)) @endif> {{ $label }}</label>
         @endforeach
         @if (property_exists($policy, 'server_mode_duration_minutes'))
             <label class="block text-sm">Default Server mode duration
@@ -53,3 +55,14 @@
         <button class="rounded bg-blue-700 px-3 py-2 text-sm text-white">Save policy</button>
     </form>
 </section>
+<script>
+(() => {
+    const clientAuthenticatorToggle = document.querySelector('[data-client-authenticator-toggle]');
+    const clientFilesRequirement = document.querySelector('[data-client-files-requirement]');
+    clientAuthenticatorToggle?.addEventListener('change', () => {
+        if (!clientFilesRequirement) return;
+        clientFilesRequirement.disabled = !clientAuthenticatorToggle.checked;
+        if (!clientAuthenticatorToggle.checked) clientFilesRequirement.checked = false;
+    });
+})();
+</script>
