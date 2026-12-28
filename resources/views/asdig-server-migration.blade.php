@@ -215,15 +215,6 @@
                             </section>
                         </div>
                     </dialog>
-                    <dialog id="migration-restore-dialog" aria-labelledby="migration-restore-title" class="m-auto h-[min(92vh,60rem)] w-[min(96vw,90rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60">
-                        <div class="flex h-full min-h-0 flex-col">
-                            <header class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6">
-                                <h2 id="migration-restore-title" class="text-lg font-semibold">Review and restore staged backup</h2>
-                                <button id="migration-restore-close" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Back to migration</button>
-                            </header>
-                            <iframe id="migration-restore-frame" title="Staged account backup restore review" class="min-h-0 w-full flex-1 border-0 bg-white"></iframe>
-                        </div>
-                    </dialog>
                     <p class="mt-3 text-xs text-slate-500">Each complete backup is checksum-verified and staged. Review it in Restore before applying it to the destination account.</p>
                 </div>
             </details>
@@ -389,6 +380,15 @@
                 @endif
             </section>
         </details>
+        <dialog id="migration-restore-dialog" aria-labelledby="migration-restore-title" class="m-auto h-[min(92vh,60rem)] w-[min(96vw,90rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60">
+            <div class="flex h-full min-h-0 flex-col">
+                <header class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6">
+                    <h2 id="migration-restore-title" class="text-lg font-semibold">Review and restore staged backup</h2>
+                    <button id="migration-restore-close" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Back to migration</button>
+                </header>
+                <iframe id="migration-restore-frame" title="Staged account backup restore review" class="min-h-0 w-full flex-1 border-0 bg-white"></iframe>
+            </div>
+        </dialog>
     </div>
 @endsection
 
