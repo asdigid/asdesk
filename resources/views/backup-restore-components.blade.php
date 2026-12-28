@@ -1,6 +1,6 @@
 <section class="mb-6 space-y-4">
     <h3 class="font-semibold">Restore selected account components</h3>
-    <p class="text-sm text-slate-600">Database and mailbox destinations are checked before imports begin. Database dumps restore into new databases. Mailbox messages are recovered into separate folders in existing active mailboxes. Website files are restored last, with automatic suspension and verification. Stop account jobs and close its SSH sessions before selecting website restoration.</p>
+    <p class="text-sm text-slate-600">Archived subdomains and addon domains are recreated first so their mail resources can pass ownership checks. Database and mailbox destinations are checked before imports begin. Database dumps restore into the selected names, and mailbox messages are recovered into separate folders. Primary website files are restored with automatic suspension and recovery checks. Stop account jobs and close its SSH sessions before selecting website restoration.</p>
     @if (! empty($report['resources']))
         <details class="rounded-lg border border-slate-200 p-3 text-sm">
             <summary class="cursor-pointer font-medium">Archived access and mail inventory</summary>

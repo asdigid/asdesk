@@ -215,6 +215,15 @@
                             </section>
                         </div>
                     </dialog>
+                    <dialog id="migration-restore-dialog" aria-labelledby="migration-restore-title" class="m-auto h-[min(92vh,60rem)] w-[min(96vw,90rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60">
+                        <div class="flex h-full min-h-0 flex-col">
+                            <header class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6">
+                                <h2 id="migration-restore-title" class="text-lg font-semibold">Review and restore staged backup</h2>
+                                <button id="migration-restore-close" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Back to migration</button>
+                            </header>
+                            <iframe id="migration-restore-frame" title="Staged account backup restore review" class="min-h-0 w-full flex-1 border-0 bg-white"></iframe>
+                        </div>
+                    </dialog>
                     <p class="mt-3 text-xs text-slate-500">Each complete backup is checksum-verified and staged. Review it in Restore before applying it to the destination account.</p>
                 </div>
             </details>
@@ -225,7 +234,7 @@
                     <span class="ml-2 text-xs font-normal text-slate-500">Review verified backups and apply the selected components to each destination account.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
-                    <p class="mb-3 text-sm leading-6 text-slate-600">A backup appears here after migration finishes transferring and checksum-verifying it. Open its restore review to inspect the backup and choose which website, database, and mailbox components to apply. DNS changes are reviewed separately.</p>
+                    <p class="mb-3 text-sm leading-6 text-slate-600">A backup appears here after migration finishes transferring and checksum-verifying it. Open its restore review in a modal to inspect the backup and choose which website, database, and mailbox components to apply. DNS changes are reviewed separately.</p>
                     <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-800">Review each account before restoring. Applying website files can replace current live files, and database or mailbox restores can replace selected destination data. This step does not change public DNS.</p>
                     @php($availableStagedImports = $imports->getCollection()->filter(fn ($import) => $import->status === 'succeeded' && $import->hosting_account_id && ! data_get($import->payload, 'backup_deletion.local_deleted') && ! data_get($import->payload, 'backup_deletion.pending_operation_id')))
                     @if ($availableStagedImports->isEmpty())
@@ -252,7 +261,7 @@
                                             <td class="p-3">#{{ $stagedImport->id }} · Ready for review</td>
                                             <td class="p-3">
                                                 @if ($destinationAccount)
-                                                    <a href="{{ route('admin.backup-restore.index', ['account' => $stagedImport->hosting_account_id, 'type' => 'manual', 'backup' => $stagedImport->id], absolute: false) }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white">Review &amp; restore</a>
+                                                    <button type="button" data-migration-restore-url="{{ route('admin.backup-restore.index', ['account' => $stagedImport->hosting_account_id, 'type' => 'manual', 'backup' => $stagedImport->id], absolute: false) }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Review &amp; restore</button>
                                                 @else
                                                     <span class="text-amber-800">Destination account unavailable</span>
                                                 @endif
@@ -262,7 +271,7 @@
                                 </tbody>
                             </table>
                         </div>
-                    <p class="mt-3 text-xs text-slate-500">Review &amp; restore opens the restore panel with this account and backup selected. Restore each account separately so you can verify its destination and choose its components.</p>
+                    <p class="mt-3 text-xs text-slate-500">Review &amp; restore opens this account’s backup in a modal. Restore each account separately so you can verify its destination and choose its components.</p>
                     @endif
                     @if ($imports->hasPages())
                         <div class="mt-4">{{ $imports->links() }}</div>
@@ -339,7 +348,7 @@
                         </form>
                     @elseif ($state === 'complete' && $stagedBackup)
                         <p role="status" class="text-sm text-emerald-700">Backup #{{ $stagedBackup->id }} is staged and ready for restore review.</p>
-                        <a href="{{ route('admin.backup-restore.index', ['account' => $stagedBackup->hosting_account_id, 'type' => 'manual', 'backup' => $stagedBackup->id], absolute: false) }}" class="mt-3 inline-block text-sm font-semibold text-blue-700">Open restore review</a>
+                        <button type="button" data-migration-restore-url="{{ route('admin.backup-restore.index', ['account' => $stagedBackup->hosting_account_id, 'type' => 'manual', 'backup' => $stagedBackup->id], absolute: false) }}" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Open restore review</button>
                         <p class="mt-2 text-sm text-slate-600">After restore, verify the destination website, databases, mail, and SSL before changing public DNS.</p>
                     @elseif ($state === 'complete')
                         <p class="text-sm text-amber-800">The staged backup is no longer available for restore review.</p>
@@ -476,6 +485,9 @@
         const startHint = document.querySelector('#migration-start-hint');
         const jobProgress = document.querySelector('#migration-job-progress');
         const progressDialog = document.querySelector('#migration-progress-dialog');
+        const restoreDialog = document.querySelector('#migration-restore-dialog');
+        const restoreFrame = document.querySelector('#migration-restore-frame');
+        const restoreCloseButton = document.querySelector('#migration-restore-close');
         const progressOpenButton = document.querySelector('#migration-progress-open');
         const progressCloseButton = document.querySelector('#migration-progress-close');
         const progressTitle = document.querySelector('#migration-progress-title');
@@ -828,6 +840,21 @@
         startPassword.addEventListener('input', updatePackageMappingCount);
         progressOpenButton.addEventListener('click', () => progressDialog.showModal());
         progressCloseButton.addEventListener('click', () => progressDialog.close());
+        restoreCloseButton.addEventListener('click', () => {
+            restoreDialog.close();
+            restoreFrame.src = 'about:blank';
+        });
+        restoreDialog.addEventListener('close', () => {
+            restoreFrame.src = 'about:blank';
+        });
+        document.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-migration-restore-url]');
+            if (!button) {
+                return;
+            }
+            restoreFrame.src = button.dataset.migrationRestoreUrl;
+            restoreDialog.showModal();
+        });
         detailsToggle.addEventListener('click', () => {
             const expanded = detailsToggle.getAttribute('aria-expanded') !== 'true';
             detailsToggle.setAttribute('aria-expanded', String(expanded));
@@ -994,15 +1021,18 @@
                     jobProgress.append(current);
                 }
                 for (const account of completed) {
-                    const row = document.createElement('p');
-                    row.className = 'mt-2';
-                    row.textContent = `${account.username}: ${account.state === 'staged' ? 'backup staged' : account.state}`;
+                    const row = document.createElement('div');
+                    row.className = 'mt-2 flex flex-wrap items-center justify-between gap-3';
+                    const label = document.createElement('span');
+                    label.textContent = `${account.username}: ${account.state === 'staged' ? 'backup staged' : account.state}`;
+                    row.append(label);
                     if (account.state === 'staged' && account.destination_backup_id) {
-                        const link = document.createElement('a');
-                        link.className = 'ml-2 font-semibold text-blue-700';
-                        link.href = `{{ route('admin.backup-restore.index', absolute: false) }}?account=${encodeURIComponent(account.destination_account_id)}&type=manual&backup=${encodeURIComponent(account.destination_backup_id)}`;
-                        link.textContent = 'Review restore';
-                        row.append(link);
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'shrink-0 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+                        button.dataset.migrationRestoreUrl = `{{ route('admin.backup-restore.index', absolute: false) }}?account=${encodeURIComponent(account.destination_account_id)}&type=manual&backup=${encodeURIComponent(account.destination_backup_id)}`;
+                        button.textContent = 'Review restore';
+                        row.append(button);
                     }
                     jobProgress.append(row);
                 }
