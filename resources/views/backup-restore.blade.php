@@ -105,5 +105,5 @@
 <p id="restore-dialog-error" role="alert" class="mt-3 text-sm text-red-800" hidden></p>
 <div id="restore-dialog-content" class="overflow-auto" style="max-height:65vh"></div>
 </dialog>
-<script src="{{ asset('asdesk-backup-restore.js') }}?v=component-restore-2" defer></script>
+<script src="{{ asset('asdesk-backup-restore.js') }}?v=component-restore-3" defer></script>
 @endsection

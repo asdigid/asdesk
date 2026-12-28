@@ -98,6 +98,22 @@
         loadChoices(url.href, true);
     }
 
+    function syncRestoreSelectAll(form, type) {
+        const selectAll = form.querySelector(`[data-restore-select-all="${type}"]`);
+        const selector = type === 'databases' ? '[data-restore-database-as-is]' : '[data-restore-mailbox]';
+        const choices = [...form.querySelectorAll(selector)].filter(choice => !choice.disabled);
+        if (!selectAll) return;
+        selectAll.checked = choices.length > 0 && choices.every(choice => choice.checked);
+        selectAll.indeterminate = choices.some(choice => choice.checked) && !selectAll.checked;
+    }
+
+    function updateDatabaseSuffix(choice) {
+        const field = choice.closest('div')?.querySelector('[data-restore-database-suffix]');
+        if (!field) return;
+        if (choice.checked) field.value = '';
+        field.disabled = choice.checked;
+    }
+
     onWorkspace(document, 'input', event => {
         if (!event.target.matches('[data-restore-account-search]')) return;
         const term = event.target.value.trim().toLowerCase();
@@ -112,7 +128,43 @@
     });
 
     onWorkspace(document, 'change', event => {
-        if (event.target.matches('[data-restore-filters] select')) applyFilters(event.target.form);
+        const target = event.target;
+        if (target.matches('[data-restore-filters] select')) {
+            applyFilters(target.form);
+            return;
+        }
+        const selectAll = target.closest?.('[data-restore-select-all]');
+        if (selectAll) {
+            const form = selectAll.closest('form');
+            const type = selectAll.dataset.restoreSelectAll;
+            const selector = type === 'databases' ? '[data-restore-database-as-is]' : '[data-restore-mailbox]';
+            for (const choice of form.querySelectorAll(selector)) {
+                choice.checked = selectAll.checked;
+                if (type === 'databases') updateDatabaseSuffix(choice);
+            }
+            syncRestoreSelectAll(form, type);
+            return;
+        }
+        if (target.matches('[data-restore-database-as-is]')) {
+            updateDatabaseSuffix(target);
+            syncRestoreSelectAll(target.form, 'databases');
+            return;
+        }
+        if (target.matches('[data-restore-database-suffix]')) {
+            if (target.value.trim()) {
+                const originalName = target.name.match(/^databases\[([^\]]+)\]$/)?.[1];
+                const originalChoice = originalName
+                    ? target.form.querySelector(`[data-restore-database-as-is][value="${CSS.escape(originalName)}"]`)
+                    : null;
+                if (originalChoice) {
+                    originalChoice.checked = false;
+                    updateDatabaseSuffix(originalChoice);
+                }
+                syncRestoreSelectAll(target.form, 'databases');
+            }
+            return;
+        }
+        if (target.matches('[data-restore-mailbox]')) syncRestoreSelectAll(target.form, 'mailboxes');
     });
 
     onWorkspace(window, 'popstate', () => {

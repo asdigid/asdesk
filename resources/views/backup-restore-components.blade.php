@@ -30,21 +30,27 @@
             @endif
             <fieldset class="space-y-3 rounded-lg border border-slate-200 p-3">
                 <legend class="px-1 text-sm font-medium">Databases</legend>
-                <p class="text-xs text-slate-600">Enter a new suffix to include a database. Leave blank to skip. Assign application SQL users and update connection settings after restoration.</p>
+                <p class="text-xs text-slate-600">Select a database to restore it. Restore as is keeps its original database name; it stops safely if that name already exists on the destination. Or enter a new suffix to restore it under a different name. Assign application SQL users and update connection settings after restoration.</p>
+                <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" data-restore-select-all="databases"> Select all databases as is</label>
                 @foreach ($report['components'] as $component)
                     @if (preg_match('/\A([a-z][a-z0-9_]{2,63})\.sql\z/', $component['name'], $match))
-                        <label class="block text-sm">{{ $match[1] }} → {{ $review->account->username }}_SUFFIX
-                            <input name="databases[{{ $match[1] }}]" pattern="[a-z][a-z0-9_]{0,31}" maxlength="32" placeholder="New destination suffix" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
-                        </label>
+                        <div class="rounded-lg bg-slate-50 p-3">
+                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="databases_as_is[]" value="{{ $match[1] }}" data-restore-database-as-is> Restore {{ $match[1] }} using its original name</label>
+                            <label class="mt-2 block text-xs text-slate-600">Or use new destination name {{ $review->account->username }}_SUFFIX
+                                <input name="databases[{{ $match[1] }}]" pattern="[a-z][a-z0-9_]{0,31}" maxlength="32" placeholder="New suffix (leave blank to skip)" data-restore-database-suffix class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                            </label>
+                        </div>
                     @endif
                 @endforeach
             </fieldset>
             <fieldset class="space-y-3 rounded-lg border border-slate-200 p-3">
                 <legend class="px-1 text-sm font-medium">Mailbox messages</legend>
+                <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" data-restore-select-all="mailboxes"> Select all archived mailboxes</label>
+                <p class="text-xs text-slate-600">Mailboxes that do not already exist must be included with “Recreate missing mail domains, mailboxes, and aliases” above.</p>
                 @foreach ($report['components'] as $component)
                     @if (preg_match('/\Amail-(.+@.+)\.tar\.gz\z/', $component['name'], $match))
                         <label class="block text-sm">
-                            <input type="checkbox" name="mailboxes[]" value="{{ $match[1] }}" >
+                            <input type="checkbox" name="mailboxes[]" value="{{ $match[1] }}" data-restore-mailbox>
                             {{ $match[1] }}
                             @if (! in_array($match[1], $activeMailboxes, true))
                                 <span class="text-amber-800">Select mail resource recovery to recreate this mailbox, or activate it in Mail Accounts.</span>

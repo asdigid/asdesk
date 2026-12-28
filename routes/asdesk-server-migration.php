@@ -11,6 +11,16 @@ Route::get('admin/server-migration/asdig', [AsdigServerMigrationController::clas
 Route::prefix('admin/migration/asdesk')->name('admin.asdig-server-migration.')
     ->middleware(['auth', 'can:accessAdmin,'.User::class])->group(function (): void {
         Route::get('/', [AsdigServerMigrationController::class, 'index'])->name('index');
+        Route::post('connect', [AsdigServerMigrationController::class, 'connect'])
+            ->middleware('throttle:3,1,asdig-server-migration-connect:')->name('connect');
+        Route::post('preflight-accounts', [AsdigServerMigrationController::class, 'preflightAccounts'])
+            ->middleware('throttle:5,1,asdig-server-migration-preflight:')->name('preflight-accounts');
+        Route::post('package-mappings', [AsdigServerMigrationController::class, 'savePackageMappings'])
+            ->middleware('throttle:5,1,asdig-server-migration-mappings:')->name('package-mappings');
+        Route::post('start', [AsdigServerMigrationController::class, 'start'])
+            ->middleware('throttle:2,1,asdig-server-migration-start:')->name('start');
+        Route::get('jobs/{job}', [AsdigServerMigrationController::class, 'migrationStatus'])
+            ->where('job', '[a-f0-9]{32}')->name('jobs.status');
         Route::post('preflight', [AsdigServerMigrationController::class, 'preflight'])
             ->middleware('throttle:5,1,asdig-server-migration:')->name('preflight');
         Route::post('stage', [AsdigServerMigrationController::class, 'stage'])
