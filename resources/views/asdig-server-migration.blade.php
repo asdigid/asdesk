@@ -373,7 +373,7 @@
             </ul>
         @endif
 
-        <details class="rounded-xl border border-slate-200 bg-white p-5" @if ($job || $errors->any()) open @endif>
+        <details data-manual-backup-import class="rounded-xl border border-slate-200 bg-white p-5" @if (is_array($status['report'] ?? null) || $errors->any()) open @endif>
             <summary class="cursor-pointer text-lg font-semibold">Manual backup import <span class="ml-2 text-sm font-normal text-slate-500">Available now</span></summary>
             <p class="mt-3 text-sm text-slate-600">Use the existing backup-based path when you already transferred an account archive to this server.</p>
             <section class="mt-4 rounded-lg border border-slate-200 p-4">
@@ -1042,9 +1042,10 @@
                 connectionStatus.className = 'text-sm font-medium text-emerald-700';
                 inventoryStatus.textContent = `${accounts.length} source account${accounts.length === 1 ? '' : 's'} fetched. Select accounts to continue.`;
                 const fetchStep = document.querySelector('[data-step-number="2"]');
+                document.querySelector('[data-manual-backup-import]')?.removeAttribute('open');
                 setMigrationStepEnabled(fetchStep, true);
                 fetchStep.open = true;
-                fetchStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                fetchStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
             } catch (error) {
                 connectionStatus.textContent = error.message;
                 connectionStatus.className = 'text-sm font-medium text-red-700';
