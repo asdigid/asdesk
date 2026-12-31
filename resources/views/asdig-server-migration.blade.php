@@ -1262,13 +1262,13 @@
         progressOpenButton.addEventListener('click', () => progressDialog.showModal());
         progressCloseButton.addEventListener('click', () => progressDialog.close());
         progressContinueButton.addEventListener('click', () => {
-            const reviewUrl = new URL(historyList.dataset.historyBase, window.location.origin);
-            reviewUrl.searchParams.set('job', progressContinueButton.dataset.job);
+            const migrationUrl = new URL(window.location.href);
+            migrationUrl.searchParams.set('job', progressContinueButton.dataset.job);
             if (currentHistoryConnectionId) {
-                reviewUrl.searchParams.set('connection', currentHistoryConnectionId);
+                migrationUrl.searchParams.set('connection', currentHistoryConnectionId);
             }
-            reviewUrl.hash = 'migration-step-5';
-            window.location.assign(reviewUrl.toString());
+            migrationUrl.hash = 'migration-step-5';
+            window.location.assign(migrationUrl.toString());
         });
         detailsToggle.addEventListener('click', () => {
             const expanded = detailsToggle.getAttribute('aria-expanded') !== 'true';
