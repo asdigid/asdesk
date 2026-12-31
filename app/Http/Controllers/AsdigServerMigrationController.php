@@ -681,7 +681,10 @@ class AsdigServerMigrationController extends Controller
                 || ! in_array($destinationAccount->status, ['active', HostingAccount::STATUS_PENDING], true)
                 || (int) $destinationAccount->created_by !== (int) $request->user()->id
                 || ($packageMappings !== null && (int) $destinationAccount->hosting_package_id !== (int) $packageMappings[$username])
-                || AccountOperation::query()->where('hosting_account_id', $destinationAccount->id)->whereIn('status', ['queued', 'running'])->exists()) {
+                || AccountOperation::query()->where('hosting_account_id', $destinationAccount->id)
+                    ->whereIn('status', ['queued', 'running'])
+                    ->where('action', '!=', 'restore_review')
+                    ->exists()) {
                 continue;
             }
 
