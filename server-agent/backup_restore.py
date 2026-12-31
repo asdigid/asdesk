@@ -683,7 +683,10 @@ def cancellation_message(reason):
 def automatic_restore(manager, row, spec, journal, tls, changes, confirmation):
     """One confirmed operation pauses writes, restores, and resumes prior active accounts."""
     validate_restore_request(manager, spec, changes, confirmation)
-    manager.shared_resources(spec)
+    manager.shared_resources(
+        spec,
+        allow_managed_domains=manager.operation.get('action') == 'restore_components',
+    )
     # Refuse invalid archives before taking an active website offline.
     review(manager, spec, {'backup_id': changes['backup_id']})
     lifecycle = {'account_id': spec.account_id, 'username': spec.username,
@@ -1249,7 +1252,7 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     if missing_primary:
         check_missing_primary(manager.agent, spec)
     elif website and not website_domains and not restore_missing_files:
-        manager.shared_resources(spec)
+        manager.shared_resources(spec, allow_managed_domains=True)
     review(manager, spec, {'backup_id': base['backup_id']})
     report = json.loads((manager.directory / 'restore-review.json').read_text())
     if report['source_sha256'] != base['revision']:

@@ -198,9 +198,11 @@ class Manager:
                 raise ValueError('PHP pool configuration was customized; automatic changes are refused.')
         return spec, journal, user, tls
 
-    def shared_resources(self, spec):
+    def shared_resources(self, spec, *, allow_managed_domains=False):
         owned_sites = getattr(self, 'deletion_owned_sites', set()) if getattr(self, 'deletion_account_id', None) == spec.account_id else None
-        if owned_sites is None and self.agent.sql('SELECT COUNT(*) FROM hosting_domains WHERE hosting_account_id='+str(spec.account_id)) != '0':
+        if owned_sites is None and allow_managed_domains:
+            owned_sites = self.managed_domain_site_files(spec)
+        elif owned_sites is None and self.agent.sql('SELECT COUNT(*) FROM hosting_domains WHERE hosting_account_id='+str(spec.account_id)) != '0':
             raise ValueError('Registered subdomains or inventoried websites require domain-aware account management; automatic account-wide changes are refused.')
         output = self.agent.run(['/usr/sbin/nginx', '-T'])
         sections = re.split(r'^# configuration file (.+):\s*$', output, flags=re.M)
@@ -220,6 +222,54 @@ class Manager:
                     conflicts.append(str(pool))
         if conflicts:
             raise ValueError('Additional websites or pools share this account: '+', '.join(conflicts))
+
+    def managed_domain_site_files(self, spec):
+        path = Path(__file__).with_name('domains.py')
+        self.agent.trusted_chain(path)
+        loader = importlib.util.spec_from_file_location('asdig_restore_domain_management', path)
+        module = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(module)
+        domains = module.Domains(self.agent, self.configuration, self.dns, self)
+        raw = self.agent.sql(
+            "SELECT JSON_OBJECT('id',id,'hosting_account_id',hosting_account_id,'name',name,'kind',kind,'status',status,"
+            "'document_root',document_root,'php_version',php_version,'ssl_requested',ssl_requested,'ssl_status',ssl_status,"
+            "'created_by',created_by,'attempts',attempts,'stage',stage,'parent_domain',parent_domain) "
+            'FROM hosting_domains WHERE hosting_account_id='+str(spec.account_id)
+        )
+        roots = [Path(spec.document_root)]
+        owned_sites = set()
+        for line in raw.splitlines():
+            row = json.loads(line)
+            if row['kind'] == 'alias' and row['status'] in ('active', 'ssl_pending'):
+                continue
+            if row['kind'] not in ('addon', 'subdomain') or row['status'] not in ('active', 'ssl_pending'):
+                raise ValueError('Only active, managed websites can be included in an account restore.')
+            plan, _ = domains.validate(row, actor=self.operation['requested_by'], restore_operation=self.operation['id'])
+            state = domains.state/(str(row['id'])+'.json')
+            self.agent.trusted_chain(state)
+            self.agent.root_owned(state, True)
+            journal = json.loads(state.read_text())
+            tls = journal.get('stage') == 'active' and plan['ssl_requested']
+            if journal.get('spec') != plan or journal.get('stage') not in ('active', 'http_ready'):
+                raise ValueError('A registered website differs from its trusted domain journal.')
+            site_file = domains.path(row['id'])
+            self.agent.trusted_chain(site_file)
+            self.agent.root_owned(site_file)
+            if site_file.read_text() != module.render(plan, tls):
+                raise ValueError('A registered website configuration was customized; restore is refused.')
+            root = Path(plan['root'])
+            if not root.is_relative_to(spec.home) or root == spec.home:
+                raise ValueError('A registered website root is outside the account home.')
+            current = spec.home
+            for segment in root.relative_to(spec.home).parts:
+                current = current/segment
+                if current.is_symlink():
+                    raise ValueError('A registered website root contains a symbolic link.')
+            if any(root == existing or root in existing.parents or existing in root.parents for existing in roots):
+                raise ValueError('Registered website roots overlap; account restore is refused.')
+            roots.append(root)
+            owned_sites.add(str(site_file))
+        return owned_sites
 
     def backup_configs(self, spec):
         paths = [spec.site_file, spec.pool_file, Path(str(spec.pool_file)+'.suspended')]
