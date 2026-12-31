@@ -58,7 +58,7 @@
         }
         if (dialog.open) dialog.close();
         window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
-            completionActionLabel: 'Return to Migration',
+            completionActionLabel: review ? 'Choose what to copy' : 'Return to Migration',
             completionActionNote: 'The operation finished. Migration choices will reopen when you return.',
             onClose: async (operation) => {
                 if (!dialog.open) dialog.showModal();
