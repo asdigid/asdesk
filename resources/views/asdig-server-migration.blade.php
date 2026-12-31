@@ -352,9 +352,6 @@
                         </div>
                     <p class="mt-3 text-xs text-slate-500">Complete each account here. The staged backup is checked, then you choose which parts to copy to this server.</p>
                     @endif
-                    @if ($imports->hasPages())
-                        <div class="mt-4">{{ $imports->links() }}</div>
-                    @endif
                 </div>
                 <dialog id="migration-complete-dialog" aria-labelledby="migration-complete-title" class="w-full max-w-6xl rounded-xl border border-slate-200 bg-white p-0 text-slate-800 backdrop:bg-slate-900/50" style="margin:auto">
                     <div class="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
