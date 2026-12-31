@@ -56,8 +56,12 @@
             message('The progress interface did not load. Refresh Migration before continuing.', true);
             return;
         }
+        if (dialog.open) dialog.close();
         window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
+            completionActionLabel: 'Return to Migration',
+            completionActionNote: 'The operation finished. Migration choices will reopen when you return.',
             onClose: async (operation) => {
+                if (!dialog.open) dialog.showModal();
                 if (operation?.completed) {
                     try {
                         await loadReport(review ? operation.id : activeReviewId);
@@ -65,7 +69,7 @@
                         message(error.message, true);
                     }
                 } else if (review) {
-                    message('Backup checking stopped. Review its progress and retry from this account row.', true);
+                    message('Backup checking is still running or needs attention. Review its progress, then try this account again.', true);
                 } else {
                     message('Copy operation finished. Reopen Complete migration to refresh the account report.');
                 }

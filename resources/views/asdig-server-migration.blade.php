@@ -275,7 +275,7 @@
                     </div>
                     <p id="migration-start-hint" class="mt-2 text-sm text-slate-600" aria-live="polite"></p>
                     <button id="migration-progress-open" type="button" hidden class="text-sm font-semibold text-blue-700 underline underline-offset-2">View migration progress</button>
-                    <dialog id="migration-progress-dialog" aria-labelledby="migration-progress-title" aria-describedby="migration-progress-description" class="m-auto w-[min(92vw,36rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
+                <dialog id="migration-progress-dialog" aria-labelledby="migration-progress-title" aria-describedby="migration-progress-description" class="m-auto w-[min(94vw,60rem)] max-h-[90dvh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
                         <div class="p-5 sm:p-6">
                             <div class="flex items-start justify-between gap-4">
                                 <div>
@@ -353,18 +353,20 @@
                     <p class="mt-3 text-xs text-slate-500">Complete each account here. The staged backup is checked, then you choose which parts to copy to this server.</p>
                     @endif
                 </div>
-                <dialog id="migration-complete-dialog" aria-labelledby="migration-complete-title" class="w-full max-w-6xl rounded-xl border border-slate-200 bg-white p-0 text-slate-800 backdrop:bg-slate-900/50" style="margin:auto">
-                    <div class="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
+                <dialog id="migration-complete-dialog" aria-labelledby="migration-complete-title" class="m-auto w-[min(94vw,60rem)] max-h-[90dvh] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
+                    <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-5">
                         <div>
                             <h2 id="migration-complete-title" class="text-lg font-semibold">Complete migration</h2>
                             <p id="migration-complete-account" class="mt-1 text-sm text-slate-600"></p>
                         </div>
                         <button type="button" id="migration-complete-close" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Close</button>
                     </div>
-                    <p id="migration-complete-status" role="status" aria-live="polite" class="p-5 text-sm text-slate-600">Review the destination and staged backup before continuing.</p>
-                    <div id="migration-complete-content" class="max-h-[75vh] overflow-y-auto px-5 pb-5">
-                        <p class="text-sm text-slate-600">The backup will be checked and its contents shown here. You can then select what to copy to this server.</p>
+                    <p id="migration-complete-status" role="status" aria-live="polite" class="border-b border-slate-200 bg-slate-50 px-6 py-4 text-sm text-slate-600">Review the destination and staged backup before continuing.</p>
+                    <div id="migration-complete-content" class="max-h-[70dvh] overflow-y-auto px-6 pb-6 pt-5">
+                        <div class="space-y-5">
+                            <p class="text-sm leading-6 text-slate-600">The backup will be checked and its contents shown here. You can then select what to copy to this server.</p>
                         <button type="button" id="migration-complete-review" class="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Check backup and continue</button>
+                        </div>
                     </div>
                 </dialog>
             </details>
