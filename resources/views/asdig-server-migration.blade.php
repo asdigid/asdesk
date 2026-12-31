@@ -120,7 +120,7 @@
                         </form>
                     </section>
                         </section>
-                        <dialog id="migration-delete-connection-dialog" aria-labelledby="migration-delete-connection-title" aria-describedby="migration-delete-connection-description" class="m-auto w-[min(92vw,32rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
+                        <dialog id="migration-delete-connection-dialog" aria-labelledby="migration-delete-connection-title" aria-describedby="migration-delete-connection-description" class="m-auto w-[min(94vw,60rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
                             <div class="p-5 sm:p-6">
                                 <h2 id="migration-delete-connection-title" class="text-lg font-semibold">Delete saved connection?</h2>
                                 <p id="migration-delete-connection-description" class="mt-2 text-sm text-slate-600">This removes the saved connection details. Its migration history will be kept.</p>
