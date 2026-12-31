@@ -21,7 +21,20 @@
                 <label class="block text-sm"><input type="checkbox" name="restore_mail_resources" value="1"> {{ ($migrationMode ?? false) ? 'Copy mail domains, mailboxes, and aliases from this backup, and recover verified resources retained from a deleted account.' : 'Recreate missing mail domains, mailboxes, and aliases, and recover verified resources retained from a deleted account.' }}</label>
             @endif
             <label class="block text-sm"><input type="checkbox" name="replace_credentials" value="1"> Replace differing passwords, SQL access profiles, and mail routing with the reviewed backup values. Existing resources must pass ownership checks.</label>
-                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="website" value="1" class="mt-1"> {{ ($migrationMode ?? false) ? 'Copy the primary website files to this server and preserve its current files for recovery.' : 'Replace the primary website files and preserve the previous website for recovery.' }}</label>
+                @if (array_key_exists('missing_primary_restore', $report) && ! $report['missing_primary_restore'])
+                    @if (! empty($report['file_restore_websites']))
+                        <div class="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            <p>The primary website directory already exists and this account has additional websites. Full website replacement is unavailable here. Check both options to add missing files safely.</p>
+                            <label class="flex items-start gap-2"><input type="checkbox" name="website" value="1" class="mt-1"> Select the website component.</label>
+                            <label class="flex items-start gap-2"><input type="checkbox" name="restore_missing_files" value="1" class="mt-1"> Add only files that are missing from the registered website directories. Existing files are preserved.</label>
+                            <p>Missing files are available for: {{ implode(', ', array_keys($report['file_restore_websites'])) }}.</p>
+                        </div>
+                    @else
+                        <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">The primary website directory already exists and this account has additional websites. Full website replacement is unavailable; no missing website files were found in this backup.</p>
+                    @endif
+                @else
+                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="website" value="1" class="mt-1"> {{ ($migrationMode ?? false) ? 'Copy the primary website files to this server and preserve its current files for recovery.' : 'Replace the primary website files and preserve the previous website for recovery.' }}</label>
+                @endif
             @if (! empty($report['archived_websites']))
                 <label class="block text-sm"><input type="checkbox" name="restore_website_domains" value="1" @checked($report['staged_migration'] ?? false)> Recreate missing subdomains and addon domains and restore their website files.</label>
                 <p class="break-words text-sm text-slate-600">{{ implode(', ', array_keys($report['archived_websites'])) }}. Existing website directories are preserved.</p>

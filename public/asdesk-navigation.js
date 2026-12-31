@@ -22,6 +22,7 @@
     for (const root of document.querySelectorAll('[data-asdig-navigation]')) {
         const search = root.querySelector('[data-menu-search]');
         const empty = root.querySelector('[data-menu-empty]');
+        search.addEventListener('focus', () => search.removeAttribute('readonly'), { once: true });
         const links = [...root.querySelectorAll('[data-menu-item], [data-menu-dashboard]')];
         const groups = new Map(links.filter(link => link.matches('details')).map(group => [
             group, [...group.querySelectorAll('[data-sidebar-child]')],

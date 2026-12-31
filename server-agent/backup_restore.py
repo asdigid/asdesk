@@ -1244,9 +1244,11 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     elif website_files or website_file_domain is not None:
         raise ValueError('Choose missing website files from the verified backup.')
     missing_primary = website and not website_domains and not restore_missing_files and additional_sites(manager.agent, spec)
+    if missing_primary and previous_report.get('missing_primary_restore') is not True:
+        raise ValueError('The primary website directory already exists. For accounts with additional websites, use missing-file recovery to preserve existing site files.')
     if missing_primary:
         check_missing_primary(manager.agent, spec)
-    elif website and not website_domains:
+    elif website and not website_domains and not restore_missing_files:
         manager.shared_resources(spec)
     review(manager, spec, {'backup_id': base['backup_id']})
     report = json.loads((manager.directory / 'restore-review.json').read_text())
