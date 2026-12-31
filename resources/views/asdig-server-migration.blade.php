@@ -232,6 +232,18 @@
                     <p class="mb-3 text-sm text-slate-600">Choose the destination package for each source account. Exact package-name matches are preselected; `Unassigned` accounts need an explicit choice.</p>
                     <div id="migration-package-mapping-empty" class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Run preflight to review package choices.</div>
                     <div id="migration-package-mapping-panel" hidden>
+                        <div id="migration-package-apply-all" hidden class="mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                            <label class="min-w-56 flex-1 text-sm font-medium text-slate-700" for="migration-package-apply-all-select">
+                                Apply one package to all selected accounts
+                                <select id="migration-package-apply-all-select" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">
+                                    <option value="">Choose a package</option>
+                                    @foreach ($migrationPackages as $package)
+                                        <option value="{{ $package->id }}">{{ $package->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <button id="migration-package-apply-all-button" type="button" disabled class="rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">Apply to all accounts</button>
+                        </div>
                         <div class="overflow-x-auto rounded-lg border border-slate-200">
                             <table class="w-full min-w-[620px] text-left text-sm">
                                 <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="p-3">Source account / package</th><th class="p-3">Destination package</th></tr></thead>
@@ -600,6 +612,9 @@
         const packageMappingPanel = document.querySelector('#migration-package-mapping-panel');
         const packageMappingEmpty = document.querySelector('#migration-package-mapping-empty');
         const packageMappingRows = document.querySelector('#migration-package-mapping-rows');
+        const packageApplyAllPanel = document.querySelector('#migration-package-apply-all');
+        const packageApplyAllSelect = document.querySelector('#migration-package-apply-all-select');
+        const packageApplyAllButton = document.querySelector('#migration-package-apply-all-button');
         const reviewSelectedCount = document.querySelector('#migration-review-selected-count');
         const reviewMappedCount = document.querySelector('#migration-review-mapped-count');
         const startMigrationButton = document.querySelector('#migration-start');
@@ -1194,6 +1209,10 @@
                 }
                 packageMappingPanel.hidden = false;
                 packageMappingEmpty.hidden = true;
+                packageApplyAllPanel.hidden = result.accounts.length < 2;
+                packageApplyAllSelect.value = '';
+                packageApplyAllButton.disabled = true;
+                packageApplyAllButton.textContent = `Apply to all ${result.accounts.length} accounts`;
                 reviewSelectedCount.textContent = String(result.accounts.length);
                 updatePackageMappingCount();
 
@@ -1260,6 +1279,18 @@
 
         startConfirmation.addEventListener('change', updatePackageMappingCount);
         startPassword.addEventListener('input', updatePackageMappingCount);
+        packageApplyAllSelect.addEventListener('change', () => {
+            packageApplyAllButton.disabled = packageApplyAllSelect.value === '';
+        });
+        packageApplyAllButton.addEventListener('click', () => {
+            if (packageApplyAllSelect.value === '') {
+                return;
+            }
+            packageMappingRows.querySelectorAll('[data-package-mapping-username]').forEach((select) => {
+                select.value = packageApplyAllSelect.value;
+            });
+            updatePackageMappingCount();
+        });
         progressOpenButton.addEventListener('click', () => progressDialog.showModal());
         progressCloseButton.addEventListener('click', () => progressDialog.close());
         progressContinueButton.addEventListener('click', () => {
@@ -1428,7 +1459,9 @@
                 renderMigrationEvents(recentEvents);
                 jobProgress.replaceChildren();
                 const message = document.createElement('p');
-                message.textContent = data.message || `Migration ${data.state}.`;
+                message.textContent = data.state === 'complete'
+                    ? 'Fresh backups are staged. Continue to Step 4 to review them.'
+                    : data.message || `Migration ${data.state}.`;
                 jobProgress.append(message);
                 const failed = data.state === 'failed';
                 jobProgress.className = failed
@@ -1447,26 +1480,13 @@
                     const label = document.createElement('span');
                     label.textContent = `${account.username}: ${account.state === 'staged' ? 'backup staged' : account.state}`;
                     row.append(label);
-                    if (account.state === 'staged' && account.destination_backup_id) {
-                        const button = document.createElement('button');
-                        button.type = 'button';
-                        button.dataset.migrationComplete = '';
-                        button.dataset.reviewUrl = `{{ route('admin.backup-restore.review', ['backup' => '__BACKUP__'], absolute: false) }}`.replace('__BACKUP__', encodeURIComponent(account.destination_backup_id));
-                        button.dataset.reportUrl = `{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}`;
-                        button.dataset.accountName = account.username;
-                        button.dataset.backupId = account.destination_backup_id;
-                        button.dataset.csrf = '{{ csrf_token() }}';
-                        button.className = 'shrink-0 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
-                        button.textContent = 'Complete migration';
-                        row.append(button);
-                    }
                     jobProgress.append(row);
                 }
                 if (data.state === 'complete' || data.state === 'failed') {
                     progressTitle.textContent = data.state === 'complete' ? 'Migration backups are ready' : 'Migration stopped';
                     progressTitle.className = data.state === 'complete' ? 'text-lg font-semibold text-emerald-800' : 'text-lg font-semibold text-red-800';
                     progressDescription.textContent = data.state === 'complete'
-                        ? 'Review each staged backup before applying it to the destination account.'
+                        ? 'Staged backups are ready. Continue to Step 4 to review each account and choose what to copy.'
                         : 'Review the error below, correct the source issue, and then retry.';
                     progressCloseButton.textContent = data.state === 'complete' ? 'Close' : 'Continue in background';
                     startStatus.textContent = data.state === 'complete' ? 'Migration backups are ready to complete in Step 4.' : 'Migration stopped. Review the red status above.';
