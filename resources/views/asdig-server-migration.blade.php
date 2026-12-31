@@ -538,6 +538,20 @@
             summary.classList.toggle('opacity-50', !enabled);
         };
 
+        const activateMigrationStep = (activeStep) => {
+            migrationSteps.forEach((otherStep) => {
+                if (otherStep !== activeStep) {
+                    otherStep.open = false;
+                    otherStep.classList.remove('border-blue-300');
+                    otherStep.classList.add('border-slate-200');
+                }
+            });
+
+            activeStep.classList.remove('border-slate-200');
+            activeStep.classList.add('border-blue-300');
+            document.querySelector('[data-migration-current-step]').textContent = `Step ${activeStep.dataset.stepNumber} of 4 · ${activeStep.dataset.stepLabel}`;
+        };
+
         migrationSteps.forEach((step) => {
             const summary = step.querySelector('summary');
             const enabled = step.dataset.stepNumber === '1' || step.dataset.stepEnabled === 'true';
@@ -552,19 +566,14 @@
                     return;
                 }
 
-                document.querySelectorAll('[data-migration-step]').forEach((otherStep) => {
-                    if (otherStep !== step) {
-                        otherStep.open = false;
-                        otherStep.classList.remove('border-blue-300');
-                        otherStep.classList.add('border-slate-200');
-                    }
-                });
-
-                step.classList.remove('border-slate-200');
-                step.classList.add('border-blue-300');
-                document.querySelector('[data-migration-current-step]').textContent = `Step ${step.dataset.stepNumber} of 4 · ${step.dataset.stepLabel}`;
+                activateMigrationStep(step);
             });
         });
+
+        const initiallyOpenStep = [...migrationSteps].reverse().find((step) => step.open);
+        if (initiallyOpenStep) {
+            activateMigrationStep(initiallyOpenStep);
+        }
 
         const connectionTabs = Array.from(document.querySelectorAll('[data-connection-tab]'));
 
