@@ -9,6 +9,7 @@ use App\Models\AccountOperation;
 use App\Models\DomainOperation;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
+use App\Models\Reseller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,7 +47,10 @@ class DomainController extends Controller
     {
         $request->validate(['kind' => ['nullable', Rule::in(['addon', 'subdomain', 'alias'])]]);
 
+        $reseller = $request->routeIs('reseller.domains.create') ? Reseller::forLogin($request->user()) : null;
+        abort_if($reseller && ! $reseller->allows('create'), 403);
         $accounts = HostingAccount::query()->whereIn('status', ['active', 'ssl_pending'])
+            ->when($reseller, fn ($query) => $query->where('reseller_id', $reseller->id))
             ->orderBy('username')->get();
         $accountIds = $accounts->modelKeys();
 
@@ -56,13 +60,19 @@ class DomainController extends Controller
                 ->whereIn('status', ['active', 'ssl_pending'])->orderBy('name')->get(),
             'aliasTargets' => HostingDomain::aliasTargets()->whereIn('hosting_account_id', $accountIds)->orderBy('name')->get(),
             'selectedKind' => $request->query('kind', 'addon'),
+            'resellerDomainWorkspace' => $reseller !== null,
+            'reseller' => $reseller,
         ]);
     }
 
     public function store(StoreSubdomainRequest $request): RedirectResponse
     {
-        $domain = DB::transaction(function () use ($request): HostingDomain {
-            $account = HostingAccount::query()->lockForUpdate()->findOrFail($request->integer('hosting_account_id'));
+        $resellerWorkspace = $request->routeIs('reseller.domains.store');
+        $domain = DB::transaction(function () use ($request, $resellerWorkspace): HostingDomain {
+            $reseller = $resellerWorkspace ? Reseller::forLogin($request->user(), true) : null;
+            abort_if($reseller && ! $reseller->allows('create'), 403);
+            $account = HostingAccount::query()->when($reseller, fn ($query) => $query->where('reseller_id', $reseller->id))
+                ->lockForUpdate()->findOrFail($request->integer('hosting_account_id'));
             if (! in_array($account->status, ['active', 'ssl_pending'], true) || AccountOperation::query()->where('hosting_account_id', $account->id)->whereIn('status', ['queued', 'running'])->exists()) {
                 throw ValidationException::withMessages(['hosting_account_id' => 'Choose an active account without a pending operation.']);
             }
@@ -122,12 +132,28 @@ class DomainController extends Controller
             return $site;
         });
 
-        return redirect()->route('admin.domains.show', $domain);
+        return redirect()->route($resellerWorkspace ? 'reseller.domains.show' : 'admin.domains.show', $domain);
     }
 
     public function show(HostingDomain $hostingDomain): View
     {
         return view('domains-show', ['domain' => $hostingDomain->load('account')]);
+    }
+
+    public function resellerShow(Request $request, HostingDomain $hostingDomain): View
+    {
+        $reseller = Reseller::forLogin($request->user());
+        $account = $reseller->accounts()->findOrFail($hostingDomain->hosting_account_id);
+        $hostingDomain->setRelation('account', $account);
+
+        return view('domains-show', ['domain' => $hostingDomain, 'resellerDomainWorkspace' => true, 'reseller' => $reseller]);
+    }
+
+    public function resellerProgress(Request $request, HostingDomain $hostingDomain): JsonResponse
+    {
+        Reseller::forLogin($request->user())->accounts()->findOrFail($hostingDomain->hosting_account_id);
+
+        return $this->progress($hostingDomain);
     }
 
     public function progress(HostingDomain $hostingDomain): JsonResponse

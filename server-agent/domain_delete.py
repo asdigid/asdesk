@@ -10,8 +10,8 @@ import sys
 import tempfile
 import time
 
-SCOPE = {'delete_scope': 'website_keep_files_v2'}
-FILES_SCOPE = {'delete_scope': 'website_files_backup_v3', 'files_confirmation': 'DELETE FILES'}
+SCOPE = {'delete_scope': 'website_cascade_mail_v3'}
+FILES_SCOPE = {'delete_scope': 'website_files_backup_v4', 'files_confirmation': 'DELETE FILES'}
 
 def belongs(name, domain):
     name=name.lower().rstrip('.');domain=domain.lower().rstrip('.')
@@ -29,7 +29,7 @@ def remaining_records(rows,domain,zone,protected):
             raise ValueError('Infrastructure DNS record prevents deletion.')
     return result
 
-def dns_plan(actions,p,mail_resource_id=None):
+def dns_plan(actions,p):
     w=actions.w;a=actions.a;domain=p['name']
     loaded=[line.split() for line in a.run(['/usr/sbin/named-checkconf','-l']).splitlines() if line.split()]
     matching=[parts for parts in loaded if belongs(domain,parts[0])]
@@ -43,17 +43,8 @@ def dns_plan(actions,p,mail_resource_id=None):
     manager=module.ZoneManager(a,w.dns,helpers,records,w.config)
     path,canonical,rows,protected=manager.canonical(zone)
     name=a.sql_text(domain)+' COLLATE utf8mb4_unicode_ci';suffix=a.sql_text('%.'+domain)+' COLLATE utf8mb4_unicode_ci'
-    mail_filter = ' AND present=1'
-    if mail_resource_id is not None:
-        mail_filter += ' AND id<>' + str(actions.m.identifier(mail_resource_id))
-    dependencies = [
-        ('hosting_accounts', 'primary_domain', '', 'Another hosting account depends on these DNS names. Ask an administrator to review the dependent account.'),
-        ('hosting_domains', 'name', ' AND id<>'+str(p['id']), 'Another hosted domain depends on these DNS names. Remove the dependent domain first.'),
-        ('mail_resources', "SUBSTRING_INDEX(name,'@',-1)", mail_filter, 'This domain still has a mail domain or mail resources. Ask an administrator to remove the mail dependency before deleting the website.'),
-    ]
-    for table, column, extra, message in dependencies:
-        if a.sql('SELECT COUNT(*) FROM '+table+' WHERE (LOWER('+column+')='+name+' OR LOWER('+column+') LIKE '+suffix+')'+extra) != '0':
-            raise actions.m.DomainDeletionBlocked(message)
+    for table,column,extra in [('hosting_accounts','primary_domain',''),('hosting_domains','name',' AND id<>'+str(p['id']))]:
+        if a.sql('SELECT COUNT(*) FROM '+table+' WHERE (LOWER('+column+')='+name+' OR LOWER('+column+') LIKE '+suffix+')'+extra)!='0':raise ValueError('Another hosted domain depends on these DNS names.')
     generated=w.dns.generated_zones();include=helpers.INCLUDE
     protected_names=[*w.config.get('protected_domains',[]),*w.dns.config['nameservers']]
     remove_zone=zone==domain and zone in generated and zone not in w.dns.config['managed_zones'] and not any(belongs(n,zone) for n in protected_names)
@@ -72,6 +63,98 @@ def dns_plan(actions,p,mail_resource_id=None):
     a.create_file(actions.directory/'dns-before.zone',plan['original'],0o600)
     if remove_zone:a.create_file(actions.directory/'dns-before.conf',plan['include_before'],0o600)
     return plan
+
+def mail_cleanup_plan(actions, p, journal):
+    mail_module = actions.m.load('asdig_domain_delete_mail_manager', actions.m.ROOT / 'mail_manager.py')
+    mail_rules = actions.m.load('asdig_domain_delete_mail_rules', actions.m.ROOT / 'mail_rules.py')
+    mail = mail_module.Manager(actions.a, mail_rules)
+    if not mail.foundation(True):
+        raise ValueError('Mail services must be healthy before deleting a domain with mail resources.')
+    owner = mail.owner(p['account_id'])
+    if owner['username'] != p['username']:
+        raise ValueError('Mail resource owner changed before domain deletion.')
+    if actions.a.sql("SELECT COUNT(*) FROM mail_operations WHERE hosting_account_id=" + str(owner['id']) + " AND status IN ('queued','running')") != '0':
+        raise ValueError('A mail operation is pending for this hosting account.')
+
+    domains = {name for name in mail.registry['domains'] if belongs(name, p['name'])}
+    actual_domains = {row['name'] for row in mail.rows('domain') if belongs(row['name'], p['name'])}
+    if actual_domains - set(mail.registry['domains']):
+        raise ValueError('Unregistered mail domains depend on this website. Review mail ownership before deletion.')
+    boxes = {name for name, meta in mail.registry['mailboxes'].items() if meta.get('domain') in domains}
+    aliases = {name for name, meta in mail.registry['aliases'].items() if meta.get('domain') in domains}
+    for row in mail.rows('mailbox'):
+        if row['domain'] in domains and row['name'] not in boxes:
+            raise ValueError('An unregistered mailbox depends on this domain. Review mail ownership before deletion.')
+    for row in mail.rows('alias'):
+        if row['domain'] in domains and row['name'] not in aliases:
+            raise ValueError('An unregistered alias depends on this domain. Review mail ownership before deletion.')
+
+    for name in sorted(domains):
+        mail.trusted('domain', name, owner)
+    for name in sorted(boxes):
+        mail.trusted('mailbox', name, owner)
+    for name in sorted(aliases):
+        mail.trusted('alias', name, owner)
+
+    for alias, meta in mail.registry['aliases'].items():
+        if meta.get('destination') in boxes and alias not in aliases:
+            if meta.get('owner') != owner['id'] or meta.get('username') != owner['username']:
+                raise ValueError('A forwarding address owned by another account points to a mailbox being deleted.')
+            mail.trusted('alias', alias, owner)
+            aliases.add(alias)
+    for row in mail.rows('alias'):
+        if row.get('destination') in boxes and row['name'] not in mail.registry['aliases']:
+            raise ValueError('An unregistered forwarding address points to a mailbox being deleted.')
+    if not domains and not boxes and not aliases:
+        return None
+
+    archives = {}
+    for name in sorted(boxes):
+        directory = journal / ('mailbox-delete-' + __import__('hashlib').sha256(name.encode()).hexdigest()[:20])
+        directory.mkdir(mode=0o700)
+        meta = mail.registry['mailboxes'][name]
+        mail.archive_mailbox(meta, directory)
+        archives[name] = directory
+    actions.a.create_file(journal / 'mail-cleanup-before.json', json.dumps({
+        'domains': sorted(domains), 'mailboxes': sorted(boxes), 'aliases': sorted(aliases),
+        'archive_directories': {name: str(path) for name, path in archives.items()},
+    }), 0o600)
+    return {'mail': mail, 'owner': owner, 'domains': domains, 'boxes': boxes, 'aliases': aliases, 'archives': archives}
+
+def apply_mail_cleanup(actions, plan):
+    if not plan:
+        return
+    mail = plan['mail']
+    owner = plan['owner']
+    actions.progress('mail_resources', 'Archiving mailbox contents and removing mail resources under the deleted domain.')
+    for name in sorted(plan['aliases']):
+        mail.trusted('alias', name, owner)
+        mail.sql('DELETE FROM asdesk_mail.mail_aliases WHERE ' + mail.condition('source', name))
+        del mail.registry['aliases'][name]
+        mail.save()
+    for name in sorted(plan['boxes']):
+        meta, _ = mail.trusted('mailbox', name, owner)
+        mail.sql('UPDATE asdesk_mail.mailboxes SET enabled=0,updated_at=UTC_TIMESTAMP() WHERE ' + mail.condition('email', name))
+        meta['enabled'] = False
+        mail.save()
+        mail.change_connections(name)
+        mail.quarantine(mail.mailbox_home(meta['domain'], name.split('@')[0]), plan['archives'][name])
+        mail.sql('DELETE FROM asdesk_mail.mailboxes WHERE ' + mail.condition('email', name))
+        mail.remove_delivery_rules(name)
+        del mail.registry['mailboxes'][name]
+        mail.save()
+    for name in sorted(plan['domains']):
+        mail.trusted('domain', name, owner)
+        for table in ('mailboxes', 'mail_aliases'):
+            if mail.sql('SELECT COUNT(*) FROM asdesk_mail.' + table + ' WHERE ' + mail.condition('domain', name)) != '0':
+                raise ValueError('Mail resources remain under ' + name + '. Its private deletion journal has been preserved.')
+        mail.sql('DELETE FROM asdesk_mail.mail_domains WHERE ' + mail.condition('name', name))
+        del mail.registry['domains'][name]
+        mail.save()
+    mail.routing_config(actions.directory)
+    mail.snapshot()
+    if not mail.ready:
+        raise ValueError('Mail cleanup completed but service verification needs administrator review. Private mailbox archives were preserved.')
 
 def apply_dns(actions,plan):
     if not plan:return
@@ -179,26 +262,13 @@ def restore_files(plan):
 
 
 def delete(actions,data,row,p,parent,journal,journal_path,tls,path):
-    resource_provider = None
-    if data['changes'] not in (SCOPE, FILES_SCOPE):
-        if data['changes'].get('delete_scope') == FILES_SCOPE['delete_scope']:
-            raise ValueError('Review and confirm the new deletion scope before deleting.')
-        from workspace_scope import workspace_extension
-        resource_provider = workspace_extension(actions.a)
-        extension_methods = (
-            'domain_deletion_scope', 'prepare_domain_deletion_resource',
-            'remove_domain_deletion_resource', 'restore_domain_deletion_resource',
-        )
-        if resource_provider is None or any(not callable(getattr(resource_provider, name, None)) for name in extension_methods):
-            raise ValueError('The installed workspace module cannot handle this deletion scope.')
-        if data['changes'] != resource_provider.domain_deletion_scope():
-            raise ValueError('Review and confirm the new deletion scope before deleting.')
+    if data['changes'] not in (SCOPE, FILES_SCOPE):raise ValueError('Review and confirm the new deletion scope before deleting.')
     w=actions.w;a=actions.a
     names=a.sql('SELECT name FROM hosting_domains WHERE id<>'+str(p['id']))
     if any(belongs(name,p['name']) for name in names.splitlines()):raise ValueError('Remove child domains before deleting their parent.')
-    resource = resource_provider.prepare_domain_deletion_resource(actions, p) if resource_provider else None
-    plan=dns_plan(actions,p,resource['id'] if resource else None)
+    plan=dns_plan(actions,p)
     files = file_backup_plan(actions, p) if data['changes'] == FILES_SCOPE else None
+    mail_plan=mail_cleanup_plan(actions,p,actions.directory)
     config_text=path.read_text()
     disabled=actions.directory/'removed-nginx.conf'
     removed=False
@@ -212,16 +282,11 @@ def delete(actions,data,row,p,parent,journal,journal_path,tls,path):
         if files:
             actions.progress('backup', 'Removing the live website directory into its private recovery backup.')
             move_files_to_backup(files)
+        apply_mail_cleanup(actions, mail_plan)
         w.save(journal_path,dict(journal,stage='deleted',deletion_scope=data['changes'],files_backup=files['backup'] if files else None))
-        if resource_provider:
-            resource_provider.remove_domain_deletion_resource(resource)
         a.sql('DELETE FROM hosting_domains WHERE id='+str(p['id']))
     except Exception as original:
         errors=[]
-        try:
-            if resource_provider:
-                resource_provider.restore_domain_deletion_resource(resource)
-        except Exception as error:errors.append('associated resource: '+str(error))
         try:restore_files(files)
         except Exception as error:errors.append('website files: '+str(error))
         try:restore_dns(actions,plan)
@@ -241,9 +306,8 @@ def delete(actions,data,row,p,parent,journal,journal_path,tls,path):
             for descriptor in reversed(files['descriptors']):
                 os.close(descriptor)
 
-    if resource:
-        a.sql('UPDATE mail_resources SET present=0,managed=0,updated_at=UTC_TIMESTAMP() WHERE id='+str(resource['id']))
     if plan:
         if plan['remove_zone']:a.sql("UPDATE dns_zones SET editable=0,revision=NULL,records='[]',message='Zone deleted from this server.',checked_at=UTC_TIMESTAMP(),updated_at=UTC_TIMESTAMP() WHERE name="+a.sql_text(plan['zone']))
         else:plan['manager'].refresh(plan['zone'])
-    return ('Domain configuration removed. Website files removed from the live path and kept in a private recovery backup. ' if files else 'Domain configuration removed. Website files were kept. ')+('Managed DNS cleaned up. ' if plan else 'No removable managed DNS records were present. ')+('Associated empty resource removed. ' if resource else '')+'External DNS and certificates are retained.'
+    mail_message = ' Mail domains, mailboxes, and aliases under this domain were removed; mailbox contents are in private recovery archives.' if mail_plan else ''
+    return ('Domain configuration removed. Website files removed from the live path and kept in a private recovery backup. ' if files else 'Domain configuration removed. Website files were kept. ')+('Managed DNS cleaned up. ' if plan else 'No removable managed DNS records were present. ')+'External DNS and certificates are retained.'+mail_message

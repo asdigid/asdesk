@@ -9,6 +9,8 @@ use App\Models\AccountOperation;
 use App\Models\DomainOperation;
 use App\Models\HostingAccount;
 use App\Models\HostingDomain;
+use App\Models\Reseller;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +25,8 @@ class DomainOperationController extends Controller
 {
     public function dialog(Request $request, string $kind, int $id): Response
     {
-        $accounts = HostingAccount::query();
+        $reseller = $request->routeIs('reseller.domains.dialog') ? Reseller::forLogin($request->user()) : null;
+        $accounts = HostingAccount::query()->when($reseller, fn ($query) => $query->where('reseller_id', $reseller->id));
         $domain = null;
         if ($kind === 'primary') {
             $account = $accounts->findOrFail($id);
@@ -36,14 +39,19 @@ class DomainOperationController extends Controller
         $busy = AccountOperation::query()->where('hosting_account_id', $account->id)->whereIn('status', ['queued', 'running'])->exists()
             || ($domain && DomainOperation::query()->where('hosting_domain_id', $domain->id)->whereIn('status', ['queued', 'running'])->exists());
 
-        return response()->view('domain-dialog', compact('account', 'domain', 'busy'))->header('Cache-Control', 'no-store, private');
+        return response()->view('domain-dialog', compact('account', 'domain', 'busy', 'reseller'))->header('Cache-Control', 'no-store, private');
     }
 
-    private function queue(int $id, string $action, array $changes, string $confirmation, int $actor): DomainOperation
+    private function queue(int $id, string $action, array $changes, string $confirmation, int $actor, ?User $resellerLogin = null): DomainOperation
     {
-        return DB::transaction(function () use ($id, $action, $changes, $confirmation, $actor): DomainOperation {
+        return DB::transaction(function () use ($id, $action, $changes, $confirmation, $actor, $resellerLogin): DomainOperation {
             $reference = HostingDomain::query()->findOrFail($id);
             $account = HostingAccount::query()->lockForUpdate()->findOrFail($reference->hosting_account_id);
+            if ($resellerLogin) {
+                $reseller = Reseller::forLogin($resellerLogin, true);
+                abort_unless($account->reseller_id === $reseller->id, 404);
+                abort_unless($reseller->allows('create'), 403);
+            }
             $domain = HostingDomain::query()->lockForUpdate()->findOrFail($id);
             if ($domain->hosting_account_id !== $account->id || ! in_array($domain->kind, ['addon', 'subdomain', 'alias'], true) || ! in_array($domain->status, ['active', 'ssl_pending', 'dns_pending'], true) || ! in_array($account->status, ['active', 'ssl_pending'], true)) {
                 throw ValidationException::withMessages(['action' => 'Only ready ASDesk-managed domains on active accounts can be changed.']);
@@ -54,7 +62,7 @@ class DomainOperationController extends Controller
             if ($action === 'ssl' && $domain->ssl_status === 'issued') {
                 throw ValidationException::withMessages(['action' => 'SSL is already issued for this domain.']);
             }
-            if ($domain->kind === 'alias' && ($action === 'edit_root' || in_array($changes['delete_scope'] ?? '', ['website_files_backup_v3', 'website_keep_files_remove_empty_mail_v1'], true))) {
+            if ($domain->kind === 'alias' && ($action === 'edit_root' || ($changes['delete_scope'] ?? '') === 'website_files_backup_v4')) {
                 throw ValidationException::withMessages(['action' => 'An alias shares its target website. Only the alias can be removed.']);
             }
             if ($action === 'edit_root') {
@@ -73,7 +81,7 @@ class DomainOperationController extends Controller
                 throw ValidationException::withMessages(['confirmation' => 'Enter the exact domain name to confirm deletion.']);
             }
             if ($action === 'delete') {
-                $changes = ['delete_scope' => $changes['delete_scope'] ?? 'website_keep_files_v2', ...(($changes['delete_scope'] ?? '') === 'website_files_backup_v3' ? ['files_confirmation' => $changes['files_confirmation'] ?? ''] : [])];
+                $changes = ['delete_scope' => $changes['delete_scope'] ?? 'website_cascade_mail_v3', ...(($changes['delete_scope'] ?? '') === 'website_files_backup_v4' ? ['files_confirmation' => $changes['files_confirmation'] ?? ''] : [])];
             }
             $before = $domain->only(['id', 'hosting_account_id', 'name', 'kind', 'document_root', 'php_version', 'ssl_requested', 'parent_domain']);
 
@@ -93,15 +101,18 @@ class DomainOperationController extends Controller
             throw ValidationException::withMessages(['acknowledge' => 'Acknowledge the deletion scope.']);
         }
         $changes = $request->validated('action') === 'edit_root' ? ['document_root' => $request->validated('document_root')] : ($request->validated('action') === 'delete' ? $request->safe()->only(['delete_scope', 'files_confirmation']) : []);
+        $resellerWorkspace = $request->routeIs('reseller.domains.operations');
         $operation = $this->queue(
             $hostingDomain->id,
             $request->validated('action'),
             $changes,
             $request->validated('action') === 'delete' ? $hostingDomain->name : '',
             $request->user()->id,
+            $resellerWorkspace ? $request->user() : null,
         );
+        $progressRoute = $resellerWorkspace ? 'reseller.domain-operations.progress' : 'admin.domain-operations.progress';
 
-        return response()->json(['operation_id' => $operation->id, 'progress_url' => route('admin.domain-operations.progress', $operation, absolute: false), 'status' => 'queued'], 202);
+        return response()->json(['operation_id' => $operation->id, 'progress_url' => route($progressRoute, $operation, absolute: false), 'status' => 'queued'], 202);
     }
 
     public function progress(DomainOperation $domainOperation): JsonResponse

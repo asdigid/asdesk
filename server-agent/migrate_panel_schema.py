@@ -83,7 +83,7 @@ def migrate():
     updates = {}
     paths = (AGENT/'agent.py', AGENT/'asdesk-service-health.py', Path('/usr/local/sbin/asdesk-server-migration'),
              APP/'server-agent/agent.py', APP/'server-agent/install_fresh_panel.sh',
-             APP/'server-agent/install_sql_collation.sh', AGENT/'extensions/stage_asdesk_units.py')
+             APP/'server-agent/install_sql_collation.sh', APP/'server-agent/stage_asdesk_units.py')
     pattern = rb'(?<![A-Za-z0-9_])asdig_panel(?![A-Za-z0-9_])'
     for path in paths:
         original = path.read_bytes()

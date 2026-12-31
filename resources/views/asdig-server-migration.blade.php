@@ -9,7 +9,7 @@
             <p class="text-sm text-slate-600">Move hosting accounts from a source server to this server.</p>
         </header>
 
-        <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">Step 1 of 6 · Connect source</p>
+        <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">Step 1 of 4 · Connect source</p>
 
         <div class="space-y-3">
             <details data-migration-step data-step-number="1" data-step-label="Connect source" open class="rounded-xl border border-blue-300 bg-white p-5">
@@ -21,10 +21,47 @@
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <p class="text-sm text-slate-600">Connect to an ASDesk source with SSH and fetch its Linux hosting accounts.</p>
                     </div>
-                    <div role="tablist" aria-label="Source connection method" class="mt-4 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
+                    <div class="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
+                        <section class="rounded-xl border border-slate-200 bg-white p-4">
+                            <section class="mb-5 border-b border-slate-200 pb-4" aria-labelledby="migration-saved-connections-title">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h2 id="migration-saved-connections-title" class="text-base font-semibold">Saved connections</h2>
+                                    <span class="text-xs text-slate-500">Select a source to view history or reuse its settings.</span>
+                                </div>
+                                <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200">
+                                    <table class="w-full min-w-[520px] text-left text-sm">
+                                        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                                            <tr><th class="p-3">Source</th><th class="p-3">Last connected</th><th class="p-3">Actions</th></tr>
+                                        </thead>
+                                        <tbody id="migration-saved-connections" data-delete-url-template="{{ route('admin.asdig-server-migration.connections.destroy', ['connection' => '__CONNECTION__'], absolute: false) }}">
+                                            @forelse ($savedConnections as $savedConnection)
+                                                <tr data-saved-connection-row data-connection-id="{{ $savedConnection->id }}" class="border-t border-slate-100 {{ (int) $selectedConnection?->id === (int) $savedConnection->id ? 'bg-blue-50' : '' }}">
+                                                    <td class="p-3">
+                                                        <p class="font-medium">{{ $savedConnection->display_name }}</p>
+                                                        <p class="mt-1 text-xs text-slate-500">{{ $savedConnection->host }} · SSH {{ $savedConnection->port }} · {{ $savedConnection->auth_method === 'key' ? 'Public key' : 'Password' }}</p>
+                                                    </td>
+                                                    <td class="p-3 text-xs text-slate-600">{{ $savedConnection->last_connected_at?->format('Y-m-d H:i') ?? '—' }}</td>
+                                                    <td class="p-3">
+                                                        <div class="flex flex-wrap gap-3 text-xs font-semibold">
+                                                            <button type="button" data-use-connection data-host="{{ $savedConnection->host }}" data-port="{{ $savedConnection->port }}" data-username="{{ $savedConnection->username }}" data-auth-method="{{ $savedConnection->auth_method }}" data-identity="{{ $savedConnection->identity }}" data-fingerprint="{{ $savedConnection->fingerprint }}" class="text-blue-700 underline underline-offset-2">Use</button>
+                                                            <button type="button" data-view-connection-history="{{ $savedConnection->id }}" class="text-blue-700 underline underline-offset-2">History</button>
+                                                            <button type="button" data-delete-connection="{{ $savedConnection->id }}" class="text-red-700 underline underline-offset-2">Delete</button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr id="migration-saved-connections-empty"><td colspan="3" class="p-4 text-sm text-slate-500">No saved connections yet. A verified connection will appear here.</td></tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </section>
+                            <h2 class="text-base font-semibold">New source connection</h2>
+                            <p class="mt-1 text-xs text-slate-500">Passwords are entered when connecting and are never saved.</p>
+                            <div role="tablist" aria-label="Source connection method" class="mt-4 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
                         <button id="migration-api-tab" type="button" role="tab" aria-controls="migration-api-panel" aria-selected="false" tabindex="-1" data-connection-tab="api" class="rounded-md px-4 py-2 text-sm font-semibold text-slate-600">Panel API</button>
                         <button id="migration-ssh-tab" type="button" role="tab" aria-controls="migration-ssh-panel" aria-selected="true" tabindex="0" data-connection-tab="ssh" class="rounded-md bg-white px-4 py-2 text-sm font-semibold text-blue-800 shadow-sm">SSH</button>
-                    </div>
+                            </div>
 
                     <section id="migration-api-panel" role="tabpanel" aria-labelledby="migration-api-tab" data-connection-panel="api" hidden class="mt-4 rounded-lg border border-slate-200 p-4">
                         <p class="mb-3 text-xs leading-5 text-slate-600">Panel API connection will be added after SSH inventory is available.</p>
@@ -45,22 +82,22 @@
                         <fieldset class="mb-3">
                             <legend class="mb-2 text-sm font-medium">SSH authentication</legend>
                             <div class="flex flex-wrap gap-4 text-sm">
-                                <label class="flex items-center gap-2"><input type="radio" name="auth_method" value="key" checked data-ssh-auth>Public key</label>
-                                <label class="flex items-center gap-2"><input type="radio" name="auth_method" value="password" data-ssh-auth>Password</label>
+                                <label class="flex items-center gap-2"><input type="radio" name="auth_method" value="key" @checked(($selectedConnection?->auth_method ?? 'key') === 'key') data-ssh-auth>Public key</label>
+                                <label class="flex items-center gap-2"><input type="radio" name="auth_method" value="password" @checked(($selectedConnection?->auth_method ?? null) === 'password') data-ssh-auth>Password</label>
                             </div>
                         </fieldset>
                         <div class="grid gap-3 sm:grid-cols-2">
-                            <label class="block text-sm sm:col-span-2">Source host
-                                <input name="host" type="text" required maxlength="253" placeholder="source.example.com" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                            <label class="block text-sm">Source host
+                                <input name="host" type="text" required maxlength="253" value="{{ $selectedConnection?->host }}" placeholder="source.example.com" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                             </label>
                             <label class="block text-sm">SSH port
-                                <input name="port" type="number" min="1" max="65535" value="22" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                                <input name="port" type="number" min="1" max="65535" value="{{ $selectedConnection?->port ?? 22 }}" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                             </label>
                             <label class="block text-sm">SSH user
-                                <input name="username" type="text" value="root" required maxlength="32" pattern="[a-z_][a-z0-9_-]{0,31}" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                                <input name="username" type="text" value="{{ $selectedConnection?->username ?? 'root' }}" required maxlength="32" pattern="[a-z_][a-z0-9_-]{0,31}" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                             </label>
                             <label data-ssh-auth-panel="key" class="block text-sm">SSH private key filename
-                                <input name="identity" type="text" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" placeholder="source-migration" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                                <input name="identity" type="text" value="{{ $selectedConnection?->identity }}" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" placeholder="source-migration" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                             </label>
                             <label data-ssh-auth-panel="password" hidden class="block text-sm">SSH password
                                 <span class="relative mt-1 block">
@@ -72,7 +109,7 @@
                                 </span>
                             </label>
                             <label class="block text-sm">Expected SSH host-key fingerprint
-                                <input name="fingerprint" type="text" required maxlength="50" pattern="SHA256:[A-Za-z0-9+/]{43}" placeholder="SHA256:..." class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono">
+                                <input name="fingerprint" type="text" value="{{ $selectedConnection?->fingerprint }}" required maxlength="50" pattern="SHA256:[A-Za-z0-9+/]{43}" placeholder="SHA256:..." class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono">
                                 <span class="mt-2 block text-xs leading-5 text-slate-500">Verify the fingerprint on the source server with <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>. Public keys must already be authorized for the selected user. A password is requested again when migration starts, held in a private temporary file while the job runs, then removed.</span>
                             </label>
                         </div>
@@ -82,27 +119,68 @@
                             </div>
                         </form>
                     </section>
+                        </section>
+                        <dialog id="migration-delete-connection-dialog" aria-labelledby="migration-delete-connection-title" aria-describedby="migration-delete-connection-description" class="m-auto w-[min(92vw,32rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
+                            <div class="p-5 sm:p-6">
+                                <h2 id="migration-delete-connection-title" class="text-lg font-semibold">Delete saved connection?</h2>
+                                <p id="migration-delete-connection-description" class="mt-2 text-sm text-slate-600">This removes the saved connection details. Its migration history will be kept.</p>
+                                <p id="migration-delete-connection-error" role="alert" hidden class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+                                <div class="mt-6 flex justify-end gap-3">
+                                    <button id="migration-delete-connection-cancel" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+                                    <button id="migration-delete-connection-confirm" type="button" class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800">Delete connection</button>
+                                </div>
+                            </div>
+                        </dialog>
+                        <aside class="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="migration-history-title">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <h2 id="migration-history-title" class="text-base font-semibold">Migration history</h2>
+                                    <p id="migration-history-source" class="mt-1 text-xs text-slate-500">Select or connect to a source to see its history.</p>
+                                </div>
+                                <span id="migration-history-status" role="status" class="text-xs text-slate-500"></span>
+                            </div>
+                            <div id="migration-history-list" data-history-base="{{ route('admin.asdig-server-migration.index', absolute: false) }}" class="mt-4 space-y-3">
+                                @if (! $selectedConnection)
+                                    <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Choose a saved source or connect to a new server.</p>
+                                @elseif ($historyRuns->isEmpty())
+                                    <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">No migration runs for this source yet.</p>
+                                @else
+                                    @foreach ($historyRuns as $historyRunItem)
+                                        <article class="rounded-lg border border-slate-200 p-3">
+                                            <div class="flex items-start justify-between gap-3">
+                                                <div>
+                                                    <p class="text-sm font-semibold">{{ strtoupper($historyRunItem->state) }} · {{ count($historyRunItem->selected_accounts ?? []) }} accounts</p>
+                                                    <p class="mt-1 text-xs text-slate-500">{{ $historyRunItem->created_at?->format('Y-m-d H:i') }} · {{ str($historyRunItem->phase ?? 'queued')->replace('_', ' ') }}</p>
+                                                </div>
+                                                <span class="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700">{{ collect(data_get($historyRunItem->latest_status, 'accounts', []))->where('state', 'staged')->count() }} staged</span>
+                                            </div>
+                                            @if ($historyRunItem->message)
+                                                <p class="mt-2 text-xs text-slate-600">{{ $historyRunItem->message }}</p>
+                                            @endif
+                                            <div class="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
+                                                <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}" class="text-blue-700 underline underline-offset-2">View run</a>
+                                                @if (collect(data_get($historyRunItem->latest_status, 'accounts', []))->contains(fn ($account) => ($account['state'] ?? null) === 'staged' && ! empty($account['destination_backup_id'])))
+                                                    <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}#migration-step-5" class="text-blue-700 underline underline-offset-2">Review restores</a>
+                                                @endif
+                                            </div>
+                                        </article>
+                                    @endforeach
+                                @endif
+                            </div>
+                        </aside>
+                    </div>
                 </div>
             </details>
 
-            <details data-migration-step data-step-number="2" data-step-label="Fetch accounts" class="rounded-xl border border-slate-200 bg-white p-5">
+            <details data-migration-step data-step-number="2" data-step-enabled="false" data-step-lock-hint="Connect and fetch source accounts first." data-step-label="Select and preflight accounts" class="rounded-xl border border-slate-200 bg-white p-5">
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">2</span>Fetch source accounts
-                    <span class="ml-2 text-xs font-normal text-slate-500">Load the available inventory.</span>
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">2</span>Select and preflight accounts
+                    <span class="ml-2 text-xs font-normal text-slate-500">Load the source inventory, choose accounts, and check destination readiness.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
                     <p class="text-sm text-slate-600">Load active, SSL-pending, and suspended accounts with their domains, status, and package. Data size will be measured during preflight.</p>
                     <p id="migration-inventory-status" role="status" class="mt-3 text-xs text-slate-500">Connect over SSH to fetch source accounts.</p>
-                </div>
-            </details>
-
-            <details data-migration-step data-step-number="3" data-step-label="Select accounts" class="rounded-xl border border-slate-200 bg-white p-5">
-                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">3</span>Select accounts
-                    <span class="ml-2 text-xs font-normal text-slate-500">Choose individual accounts or all eligible accounts.</span>
-                </summary>
-                <div class="mt-4 border-t border-slate-200 pt-4">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                         <p class="text-sm text-slate-600">Select eligible accounts individually or select all after reviewing the inventory.</p>
                         <button id="migration-select-all" type="button" disabled class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-500 disabled:cursor-not-allowed">Select all fetched</button>
                     </div>
@@ -111,52 +189,43 @@
                             <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                                 <tr>
                                     <th class="w-12 p-3"><span class="sr-only">Select account</span><input id="migration-select-all-checkbox" type="checkbox" disabled aria-label="Select all fetched accounts"></th>
-                                    <th class="p-3">Account / domain</th><th class="p-3">Status</th><th class="p-3">Source package</th><th class="p-3">Estimated size</th><th class="p-3">Eligibility</th>
+                                    <th class="p-3">Account / domain</th><th class="p-3">Status</th><th class="p-3">Source package</th><th class="p-3">Estimated size</th><th class="p-3">Migration state</th><th class="p-3">Eligibility</th>
                                 </tr>
                             </thead>
-                            <tbody id="migration-inventory-rows"><tr><td colspan="6" class="p-8 text-center">
+                            <tbody id="migration-inventory-rows"><tr><td colspan="7" class="p-8 text-center">
                                 <p class="font-medium text-slate-700">No source inventory loaded</p>
                                 <p class="mt-1 text-xs text-slate-500">Fetch accounts to see eligibility and migration warnings.</p>
                             </td></tr></tbody>
                         </table>
                     </div>
-                    <p id="migration-selection-count" class="mt-3 text-xs text-slate-500">0 accounts selected · Destination conflict checks are available in the next step.</p>
-                    <div class="mt-4 flex flex-wrap items-center gap-3">
-                        <button id="migration-continue-preflight" type="button" disabled class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Continue to preflight</button>
-                        <span id="migration-continue-hint" class="text-xs text-slate-500">Select at least one account to continue.</span>
-                    </div>
+                    <p id="migration-selection-count" class="mt-3 text-xs text-slate-500">0 accounts selected · Run preflight below to check migration state and destination readiness.</p>
                 </div>
-            </details>
 
-            <details data-migration-step data-step-number="4" data-step-label="Run preflight" class="rounded-xl border border-slate-200 bg-white p-5">
-                <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Run preflight
-                    <span class="ml-2 text-xs font-normal text-slate-500">Check readiness before changing destination accounts.</span>
-                </summary>
-                <div class="mt-4 border-t border-slate-200 pt-4">
+                <section id="migration-preflight-panel" aria-labelledby="migration-preflight-title" class="mt-5 border-t border-slate-200 pt-5">
+                    <h3 id="migration-preflight-title" class="text-sm font-semibold text-slate-800">Preflight checks</h3>
+                    <p class="mb-4 mt-1 text-sm text-slate-600">Check destination readiness for the selected accounts before migration.</p>
                     <p id="migration-preflight-message" role="status" class="mb-4 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">Run checks against the selected source accounts. Checks that need data not yet fetched will be marked as not checked.</p>
-                    <ul id="migration-preflight-checks" class="grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+                    <ul id="migration-preflight-checks" class="grid gap-2 text-sm text-slate-700 sm:grid-cols-2 xl:grid-cols-3">
                         @foreach (['Destination account conflicts', 'Disk and account capacity', 'Package and quota mapping', 'PHP and service compatibility', 'Database and mail readiness', 'Transfer and checksum readiness'] as $check)
                             <li class="rounded-lg bg-slate-50 px-3 py-2"><span class="mr-2 text-slate-400" aria-hidden="true">○</span>{{ $check }}<span class="mt-1 block text-xs text-slate-500">Not run</span></li>
                         @endforeach
                     </ul>
                     <div id="migration-preflight-results" hidden class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
                         <table class="w-full min-w-[640px] text-left text-sm">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="p-3">Account / domain</th><th class="p-3">Source package</th><th class="p-3">Destination conflict</th><th class="p-3">Package mapping</th></tr></thead>
+                            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th class="p-3">Account / domain</th><th class="p-3">Migration state</th><th class="p-3">Source package</th><th class="p-3">Destination conflict</th><th class="p-3">Package mapping</th></tr></thead>
                             <tbody id="migration-preflight-account-rows"></tbody>
                         </table>
                     </div>
                     <div class="mt-4 flex flex-wrap items-center gap-3">
-                        <button id="migration-back-to-selection" type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Back to account selection</button>
                         <button id="migration-run-preflight" type="button" disabled data-endpoint="{{ route('admin.asdig-server-migration.preflight-accounts', absolute: false) }}" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Run preflight</button>
                         <span id="migration-preflight-status" role="status" class="text-sm text-slate-600"></span>
                     </div>
-                </div>
+                </section>
             </details>
 
-            <details data-migration-step data-step-number="5" data-step-label="Review and migrate" class="rounded-xl border border-slate-200 bg-white p-5">
+            <details data-migration-step data-step-number="3" data-step-enabled="false" data-step-lock-hint="Run preflight with no destination conflicts first." data-step-label="Review and migrate" class="rounded-xl border border-slate-200 bg-white p-5">
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">5</span>Review and migrate
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">3</span>Review and migrate
                     <span class="ml-2 text-xs font-normal text-slate-500">Confirm the plan and track migration jobs.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
@@ -179,7 +248,13 @@
                         <span>Create a fresh full backup for each selected source account and stage it on this server. I will review and apply each restore.</span>
                     </label>
                     <label id="migration-start-password-panel" hidden class="mt-3 block max-w-xl text-sm text-slate-700">Source SSH password
-                        <input id="migration-start-password" type="password" disabled autocomplete="current-password" maxlength="256" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        <span class="relative mt-1 block">
+                            <input id="migration-start-password" type="password" disabled autocomplete="current-password" maxlength="256" class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-11 text-sm">
+                            <button id="migration-start-toggle-password" type="button" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600">
+                                <svg data-start-password-eye="show" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                                <svg data-start-password-eye="hide" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="hidden h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="m3 3 18 18M10.6 6.2A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.1 3.6M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.3 0 2.5-.3 3.5-.8"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                            </button>
+                        </span>
                         <span class="mt-1 block text-xs text-slate-500">Enter it again to authorize the fresh backups. It is removed when the migration job finishes.</span>
                     </label>
                     <div class="mt-3 flex flex-wrap items-center gap-3">
@@ -213,21 +288,22 @@
                                     <li>No updates yet.</li>
                                 </ol>
                             </section>
+                            <button id="migration-progress-continue" type="button" hidden class="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Continue to Step 4</button>
                         </div>
                     </dialog>
                     <p class="mt-3 text-xs text-slate-500">Each complete backup is checksum-verified and staged. Review it in Restore before applying it to the destination account.</p>
                 </div>
             </details>
 
-            <details data-migration-step data-step-number="6" data-step-label="Review and restore" class="rounded-xl border border-slate-200 bg-white p-5" @if (($status['state'] ?? null) === 'complete' && ($status['phase'] ?? null) === 'stage') open @endif>
+            <details id="migration-step-5" data-migration-step data-step-number="4" data-step-enabled="{{ $restoreImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Review and restore" class="rounded-xl border border-slate-200 bg-white p-5" @if ($restoreImports->isNotEmpty()) open @endif>
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">6</span>Review and restore
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Review and restore
                     <span class="ml-2 text-xs font-normal text-slate-500">Review verified backups and apply the selected components to each destination account.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
-                    <p class="mb-3 text-sm leading-6 text-slate-600">A backup appears here after migration finishes transferring and checksum-verifying it. Open its restore review in a modal to inspect the backup and choose which website, database, and mailbox components to apply. DNS changes are reviewed separately.</p>
+                    <p class="mb-3 text-sm leading-6 text-slate-600">A backup appears here after migration finishes transferring and checksum-verifying it. Open its restore review to inspect the backup and choose which website, database, and mailbox components to apply. DNS changes are reviewed separately.</p>
                     <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-800">Review each account before restoring. Applying website files can replace current live files, and database or mailbox restores can replace selected destination data. This step does not change public DNS.</p>
-                    @php($availableStagedImports = $imports->getCollection()->filter(fn ($import) => $import->status === 'succeeded' && $import->hosting_account_id && ! data_get($import->payload, 'backup_deletion.local_deleted') && ! data_get($import->payload, 'backup_deletion.pending_operation_id')))
+                    @php($availableStagedImports = $restoreImports)
                     @if ($availableStagedImports->isEmpty())
                         <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
                             <p class="font-medium text-slate-800">No completed migration backups are ready for review yet.</p>
@@ -252,7 +328,7 @@
                                             <td class="p-3">#{{ $stagedImport->id }} · Ready for review</td>
                                             <td class="p-3">
                                                 @if ($destinationAccount)
-                                                    <button type="button" data-migration-restore-url="{{ route('admin.backup-restore.index', ['account' => $stagedImport->hosting_account_id, 'type' => 'manual', 'backup' => $stagedImport->id], absolute: false) }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Review &amp; restore</button>
+                                                    <a href="{{ route('admin.backup-restore.index', ['account' => $stagedImport->hosting_account_id, 'type' => 'manual', 'backup' => $stagedImport->id], absolute: false) }}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Review &amp; restore</a>
                                                 @else
                                                     <span class="text-amber-800">Destination account unavailable</span>
                                                 @endif
@@ -262,7 +338,7 @@
                                 </tbody>
                             </table>
                         </div>
-                    <p class="mt-3 text-xs text-slate-500">Review &amp; restore opens this account’s backup in a modal. Restore each account separately so you can verify its destination and choose its components.</p>
+                    <p class="mt-3 text-xs text-slate-500">Review &amp; restore opens this account’s backup in a new tab. Restore each account separately so you can verify its destination and choose its components.</p>
                     @endif
                     @if ($imports->hasPages())
                         <div class="mt-4">{{ $imports->links() }}</div>
@@ -337,9 +413,11 @@
                             </label>
                             <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Stage Backup</button>
                         </form>
+                    @elseif ($state === 'complete' && $phase === 'complete')
+                        <p role="status" class="text-sm text-emerald-700">Migration complete. {{ collect($status['accounts'] ?? [])->where('state', 'staged')->count() }} account backups are staged. Review them in Step 4 below.</p>
                     @elseif ($state === 'complete' && $stagedBackup)
                         <p role="status" class="text-sm text-emerald-700">Backup #{{ $stagedBackup->id }} is staged and ready for restore review.</p>
-                        <button type="button" data-migration-restore-url="{{ route('admin.backup-restore.index', ['account' => $stagedBackup->hosting_account_id, 'type' => 'manual', 'backup' => $stagedBackup->id], absolute: false) }}" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Open restore review</button>
+                        <a href="{{ route('admin.backup-restore.index', ['account' => $stagedBackup->hosting_account_id, 'type' => 'manual', 'backup' => $stagedBackup->id], absolute: false) }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Open restore review</a>
                         <p class="mt-2 text-sm text-slate-600">After restore, verify the destination website, databases, mail, and SSL before changing public DNS.</p>
                     @elseif ($state === 'complete')
                         <p class="text-sm text-amber-800">The staged backup is no longer available for restore review.</p>
@@ -380,21 +458,45 @@
                 @endif
             </section>
         </details>
-        <dialog id="migration-restore-dialog" aria-labelledby="migration-restore-title" class="m-auto h-[min(92vh,60rem)] w-[min(96vw,90rem)] overflow-hidden rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60">
-            <div class="flex h-full min-h-0 flex-col">
-                <header class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-6">
-                    <h2 id="migration-restore-title" class="text-lg font-semibold">Review and restore staged backup</h2>
-                    <button id="migration-restore-close" type="button" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Back to migration</button>
-                </header>
-                <iframe id="migration-restore-frame" title="Staged account backup restore review" class="min-h-0 w-full flex-1 border-0 bg-white"></iframe>
-            </div>
-        </dialog>
     </div>
 @endsection
 
 @push('scripts')
     <script>
-        document.querySelectorAll('[data-migration-step]').forEach((step) => {
+        const clearMigrationMenuSearch = () => {
+            document.querySelectorAll('[data-menu-search]').forEach((menuSearch) => {
+                menuSearch.value = '';
+                menuSearch.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        };
+
+        clearMigrationMenuSearch();
+        window.addEventListener('pageshow', clearMigrationMenuSearch);
+        document.addEventListener('click', (event) => {
+            if (event.target.closest('[data-use-connection]')) {
+                clearMigrationMenuSearch();
+            }
+        }, true);
+
+        const migrationSteps = Array.from(document.querySelectorAll('[data-migration-step]'));
+        const setMigrationStepEnabled = (step, enabled) => {
+            step.dataset.stepEnabled = String(enabled);
+            const summary = step.querySelector('summary');
+            summary.setAttribute('aria-disabled', String(!enabled));
+            summary.title = enabled ? '' : (step.dataset.stepLockHint || 'Complete the previous step first.');
+            summary.classList.toggle('cursor-not-allowed', !enabled);
+            summary.classList.toggle('opacity-50', !enabled);
+        };
+
+        migrationSteps.forEach((step) => {
+            const summary = step.querySelector('summary');
+            const enabled = step.dataset.stepNumber === '1' || step.dataset.stepEnabled === 'true';
+            setMigrationStepEnabled(step, enabled);
+            summary.addEventListener('click', (event) => {
+                if (step.dataset.stepEnabled !== 'true') {
+                    event.preventDefault();
+                }
+            });
             step.addEventListener('toggle', () => {
                 if (!step.open) {
                     return;
@@ -410,7 +512,7 @@
 
                 step.classList.remove('border-slate-200');
                 step.classList.add('border-blue-300');
-                document.querySelector('[data-migration-current-step]').textContent = `Step ${step.dataset.stepNumber} of 6 · ${step.dataset.stepLabel}`;
+                document.querySelector('[data-migration-current-step]').textContent = `Step ${step.dataset.stepNumber} of 4 · ${step.dataset.stepLabel}`;
             });
         });
 
@@ -459,19 +561,27 @@
         const connectForm = document.querySelector('#migration-ssh-connect-form');
         const connectButton = document.querySelector('#migration-ssh-connect');
         const connectionStatus = document.querySelector('#migration-ssh-status');
+        const savedConnectionTable = document.querySelector('#migration-saved-connections');
+        const deleteConnectionDialog = document.querySelector('#migration-delete-connection-dialog');
+        const deleteConnectionCancelButton = document.querySelector('#migration-delete-connection-cancel');
+        const deleteConnectionConfirmButton = document.querySelector('#migration-delete-connection-confirm');
+        const deleteConnectionError = document.querySelector('#migration-delete-connection-error');
+        const historyList = document.querySelector('#migration-history-list');
+        const historySource = document.querySelector('#migration-history-source');
+        const historyStatus = document.querySelector('#migration-history-status');
+        let currentHistoryConnectionId = @js($selectedConnection?->id);
         const inventoryStatus = document.querySelector('#migration-inventory-status');
         const inventoryRows = document.querySelector('#migration-inventory-rows');
         const selectionCount = document.querySelector('#migration-selection-count');
         const selectAllButton = document.querySelector('#migration-select-all');
         const selectAllCheckbox = document.querySelector('#migration-select-all-checkbox');
-        const continueToPreflight = document.querySelector('#migration-continue-preflight');
-        const continueHint = document.querySelector('#migration-continue-hint');
         const runPreflightButton = document.querySelector('#migration-run-preflight');
         const preflightStatus = document.querySelector('#migration-preflight-status');
         const preflightMessage = document.querySelector('#migration-preflight-message');
         const preflightChecks = document.querySelector('#migration-preflight-checks');
         const preflightResults = document.querySelector('#migration-preflight-results');
         const preflightAccountRows = document.querySelector('#migration-preflight-account-rows');
+        let pendingConnectionDeleteButton = null;
         const packageMappingPanel = document.querySelector('#migration-package-mapping-panel');
         const packageMappingEmpty = document.querySelector('#migration-package-mapping-empty');
         const packageMappingRows = document.querySelector('#migration-package-mapping-rows');
@@ -481,15 +591,14 @@
         const startConfirmation = document.querySelector('#migration-start-confirmation');
         const startPasswordPanel = document.querySelector('#migration-start-password-panel');
         const startPassword = document.querySelector('#migration-start-password');
+        const startTogglePasswordButton = document.querySelector('#migration-start-toggle-password');
         const startStatus = document.querySelector('#migration-start-status');
         const startHint = document.querySelector('#migration-start-hint');
         const jobProgress = document.querySelector('#migration-job-progress');
         const progressDialog = document.querySelector('#migration-progress-dialog');
-        const restoreDialog = document.querySelector('#migration-restore-dialog');
-        const restoreFrame = document.querySelector('#migration-restore-frame');
-        const restoreCloseButton = document.querySelector('#migration-restore-close');
         const progressOpenButton = document.querySelector('#migration-progress-open');
         const progressCloseButton = document.querySelector('#migration-progress-close');
+        const progressContinueButton = document.querySelector('#migration-progress-continue');
         const progressTitle = document.querySelector('#migration-progress-title');
         const progressDescription = document.querySelector('#migration-progress-description');
         const progressBar = document.querySelector('#migration-progress-bar');
@@ -524,11 +633,275 @@
         const sshPassword = document.querySelector('#migration-ssh-password');
         const togglePasswordButton = document.querySelector('#migration-toggle-password');
 
+        const renderSourceHistory = (history) => {
+            historyList.replaceChildren();
+            if (!history.runs?.length) {
+                const empty = document.createElement('p');
+                empty.className = 'rounded-lg bg-slate-50 p-3 text-sm text-slate-600';
+                empty.textContent = 'No migration runs for this source yet.';
+                historyList.append(empty);
+                return;
+            }
+
+            for (const run of history.runs) {
+                const article = document.createElement('article');
+                article.className = 'rounded-lg border border-slate-200 p-3';
+                const summary = document.createElement('div');
+                summary.className = 'flex items-start justify-between gap-3';
+                const details = document.createElement('div');
+                const title = document.createElement('p');
+                title.className = 'text-sm font-semibold';
+                title.textContent = `${String(run.state || 'unknown').toUpperCase()} · ${run.account_count || 0} accounts`;
+                const date = document.createElement('p');
+                date.className = 'mt-1 text-xs text-slate-500';
+                date.textContent = `${run.started_at ? new Date(run.started_at).toLocaleString() : 'Time unavailable'} · ${String(run.phase || 'queued').replaceAll('_', ' ')}`;
+                details.append(title, date);
+                const staged = document.createElement('span');
+                staged.className = 'rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700';
+                staged.textContent = `${run.staged_count || 0} staged`;
+                summary.append(details, staged);
+                article.append(summary);
+                if (run.message) {
+                    const message = document.createElement('p');
+                    message.className = 'mt-2 text-xs text-slate-600';
+                    message.textContent = run.message;
+                    article.append(message);
+                }
+                const actions = document.createElement('div');
+                actions.className = 'mt-3 flex flex-wrap gap-3 text-sm font-semibold';
+                const view = document.createElement('a');
+                view.href = run.view_url;
+                view.className = 'text-blue-700 underline underline-offset-2';
+                view.textContent = 'View run';
+                actions.append(view);
+                if (Number(run.staged_count) > 0) {
+                    const review = document.createElement('a');
+                    review.href = run.review_url;
+                    review.className = 'text-blue-700 underline underline-offset-2';
+                    review.textContent = 'Review restores';
+                    actions.append(review);
+                }
+                article.append(actions);
+                historyList.append(article);
+            }
+        };
+
+        const loadSourceHistory = async (connectionId) => {
+            if (!connectionId) {
+                currentHistoryConnectionId = null;
+                historySource.textContent = 'Select or connect to a source to see its history.';
+                historyStatus.textContent = '';
+                historyList.replaceChildren();
+                const empty = document.createElement('p');
+                empty.className = 'rounded-lg bg-slate-50 p-3 text-sm text-slate-600';
+                empty.textContent = 'Choose a saved source or connect to a new server.';
+                historyList.append(empty);
+                return;
+            }
+
+            currentHistoryConnectionId = String(connectionId);
+            historyStatus.textContent = 'Loading…';
+            try {
+                const response = await fetch(`${historyList.dataset.historyBase}/connections/${encodeURIComponent(connectionId)}/history`, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.message || 'Could not load migration history.');
+                }
+                historySource.textContent = result.connection.display_name;
+                renderSourceHistory(result);
+                historyStatus.textContent = '';
+            } catch (error) {
+                historyStatus.textContent = error.message;
+            }
+        };
+
+        const useSavedConnection = (source) => {
+            clearMigrationMenuSearch();
+            connectForm.elements.host.value = source.dataset.host;
+            connectForm.elements.port.value = source.dataset.port;
+            connectForm.elements.username.value = source.dataset.username;
+            connectForm.elements.identity.value = source.dataset.identity || '';
+            connectForm.elements.fingerprint.value = source.dataset.fingerprint;
+            connectForm.elements.password.value = '';
+            const authMethod = connectForm.querySelector(`[data-ssh-auth][value="${source.dataset.authMethod}"]`);
+            authMethod.checked = true;
+            authMethod.dispatchEvent(new Event('change'));
+            inventoryRows.replaceChildren();
+            const reconnectRow = document.createElement('tr');
+            const reconnectCell = document.createElement('td');
+            reconnectCell.colSpan = 6;
+            reconnectCell.className = 'p-8 text-center text-sm text-slate-600';
+            reconnectCell.textContent = 'Reconnect to this source to fetch a fresh account inventory.';
+            reconnectRow.append(reconnectCell);
+            inventoryRows.append(reconnectRow);
+            inventoryStatus.textContent = 'Reconnect to fetch accounts from the selected saved source.';
+            selectAllCheckbox.checked = false;
+            updateSelectionCount();
+        };
+
+        const addSavedConnectionRow = (connection) => {
+            let row = savedConnectionTable.querySelector(`[data-connection-id="${CSS.escape(String(connection.id))}"]`);
+            if (!row) {
+                savedConnectionTable.querySelector('#migration-saved-connections-empty')?.remove();
+                row = document.createElement('tr');
+                row.dataset.savedConnectionRow = '';
+                row.dataset.connectionId = String(connection.id);
+                row.className = 'border-t border-slate-100';
+                const sourceCell = document.createElement('td');
+                sourceCell.className = 'p-3';
+                const sourceName = document.createElement('p');
+                sourceName.className = 'font-medium';
+                sourceName.textContent = `${connection.username}@${connection.host}:${connection.port}`;
+                const sourceMeta = document.createElement('p');
+                sourceMeta.className = 'mt-1 text-xs text-slate-500';
+                sourceCell.append(sourceName, sourceMeta);
+                const lastConnected = document.createElement('td');
+                lastConnected.className = 'p-3 text-xs text-slate-600';
+                lastConnected.textContent = new Date().toLocaleString();
+                const actionsCell = document.createElement('td');
+                actionsCell.className = 'p-3';
+                const actions = document.createElement('div');
+                actions.className = 'flex flex-wrap gap-3 text-xs font-semibold';
+                const use = document.createElement('button');
+                use.type = 'button';
+                use.dataset.useConnection = '';
+                use.className = 'text-blue-700 underline underline-offset-2';
+                use.textContent = 'Use';
+                const history = document.createElement('button');
+                history.type = 'button';
+                history.dataset.viewConnectionHistory = String(connection.id);
+                history.className = 'text-blue-700 underline underline-offset-2';
+                history.textContent = 'History';
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.dataset.deleteConnection = String(connection.id);
+                remove.className = 'text-red-700 underline underline-offset-2';
+                remove.textContent = 'Delete';
+                actions.append(use, history, remove);
+                actionsCell.append(actions);
+                row.append(sourceCell, lastConnected, actionsCell);
+                savedConnectionTable.append(row);
+            }
+
+            row.querySelector('[data-use-connection]').dataset.host = connection.host;
+            row.querySelector('[data-use-connection]').dataset.port = String(connection.port);
+            row.querySelector('[data-use-connection]').dataset.username = connection.username;
+            row.querySelector('[data-use-connection]').dataset.authMethod = connection.authMethod;
+            row.querySelector('[data-use-connection]').dataset.identity = connection.identity || '';
+            row.querySelector('[data-use-connection]').dataset.fingerprint = connection.fingerprint;
+            const sourceMeta = row.querySelector('td:first-child p + p');
+            if (sourceMeta) {
+                sourceMeta.textContent = `${connection.host} · SSH ${connection.port} · ${connection.authMethod === 'key' ? 'Public key' : 'Password'}`;
+            }
+            row.classList.add('bg-blue-50');
+            savedConnectionTable.querySelectorAll('[data-saved-connection-row]').forEach((item) => {
+                if (item !== row) {
+                    item.classList.remove('bg-blue-50');
+                }
+            });
+            return row;
+        };
+
+        savedConnectionTable.addEventListener('click', async (event) => {
+            const useButton = event.target.closest('[data-use-connection]');
+            if (useButton) {
+                useSavedConnection(useButton);
+                loadSourceHistory(useButton.closest('[data-saved-connection-row]').dataset.connectionId);
+                return;
+            }
+
+            const historyButton = event.target.closest('[data-view-connection-history]');
+            if (historyButton) {
+                savedConnectionTable.querySelectorAll('[data-saved-connection-row]').forEach((row) => row.classList.remove('bg-blue-50'));
+                historyButton.closest('[data-saved-connection-row]').classList.add('bg-blue-50');
+                loadSourceHistory(historyButton.dataset.viewConnectionHistory);
+                return;
+            }
+
+            const deleteButton = event.target.closest('[data-delete-connection]');
+            if (!deleteButton) {
+                return;
+            }
+
+            pendingConnectionDeleteButton = deleteButton;
+            deleteConnectionError.hidden = true;
+            deleteConnectionError.textContent = '';
+            deleteConnectionConfirmButton.disabled = false;
+            deleteConnectionDialog.showModal();
+        });
+
+        deleteConnectionCancelButton.addEventListener('click', () => {
+            deleteConnectionDialog.close();
+        });
+
+        deleteConnectionDialog.addEventListener('close', () => {
+            pendingConnectionDeleteButton = null;
+            deleteConnectionConfirmButton.disabled = false;
+            deleteConnectionConfirmButton.textContent = 'Delete connection';
+            deleteConnectionError.hidden = true;
+            deleteConnectionError.textContent = '';
+        });
+
+        deleteConnectionConfirmButton.addEventListener('click', async () => {
+            const deleteButton = pendingConnectionDeleteButton;
+            if (!deleteButton) {
+                return;
+            }
+
+            deleteConnectionConfirmButton.disabled = true;
+            deleteConnectionCancelButton.disabled = true;
+            deleteConnectionConfirmButton.textContent = 'Deleting…';
+            try {
+                const endpoint = savedConnectionTable.dataset.deleteUrlTemplate.replace('__CONNECTION__', encodeURIComponent(deleteButton.dataset.deleteConnection));
+                const response = await fetch(endpoint, {
+                    method: 'DELETE',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': connectForm.querySelector('input[name="_token"]').value,
+                    },
+                    credentials: 'same-origin',
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.message || 'Could not delete this saved connection.');
+                }
+                const row = deleteButton.closest('[data-saved-connection-row]');
+                const deletedId = row.dataset.connectionId;
+                row.remove();
+                if (currentHistoryConnectionId === deletedId) {
+                    loadSourceHistory(null);
+                }
+                if (!savedConnectionTable.querySelector('[data-saved-connection-row]')) {
+                    const emptyRow = document.createElement('tr');
+                    emptyRow.id = 'migration-saved-connections-empty';
+                    emptyRow.innerHTML = '<td colspan="3" class="p-4 text-sm text-slate-500">No saved connections yet. A verified connection will appear here.</td>';
+                    savedConnectionTable.append(emptyRow);
+                }
+                deleteConnectionDialog.close();
+            } catch (error) {
+                deleteConnectionError.textContent = error.message;
+                deleteConnectionError.hidden = false;
+                deleteConnectionConfirmButton.disabled = false;
+                deleteConnectionCancelButton.disabled = false;
+                deleteConnectionConfirmButton.textContent = 'Delete connection';
+            }
+        });
+
         const updateStartPasswordVisibility = () => {
             const requiresPassword = connectForm.querySelector('[data-ssh-auth]:checked')?.value === 'password';
             startPasswordPanel.hidden = !requiresPassword;
             startPassword.disabled = !requiresPassword;
             startPassword.required = requiresPassword;
+            if (!requiresPassword) {
+                startPassword.type = 'password';
+                startTogglePasswordButton.setAttribute('aria-label', 'Show password');
+                startTogglePasswordButton.setAttribute('aria-pressed', 'false');
+                document.querySelector('[data-start-password-eye="show"]').classList.remove('hidden');
+                document.querySelector('[data-start-password-eye="hide"]').classList.add('hidden');
+            }
             updatePackageMappingCount();
         };
 
@@ -536,6 +909,15 @@
             method.addEventListener('change', updateStartPasswordVisibility);
         });
         updateStartPasswordVisibility();
+
+        startTogglePasswordButton.addEventListener('click', () => {
+            const isVisible = startPassword.type === 'text';
+            startPassword.type = isVisible ? 'password' : 'text';
+            startTogglePasswordButton.setAttribute('aria-label', isVisible ? 'Show password' : 'Hide password');
+            startTogglePasswordButton.setAttribute('aria-pressed', String(!isVisible));
+            document.querySelector('[data-start-password-eye="show"]').classList.toggle('hidden', !isVisible);
+            document.querySelector('[data-start-password-eye="hide"]').classList.toggle('hidden', isVisible);
+        });
 
         togglePasswordButton.addEventListener('click', () => {
             const isVisible = sshPassword.type === 'text';
@@ -549,11 +931,15 @@
         const updateSelectionCount = () => {
             const selected = inventoryRows.querySelectorAll('input[data-migration-account]:checked').length;
             const total = inventoryRows.querySelectorAll('input[data-migration-account]').length;
-            selectionCount.textContent = `${selected} of ${total} accounts selected.`;
+            const selectedRows = [...inventoryRows.querySelectorAll('tr[data-migration-row]')]
+                .filter((row) => row.querySelector('input[data-migration-account]')?.checked);
+            const staged = selectedRows.filter((row) => row.dataset.migrationState === 'staged').length;
+            selectionCount.textContent = staged > 0
+                ? `${selected} of ${total} accounts selected · ${staged} already staged · ${selected - staged} not migrated yet.`
+                : `${selected} of ${total} accounts selected.`;
             selectAllButton.disabled = total === 0;
             selectAllCheckbox.disabled = total === 0;
             selectAllCheckbox.checked = total > 0 && selected === total;
-            continueToPreflight.disabled = selected === 0;
             runPreflightButton.disabled = selected === 0;
             preflightResults.hidden = true;
             preflightAllowsStart = false;
@@ -564,9 +950,9 @@
             reviewMappedCount.textContent = '0';
             preflightMessage.textContent = 'Run checks against the selected source accounts. Checks that need data not yet fetched will be marked as not checked.';
             preflightMessage.className = 'mb-4 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900';
-            continueHint.textContent = selected === 0
-                ? 'Select at least one account to continue.'
-                : 'Continue to review the preflight checks.';
+            const reviewStep = document.querySelector('[data-step-number="3"]');
+            setMigrationStepEnabled(reviewStep, false);
+            reviewStep.open = false;
         };
 
         connectForm.addEventListener('submit', async (event) => {
@@ -590,12 +976,23 @@
                     throw new Error(message);
                 }
 
+                addSavedConnectionRow({
+                    id: result.connection_id,
+                    host: connectForm.elements.host.value,
+                    port: connectForm.elements.port.value,
+                    username: connectForm.elements.username.value,
+                    authMethod: connectForm.querySelector('[data-ssh-auth]:checked').value,
+                    identity: connectForm.elements.identity.value,
+                    fingerprint: connectForm.elements.fingerprint.value,
+                });
+                await loadSourceHistory(result.connection_id);
+
                 const accounts = result.accounts || [];
                 inventoryRows.replaceChildren();
                 if (accounts.length === 0) {
                     const row = document.createElement('tr');
                     const cell = document.createElement('td');
-                    cell.colSpan = 6;
+                    cell.colSpan = 7;
                     cell.className = 'p-8 text-center text-slate-600';
                                     cell.textContent = 'SSH connected, but no eligible ASDesk hosting accounts were found.';
                     row.append(cell);
@@ -604,6 +1001,7 @@
                     for (const account of accounts) {
                         const row = document.createElement('tr');
                         row.className = 'border-t border-slate-100';
+                        row.dataset.migrationRow = account.username;
                         const checkboxCell = document.createElement('td');
                         checkboxCell.className = 'p-3';
                         const checkbox = document.createElement('input');
@@ -613,7 +1011,7 @@
                         checkbox.addEventListener('change', updateSelectionCount);
                         checkboxCell.append(checkbox);
                         row.append(checkboxCell);
-                        for (const value of [`${account.username} · ${account.domain}`, account.status, account.package || 'Unassigned', 'Not measured', 'Review in preflight']) {
+                        for (const value of [`${account.username} · ${account.domain}`, account.status, account.package || 'Unassigned', 'Not measured', 'Run preflight', 'Review in preflight']) {
                             const cell = document.createElement('td');
                             cell.className = 'p-3';
                             cell.textContent = value;
@@ -628,7 +1026,8 @@
                 connectionStatus.textContent = result.message;
                 connectionStatus.className = 'text-sm font-medium text-emerald-700';
                 inventoryStatus.textContent = `${accounts.length} source account${accounts.length === 1 ? '' : 's'} fetched. Select accounts to continue.`;
-                const fetchStep = document.querySelector('[data-step-number="3"]');
+                const fetchStep = document.querySelector('[data-step-number="2"]');
+                setMigrationStepEnabled(fetchStep, true);
                 fetchStep.open = true;
                 fetchStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             } catch (error) {
@@ -651,18 +1050,6 @@
         selectAllButton.addEventListener('click', () => setAllSelected(true));
         selectAllCheckbox.addEventListener('change', () => setAllSelected(selectAllCheckbox.checked));
 
-        continueToPreflight.addEventListener('click', () => {
-            const preflightStep = document.querySelector('[data-step-number="4"]');
-            preflightStep.open = true;
-            preflightStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-
-        document.querySelector('#migration-back-to-selection').addEventListener('click', () => {
-            const selectionStep = document.querySelector('[data-step-number="3"]');
-            selectionStep.open = true;
-            selectionStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-
         runPreflightButton.addEventListener('click', async () => {
             const usernames = Array.from(inventoryRows.querySelectorAll('input[data-migration-account]:checked'))
                 .map((checkbox) => checkbox.dataset.migrationAccount);
@@ -671,6 +1058,9 @@
             }
 
             runPreflightButton.disabled = true;
+            const reviewStep = document.querySelector('[data-step-number="3"]');
+            setMigrationStepEnabled(reviewStep, false);
+            reviewStep.open = false;
             preflightStatus.textContent = 'Checking destination conflicts and package mapping…';
             preflightStatus.className = 'text-sm text-slate-600';
             preflightMessage.textContent = 'Preflight is running for the selected source accounts.';
@@ -722,6 +1112,7 @@
                     row.className = 'border-t border-slate-100';
                     const values = [
                         `${account.username} · ${account.domain}`,
+                        account.migration_state === 'staged' ? 'Already staged for restore' : 'Not migrated yet',
                         account.source_package,
                         account.destination_conflict ? `Conflict: ${account.conflict_detail}` : 'No conflict',
                         account.package_mapped ? 'Matched' : 'Needs mapping',
@@ -730,12 +1121,21 @@
                         const cell = document.createElement('td');
                         cell.className = 'p-3';
                         cell.textContent = value;
-                        if ((index === 2 && account.destination_conflict) || (index === 3 && !account.package_mapped)) {
+                        if ((index === 3 && account.destination_conflict) || (index === 4 && !account.package_mapped)) {
                             cell.classList.add('font-medium', 'text-amber-800');
                         }
                         row.append(cell);
                     });
                     preflightAccountRows.append(row);
+
+                    const inventoryRow = [...inventoryRows.querySelectorAll('tr[data-migration-row]')]
+                        .find((candidate) => candidate.dataset.migrationRow === account.username);
+                    if (inventoryRow) {
+                        inventoryRow.dataset.migrationState = account.migration_state || 'not_started';
+                        const stateCell = inventoryRow.children[5];
+                        stateCell.textContent = account.migration_state === 'staged' ? 'Already staged for restore' : 'Not migrated yet';
+                        stateCell.className = account.migration_state === 'staged' ? 'p-3 font-medium text-emerald-700' : 'p-3 text-slate-600';
+                    }
                 }
 
                 packageMappingRows.replaceChildren();
@@ -782,6 +1182,12 @@
                 updatePackageMappingCount();
 
                 preflightResults.hidden = false;
+                const selectedInventoryRows = [...inventoryRows.querySelectorAll('tr[data-migration-row]')]
+                    .filter((row) => row.querySelector('input[data-migration-account]')?.checked);
+                const stagedSelectionCount = selectedInventoryRows.filter((row) => row.dataset.migrationState === 'staged').length;
+                selectionCount.textContent = stagedSelectionCount > 0
+                    ? `${selectedInventoryRows.length} of ${inventoryRows.querySelectorAll('input[data-migration-account]').length} accounts selected · ${stagedSelectionCount} already staged · ${selectedInventoryRows.length - stagedSelectionCount} not migrated yet.`
+                    : `${selectedInventoryRows.length} of ${inventoryRows.querySelectorAll('input[data-migration-account]').length} accounts selected.`;
                 preflightMessage.textContent = result.message;
                 preflightMessage.className = 'mb-4 rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900';
                 preflightStatus.textContent = `${result.summary.selected} account(s) checked · ${result.summary.conflicts} conflict(s) · ${result.summary.unmapped_packages} package mapping issue(s).`;
@@ -793,30 +1199,30 @@
                         : 'text-sm font-medium text-emerald-700';
                 preflightAllowsStart = !hasConflicts;
                 updatePackageMappingCount();
-                const preflightStep = document.querySelector('[data-step-number="4"]');
-                const reviewStep = document.querySelector('[data-step-number="5"]');
-                preflightStep.open = true;
+                const combinedStep = document.querySelector('[data-step-number="2"]');
+                setMigrationStepEnabled(reviewStep, !hasConflicts);
+                combinedStep.open = true;
                 reviewStep.open = !hasConflicts;
                 if (hasConflicts) {
                     preflightMessage.textContent = `Preflight found ${result.summary.conflicts} destination conflict(s). Resolve them before reviewing the migration.`;
                     preflightMessage.className = 'mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800';
-                    preflightStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    document.querySelector('#migration-preflight-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 } else {
                     reviewStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }
             } catch (error) {
                 preflightAllowsStart = false;
                 updatePackageMappingCount();
-                startHint.textContent = 'Resolve the preflight error in Step 4 before starting.';
+                startHint.textContent = 'Resolve the preflight error in Step 2 before starting.';
                 preflightMessage.textContent = error.message;
                 preflightMessage.className = 'mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800';
                 preflightStatus.textContent = 'Preflight did not complete.';
                 preflightStatus.className = 'text-sm font-medium text-red-700';
-                const preflightStep = document.querySelector('[data-step-number="4"]');
-                const reviewStep = document.querySelector('[data-step-number="5"]');
-                preflightStep.open = true;
+                const combinedStep = document.querySelector('[data-step-number="2"]');
+                setMigrationStepEnabled(reviewStep, false);
+                combinedStep.open = true;
                 reviewStep.open = false;
-                preflightStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                document.querySelector('#migration-preflight-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             } finally {
                 runPreflightButton.disabled = usernames.length === 0;
             }
@@ -827,7 +1233,7 @@
             const mappedCount = packageSelects.filter((select) => select.value !== '').length;
             reviewMappedCount.textContent = String(mappedCount);
             const needsPassword = connectForm?.querySelector('[data-ssh-auth]:checked')?.value === 'password';
-            const blocker = !preflightAllowsStart ? 'Run preflight in Step 4 before starting.'
+            const blocker = !preflightAllowsStart ? 'Run preflight in Step 2 before starting.'
                 : packageSelects.length === 0 || mappedCount !== packageSelects.length ? 'Choose a destination package for each selected account.'
                     : !startConfirmation.checked ? 'Confirm the restore review step to continue.'
                         : needsPassword && startPassword.value.trim() === '' ? 'Enter the source SSH password again.'
@@ -840,20 +1246,14 @@
         startPassword.addEventListener('input', updatePackageMappingCount);
         progressOpenButton.addEventListener('click', () => progressDialog.showModal());
         progressCloseButton.addEventListener('click', () => progressDialog.close());
-        restoreCloseButton.addEventListener('click', () => {
-            restoreDialog.close();
-            restoreFrame.src = 'about:blank';
-        });
-        restoreDialog.addEventListener('close', () => {
-            restoreFrame.src = 'about:blank';
-        });
-        document.addEventListener('click', (event) => {
-            const button = event.target.closest('[data-migration-restore-url]');
-            if (!button) {
-                return;
+        progressContinueButton.addEventListener('click', () => {
+            const reviewUrl = new URL(historyList.dataset.historyBase, window.location.origin);
+            reviewUrl.searchParams.set('job', progressContinueButton.dataset.job);
+            if (currentHistoryConnectionId) {
+                reviewUrl.searchParams.set('connection', currentHistoryConnectionId);
             }
-            restoreFrame.src = button.dataset.migrationRestoreUrl;
-            restoreDialog.showModal();
+            reviewUrl.hash = 'migration-step-5';
+            window.location.assign(reviewUrl.toString());
         });
         detailsToggle.addEventListener('click', () => {
             const expanded = detailsToggle.getAttribute('aria-expanded') !== 'true';
@@ -873,6 +1273,8 @@
             }
 
             startMigrationButton.disabled = true;
+            progressContinueButton.hidden = true;
+            delete progressContinueButton.dataset.job;
             let jobAccepted = false;
             startStatus.textContent = 'Queueing fresh backups and destination setup…';
             startStatus.className = 'text-sm text-slate-600';
@@ -910,7 +1312,10 @@
                 progressOpenButton.hidden = false;
                 progressDialog.showModal();
                 const finalState = await pollMigrationJob(result.job, usernames);
-                if (finalState === 'failed') {
+                if (finalState === 'complete') {
+                    progressContinueButton.dataset.job = result.job;
+                    progressContinueButton.hidden = false;
+                } else if (finalState === 'failed') {
                     updatePackageMappingCount();
                 }
             } catch (error) {
@@ -1027,10 +1432,11 @@
                     label.textContent = `${account.username}: ${account.state === 'staged' ? 'backup staged' : account.state}`;
                     row.append(label);
                     if (account.state === 'staged' && account.destination_backup_id) {
-                        const button = document.createElement('button');
-                        button.type = 'button';
+                        const button = document.createElement('a');
+                        button.href = `{{ route('admin.backup-restore.index', absolute: false) }}?account=${encodeURIComponent(account.destination_account_id)}&type=manual&backup=${encodeURIComponent(account.destination_backup_id)}`;
+                        button.target = '_blank';
+                        button.rel = 'noopener noreferrer';
                         button.className = 'shrink-0 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
-                        button.dataset.migrationRestoreUrl = `{{ route('admin.backup-restore.index', absolute: false) }}?account=${encodeURIComponent(account.destination_account_id)}&type=manual&backup=${encodeURIComponent(account.destination_backup_id)}`;
                         button.textContent = 'Review restore';
                         row.append(button);
                     }
@@ -1042,6 +1448,7 @@
                     progressDescription.textContent = data.state === 'complete'
                         ? 'Review each staged backup before applying it to the destination account.'
                         : 'Review the error below, correct the source issue, and then retry.';
+                    progressCloseButton.textContent = data.state === 'complete' ? 'Close' : 'Continue in background';
                     startStatus.textContent = data.state === 'complete' ? 'Migration backups are ready for restore review.' : 'Migration stopped. Review the red status above.';
                     startStatus.className = data.state === 'complete'
                         ? 'text-sm font-medium text-emerald-700'

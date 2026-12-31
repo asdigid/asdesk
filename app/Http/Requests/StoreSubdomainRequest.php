@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Reseller;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -11,6 +12,10 @@ class StoreSubdomainRequest extends FormRequest
 {
     public function authorize(): bool
     {
+        if ($this->routeIs('reseller.domains.store') && $this->user()) {
+            return Reseller::forLogin($this->user())->allows('create');
+        }
+
         return $this->user() !== null && Gate::allows('accessAdmin', User::class);
     }
 
@@ -33,7 +38,7 @@ class StoreSubdomainRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'hosting_account_id' => ['required', 'integer', Rule::exists('hosting_accounts', 'id')],
+            'hosting_account_id' => ['required', 'integer', ...($this->routeIs('reseller.domains.store') ? [] : [Rule::exists('hosting_accounts', 'id')])],
             'kind' => ['required', Rule::in(['addon', 'subdomain', 'alias'])],
             'domain_name' => ['required_if:kind,addon,alias', 'nullable', 'string', 'max:253', 'regex:/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]\z/', 'not_regex:/\.(?:localhost|local|internal|test|invalid)\z/'],
             'parent_domain' => ['required_if:kind,alias', 'nullable', 'string', 'max:253'],

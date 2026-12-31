@@ -21,15 +21,6 @@ class BusyError(ValueError):
     pass
 
 
-class WebsiteDirectoryExists(ValueError):
-    """The requested destination would reuse existing website files."""
-
-
-class DomainDeletionBlocked(ValueError):
-    """A known dependency with a message safe to show to the panel user."""
-
-
-
 RESERVED={'manage.xkar.web.id','medina.xkar.web.id','panel.xkar.web.id'}
 
 
@@ -40,13 +31,8 @@ def identifier(value):
 
 def authorized_actor(agent, actor, account_id, *, client_only=False):
     """Keep the authorization entry point used by the installed redirect worker."""
-    scope = load('asdig_domain_actor_scope', ROOT/'workspace_scope.py')
+    scope = load('asdig_domain_actor_scope', ROOT/'mail_scope.py')
     return scope.authorized_actor(agent, actor, account_id, client_only=client_only)
-
-
-def authorized_workspace_domain(agent, actor, account_id):
-    scope = load('asdig_domain_workspace_scope', ROOT/'workspace_scope.py')
-    return scope.authorized_workspace_account(agent, actor, account_id, 'create')
 
 
 def public_hostname(value):
@@ -224,22 +210,17 @@ class Domains:
         temporary=path.parent/('.domain-'+os.urandom(8).hex())
         self.a.create_file(temporary,json.dumps(data,indent=2)+'\n',0o600);os.replace(str(temporary),str(path))
 
-    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False,workspace_ssl=False,workspace_manage=False):
-        workspace_manage = workspace_manage or actor is None
+    def validate(self,row,actor=None,removing_alias=False,*,restore_operation=None,creating=False,reseller_ssl=False):
         actor=identifier(row['created_by'] if actor is None else actor)
         owner_id=identifier(row['hosting_account_id'])
-        if workspace_ssl:
-            scope = load('asdig_domain_workspace_scope', ROOT/'workspace_scope.py')
-            allowed = row['kind'] in ('addon', 'subdomain') and scope.authorized_workspace_account(self.a, actor, owner_id, 'ssl')
-        elif workspace_manage:
-            allowed = authorized_actor(self.a, actor, owner_id) or authorized_workspace_domain(self.a, actor, owner_id)
+        if reseller_ssl:
+            scope = load('asdig_domain_reseller_scope', ROOT/'mail_scope.py')
+            allowed = row['kind'] in ('addon', 'subdomain') and scope.authorized_reseller(self.a, actor, owner_id, 'ssl')
         else:
             allowed = authorized_actor(self.a,actor,owner_id)
         if not allowed:
             raise ValueError('The requester is not authorized for this hosting account.')
         account=self.manager.row(owner_id)
-        if creating and self.a.dedicated_ipv4(owner_id):
-            raise ValueError('Return the account to the shared IP before adding websites.')
         if account['status'] not in ('active','ssl_pending'):raise ValueError('Owning account is not active.')
         pending = "SELECT COUNT(*) FROM account_operations WHERE hosting_account_id="+str(account['id'])+" AND status IN ('queued','running')"
         if restore_operation is not None:
@@ -247,7 +228,7 @@ class Domains:
         if self.a.sql(pending)!='0':raise BusyError('Owning account has a pending operation.')
         parent,journal,user,tls=self.manager.trusted_account(account)
         if row['kind']=='alias':
-            return self.validate_alias(row, parent, tls, actor, removing_alias, workspace_manage=workspace_manage), parent
+            return self.validate_alias(row, parent, tls, actor, removing_alias), parent
         if row['kind']=='addon':
             known=self.a.sql("SELECT JSON_OBJECT('name',primary_domain) FROM hosting_accounts UNION ALL SELECT JSON_OBJECT('name',name) FROM hosting_domains WHERE kind IN ('addon','alias') AND id<>"+str(row['id']))
             for line in known.splitlines():
@@ -257,7 +238,7 @@ class Domains:
             raw=self.a.sql("SELECT id FROM hosting_domains WHERE kind='addon' AND status IN ('active','ssl_pending','dns_pending') AND hosting_account_id="+str(parent.account_id)+" AND CAST(name AS BINARY)=0x"+row['parent_domain'].encode().hex())
             if not re.fullmatch(r'[1-9][0-9]*',raw):raise ValueError('Selected addon parent is not ready or does not belong to this account.')
             parent_row=self.record(int(raw))
-            parent_plan,_=self.validate(parent_row,actor=actor,restore_operation=restore_operation,workspace_ssl=workspace_ssl,workspace_manage=workspace_manage)
+            parent_plan,_=self.validate(parent_row,actor=actor,restore_operation=restore_operation,reseller_ssl=reseller_ssl)
             state_path=self.state/(raw+'.json');self.a.root_owned(state_path,True)
             parent_journal=json.loads(state_path.read_text())
             parent_tls=parent_journal.get('stage')=='active' and parent_plan['ssl_requested']
@@ -269,7 +250,7 @@ class Domains:
         if self.a.sql('SELECT COUNT(*) FROM hosting_accounts WHERE CAST(primary_domain AS BINARY)=0x'+p['name'].encode().hex())!='0':raise ValueError('Hostname is a primary account domain.')
         return p,parent
 
-    def validate_alias(self, row, parent, tls, actor, removing, *, workspace_manage=False):
+    def validate_alias(self, row, parent, tls, actor, removing):
         name = public_hostname(row['name'])
         target = public_hostname(row['parent_domain'])
         plan = {'id': row['id'], 'account_id': parent.account_id, 'name': name, 'target': target, 'ssl_requested': True}
@@ -297,7 +278,7 @@ class Domains:
             )
             if not re.fullmatch(r'[1-9][0-9]*', raw):
                 raise ValueError('Alias target is not HTTPS-ready on this account.')
-            target_plan, _ = self.validate(self.record(int(raw)), actor=actor, workspace_manage=workspace_manage)
+            target_plan, _ = self.validate(self.record(int(raw)), actor=actor)
             target_journal = self.state/(raw+'.json')
             target_config = self.path(int(raw))
             self.a.root_owned(target_journal, True)
@@ -419,7 +400,7 @@ class Domains:
             path = self.a.hostname_site_file(p['name'])
             if path.exists() or path.is_symlink():
                 raise ValueError('The hostname configuration filename is already in use.')
-        if not alias and (Path(p['root']).exists() or Path(p['root']).is_symlink()):raise WebsiteDirectoryExists('The website directory already exists. Choose a new website path to set up a fresh site. Existing files were preserved.')
+        if not alias and (Path(p['root']).exists() or Path(p['root']).is_symlink()):raise ValueError('Website directory already exists; no files were changed.')
         if not alias:
             self.check_dns(p,kind=row['kind'])
         data={'spec':p,'stage':'creating','nginx_site_naming':naming};self.save(journal_path,data)
@@ -560,10 +541,7 @@ class Domains:
                 last_stage=self.record(domain_id).get('stage')
                 if last_stage not in ('queued','website','php','dns','ssl'):last_stage='failed'
                 label={'queued':'request validation','website':'website setup','php':'PHP verification','dns':'DNS setup','ssl':'SSL setup'}.get(last_stage,'setup')
-                message = str(error) if isinstance(error, WebsiteDirectoryExists) else (
-                    'Domain '+label+' stopped. Ask the administrator to inspect the root-only domain journal.'
-                )
-                self.update(domain_id,status='failed',stage=last_stage,message=message,next_attempt_at=None)
+                self.update(domain_id,status='failed',stage=last_stage,message='Domain '+label+' stopped. Ask the administrator to inspect the root-only domain journal.',next_attempt_at=None)
                 print('Domain '+str(domain_id)+' stopped: '+str(error),file=sys.stderr,flush=True)
 
     def discover(self):

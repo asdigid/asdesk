@@ -18,6 +18,6 @@ class ClientDomainOperationRequest extends FormRequest
             return [];
         }
 
-        return ['files_confirmation' => ['exclude_unless:delete_scope,website_files_backup_v3', 'required_if:delete_scope,website_files_backup_v3', 'nullable', 'string', Rule::in(['DELETE FILES'])], 'delete_scope' => ['required_if:action,delete', 'nullable', Rule::in(['website_keep_files_v2', 'website_files_backup_v3'])], 'ids' => ['sometimes', 'array', 'min:1', 'max:20'], 'ids.*' => ['required', 'integer', 'min:1', 'distinct'], 'action' => ['required', Rule::in(['ssl', 'edit_root', 'delete'])], 'document_root' => ['required_if:action,edit_root', 'nullable', 'string', 'max:512'], 'confirmation' => ['required_if:action,delete', 'nullable', 'string', 'max:253'], 'acknowledge' => ['required_if:action,delete', 'boolean']];
+        return ['files_confirmation' => ['exclude_unless:delete_scope,website_files_backup_v4', 'required_if:delete_scope,website_files_backup_v4', 'nullable', 'string', Rule::in(['DELETE FILES'])], 'delete_scope' => ['required_if:action,delete', 'nullable', Rule::in(['website_cascade_mail_v3', 'website_files_backup_v4'])], 'ids' => ['sometimes', 'array', 'min:1', 'max:20'], 'ids.*' => ['required', 'integer', 'min:1', 'distinct'], 'action' => ['required', Rule::in(['ssl', 'edit_root', 'delete'])], 'document_root' => ['required_if:action,edit_root', 'nullable', 'string', 'max:512'], 'confirmation' => ['required_if:action,delete', 'nullable', 'string', 'max:253'], 'acknowledge' => ['required_if:action,delete', 'boolean']];
     }
 }

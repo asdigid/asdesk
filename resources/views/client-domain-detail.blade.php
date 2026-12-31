@@ -8,9 +8,9 @@
 <form data-client-domain-operation action="{{ route('client.domains.operate',$domain->id,absolute:false) }}" method="POST">@csrf<input type="hidden" name="action" value="edit_root"><h4>Edit Domain</h4><label>Document root<input name="document_root" value="{{ $domain->document_root }}" maxlength="512" required></label><p class="client-domain-note">Use an existing account-owned directory inside /home/{{ $account->username }}/. Files are not moved; symlinks and overlapping paths are refused.</p><button type="submit" class="customer-primary">Save Changes</button></form>
 @endif
 <details class="client-domain-danger"><summary>{{ $domain->kind === 'alias' ? 'Remove Alias' : 'Delete Domain' }}</summary><form data-client-domain-operation action="{{ route('client.domains.operate',$domain->id,absolute:false) }}" method="POST">@csrf<input type="hidden" name="action" value="delete">@if($domain->kind === 'alias')
-<input type="hidden" name="delete_scope" value="website_keep_files_v2">
+<input type="hidden" name="delete_scope" value="website_cascade_mail_v3">
 <p>Remove this alias. The target website and its files are preserved.</p>
 @else
-@include('domain-delete-files-option')<p>Remove this domain and its managed DNS records. Website files are kept by default. External DNS and certificates are retained. Remove dependent domains first.</p>
+@include('domain-delete-files-option')<p>Remove this domain, managed DNS records, and all mail domains, mailboxes, and aliases under it. Mailbox contents are saved in private recovery archives. Website files are kept by default. Remove dependent website domains first.</p>
 @endif<label>Type DELETE<input name="confirmation" pattern="DELETE" required autocomplete="off"></label><label class="client-domain-checkbox"><input type="checkbox" name="acknowledge" value="1" required> I understand this deletion scope.</label><button type="submit">Confirm Deletion</button></form></details>
 @endif

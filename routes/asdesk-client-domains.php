@@ -1,19 +1,14 @@
 <?php
 
-use App\Http\Controllers\AdminSessionController;
 use App\Http\Controllers\ClientCustomSslController;
 use App\Http\Controllers\ClientDnsController;
 use App\Http\Controllers\ClientDnsEditorController;
 use App\Http\Controllers\ClientDomainsController;
-use App\Http\Controllers\ClientPortalController;
 use App\Http\Controllers\ClientSslInventoryController;
 use App\Http\Middleware\RespectPanelMaintenance;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('client')->name('client.')->middleware(['auth', 'auth.session', RespectPanelMaintenance::class])->group(function (): void {
-    Route::get('/', [ClientPortalController::class, 'index'])->name('dashboard');
-    Route::get('menu', [ClientPortalController::class, 'index'])->name('menu');
-    Route::post('logout', [AdminSessionController::class, 'destroy'])->name('logout');
     Route::post('dns-zones', [ClientDnsController::class, 'store'])->middleware('throttle:5,1')->name('dns-zones.store');
     Route::post('dns-zones/{zone}/records', [ClientDnsEditorController::class, 'store'])->whereNumber('zone')->middleware('throttle:10,1')->name('dns-editor.store');
     Route::get('dns-operations/{operation}', [ClientDnsEditorController::class, 'progress'])->whereNumber('operation')->middleware('throttle:60,1')->name('dns-editor.progress');

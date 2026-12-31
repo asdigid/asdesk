@@ -71,15 +71,13 @@ class DomainActions:
         if op['action'] not in ('ssl','edit_root','delete') or op['status']!='queued':raise ValueError('Invalid queued operation.')
         data=payload(op['payload']);row=self.w.record(self.m.identifier(op['hosting_domain_id']))
         if row['status'] not in ('active','ssl_pending','dns_pending') or row['kind'] not in ('subdomain','addon','alias'):raise ValueError('Domain is not ready for management.')
-        if op['action']=='ssl' and set(data['changes'])=={'workspace_account_id'}:
-            if self.m.identifier(data['changes']['workspace_account_id']) != row['hosting_account_id']:
-                raise ValueError('Certificate workspace account changed.')
-            p,parent=self.w.validate(row,actor=actor,workspace_ssl=True)
+        if op['action']=='ssl' and set(data['changes'])=={'reseller_account'}:
+            if self.m.identifier(data['changes']['reseller_account']) != row['hosting_account_id']:
+                raise ValueError('Reseller certificate account changed.')
+            p,parent=self.w.validate(row,actor=actor,reseller_ssl=True)
             data=dict(data,changes={})
         else:
-            workspace_manage = data['changes'].get('delete_scope') != 'website_files_backup_v3'
-            p,parent=self.w.validate(row,actor=actor,removing_alias=row['kind']=='alias' and op['action']=='delete',
-                                     workspace_manage=workspace_manage)
+            p,parent=self.w.validate(row,actor=actor,removing_alias=row['kind']=='alias' and op['action']=='delete')
         before={key:row[key] for key in ('id','hosting_account_id','name','kind','document_root','php_version','ssl_requested','parent_domain')}
         before['ssl_requested']=bool(before['ssl_requested'])
         # Queued pre-upgrade primary-parent requests did not carry parent_domain.
@@ -105,11 +103,11 @@ class DomainActions:
             path=self.w.path(p['id']);self.a.root_owned(path)
             if path.read_text()!=self.m.render(p,tls):raise ValueError('Customized website configuration requires administrator review.')
         scope = data['changes'].get('delete_scope')
-        if op['action']=='delete' and scope not in ('website_keep_files_v2', 'website_files_backup_v3', 'website_keep_files_remove_empty_mail_v1'):
+        if op['action']=='delete' and scope not in ('website_cascade_mail_v3', 'website_files_backup_v4'):
             raise ValueError('Invalid deletion scope.')
-        expected = ({'delete_scope': scope, **({'files_confirmation': 'DELETE FILES'} if scope == 'website_files_backup_v3' else {})} if op['action']=='delete' else {})
+        expected = ({'delete_scope': scope, **({'files_confirmation': 'DELETE FILES'} if scope == 'website_files_backup_v4' else {})} if op['action']=='delete' else {})
         if op['action']!='edit_root' and data['changes']!=expected:raise ValueError('Review this action again; deletion scope changed.')
-        if row['kind'] == 'alias' and (op['action'] == 'edit_root' or scope not in (None, 'website_keep_files_v2')):
+        if row['kind'] == 'alias' and (op['action'] == 'edit_root' or scope == 'website_files_backup_v4'):
             raise ValueError('An alias can be removed without changing website files.')
         if op['action'] == 'delete' and self.a.sql(
             "SELECT COUNT(*) FROM hosting_domains WHERE hosting_account_id="+str(row['hosting_account_id'])
@@ -262,8 +260,5 @@ class DomainActions:
                 self.directory.rmdir()
             except Exception as error:
                 self.w.save(self.directory/'error.json',{'error':str(error)})
-                message = str(error) if isinstance(error, self.m.DomainDeletionBlocked) else (
-                    'Operation stopped. The administrator should inspect the root-only domain operation journal.'
-                )
-                self.a.sql("UPDATE domain_operations SET status='failed',message="+self.a.sql_text(message)+',updated_at=UTC_TIMESTAMP() WHERE id='+value)
+                self.a.sql("UPDATE domain_operations SET status='failed',message='Operation stopped. The administrator should inspect the root-only domain operation journal.',updated_at=UTC_TIMESTAMP() WHERE id="+value)
                 print('Domain operation '+value+' failed: '+str(error),file=sys.stderr,flush=True)

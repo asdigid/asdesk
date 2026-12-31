@@ -26,6 +26,7 @@ USERNAME = re.compile(r'[a-z_][a-z0-9_-]{0,31}')
 IDENTITY = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}')
 FINGERPRINT = re.compile(r'SHA256:[A-Za-z0-9+/]{43}')
 DOMAIN = re.compile(r'(?=.{1,253}\Z)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\Z')
+SOURCE_KNOWN_HOSTS = {}
 REMOTE_INVENTORY = (
     "python3 -c 'import json,os,subprocess,sys; "
     "q=\"SELECT a.username,a.primary_domain,a.status,COALESCE(p.name,\\\"Unassigned\\\"),a.contact_name,a.contact_email,a.php_version "
@@ -204,7 +205,7 @@ def retry_candidates(request):
     actor = request.get('actor')
     if type(actor) is not int or actor < 1 or agent.sql(
             f'SELECT COUNT(*) FROM users WHERE id={actor} AND is_admin=1 AND is_active=1') != '1':
-        raise ValueError('An active administrator is required to inspect failed migration retries.')
+        raise ValueError('An active administrator is required to inspect migration re-runs.')
     accounts = request.get('accounts')
     host, port, username = request.get('host'), request.get('port'), request.get('username')
     auth_method, identity, fingerprint = (request.get('auth_method'), request.get('identity'),
@@ -212,7 +213,7 @@ def retry_candidates(request):
     if (not isinstance(accounts, list) or not accounts or any(not isinstance(item, str) or not USERNAME.fullmatch(item)
             for item in accounts) or len(set(accounts)) != len(accounts) or not isinstance(host, str)
             or type(port) is not int or not isinstance(username, str) or auth_method not in ('key', 'password')):
-        raise ValueError('The failed migration retry request is invalid.')
+        raise ValueError('The migration re-run request is invalid.')
     if not JOBS.exists():
         return {'accounts': []}
 
@@ -245,14 +246,15 @@ def retry_candidates(request):
     if latest is None:
         return {'accounts': []}
     metadata, status = latest
-    if status.get('state') != 'failed':
-        return {'accounts': []}
-
     staged_usernames = {
         item.get('username') for item in status.get('accounts', [])
         if isinstance(item, dict) and item.get('state') == 'staged'
     }
-    if requested_usernames & staged_usernames:
+    if status.get('state') == 'complete' and requested_usernames.issubset(staged_usernames):
+        return {
+            'accounts': [item for item in metadata['accounts'] if item['username'] in requested_usernames],
+        }
+    if status.get('state') != 'failed':
         return {'accounts': []}
 
     return {
@@ -260,23 +262,28 @@ def retry_candidates(request):
     }
 
 
-def source_connection(metadata, password):
+def source_connection(metadata, password, reuse_host_key=False):
     address = resolved_address(metadata['host'])
-    scan = command(['/usr/bin/ssh-keyscan', '-T', '5', '-p', str(metadata['port']), '-t',
-                    'ed25519,rsa,ecdsa', address], timeout=8)
-    keys = [line for line in scan.stdout.splitlines() if line and not line.startswith('#')]
-    pinned = []
-    for line in keys:
-        checked = command(['/usr/bin/ssh-keygen', '-lf', '-'], timeout=5, input_data=line + '\n')
-        fields = checked.stdout.split()
-        if checked.returncode == 0 and len(fields) >= 2 and fields[1] == metadata['fingerprint']:
-            pinned.append(line)
-    if not pinned:
-        raise ValueError('The source host-key fingerprint changed or no longer matches. Verify it before retrying.')
-    known_hosts = Path('/run/asdesk-migration-host-' + os.urandom(16).hex())
-    descriptor = os.open(known_hosts, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(descriptor, 'w') as stream:
-        stream.write('\n'.join(pinned) + '\n')
+    cache_key = (metadata['host'], metadata['port'], metadata['fingerprint'])
+    known_hosts = SOURCE_KNOWN_HOSTS.get(cache_key) if reuse_host_key else None
+    if known_hosts is None or not known_hosts.is_file():
+        scan = command(['/usr/bin/ssh-keyscan', '-T', '5', '-p', str(metadata['port']), '-t',
+                        'ed25519,rsa,ecdsa', address], timeout=8)
+        keys = [line for line in scan.stdout.splitlines() if line and not line.startswith('#')]
+        pinned = []
+        for line in keys:
+            checked = command(['/usr/bin/ssh-keygen', '-lf', '-'], timeout=5, input_data=line + '\n')
+            fields = checked.stdout.split()
+            if checked.returncode == 0 and len(fields) >= 2 and fields[1] == metadata['fingerprint']:
+                pinned.append(line)
+        if not pinned:
+            raise ValueError('The source host-key fingerprint changed or no longer matches. Verify it before retrying.')
+        known_hosts = Path('/run/asdesk-migration-host-' + os.urandom(16).hex())
+        descriptor = os.open(known_hosts, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(descriptor, 'w') as stream:
+            stream.write('\n'.join(pinned) + '\n')
+        if reuse_host_key:
+            SOURCE_KNOWN_HOSTS[cache_key] = known_hosts
     arguments = ['/usr/bin/ssh', '-F', '/dev/null', '-p', str(metadata['port']),
                  '-o', 'StrictHostKeyChecking=yes', '-o', 'UserKnownHostsFile=' + str(known_hosts),
                  '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=8',
@@ -300,11 +307,16 @@ def source_connection(metadata, password):
     return address, known_hosts, arguments, extra_env, askpass_directory
 
 
-def source_call(metadata, password, remote_command, timeout=30):
-    address, known_hosts, arguments, extra_env, askpass_directory = source_connection(metadata, password)
+def source_call(metadata, password, remote_command, timeout=30, read_only_retries=0, context='source command'):
+    address, known_hosts, arguments, extra_env, askpass_directory = source_connection(metadata, password, reuse_host_key=True)
     try:
-        result = command(arguments + [metadata['username'] + '@' + address, remote_command],
-                         timeout=timeout, extra_env=extra_env)
+        result = None
+        for attempt in range(read_only_retries + 1):
+            result = command(arguments + [metadata['username'] + '@' + address, remote_command],
+                             timeout=timeout, extra_env=extra_env)
+            if result.returncode == 0 or attempt == read_only_retries:
+                break
+            time.sleep(0.5 * (attempt + 1))
         if result.returncode != 0:
             error = result.stderr.lower()
             if 'permission denied' in error or 'authentication failed' in error:
@@ -318,18 +330,26 @@ def source_call(metadata, password, remote_command, timeout=30):
                 message = 'The source rejected the migration command. Check root SSH permissions and source database access.'
             else:
                 message = 'The source server rejected a migration command. Check SSH access, source database access, and account backup services.'
-            raise ValueError(message)
+            database_error = re.search(r'ERROR (\d{4})(?: \([^)]+\))?(?: at line \d+)?: (.+)', result.stderr, re.IGNORECASE)
+            if database_error:
+                detail = database_error.group(2).strip()[:180]
+                message += f' Source database error {database_error.group(1)}: {detail}'
+            elif result.stderr.strip():
+                detail = re.sub(r'\s+', ' ', result.stderr).strip()[:180]
+                message += f' Source command detail: {detail}'
+            else:
+                message += f' Source command exit code: {result.returncode}.'
+            raise ValueError(f'{message} Failed during {context}.')
         return result.stdout.strip()
     finally:
-        known_hosts.unlink(missing_ok=True)
         if askpass_directory:
             shutil.rmtree(askpass_directory, ignore_errors=True)
 
 
-def source_sql(metadata, password, query, timeout=30):
+def source_sql(metadata, password, query, timeout=30, read_only_retries=0, context='source database query'):
     remote = shlex.join(['/usr/bin/mariadb', '--defaults-extra-file=/root/asdesk/database.cnf', '--batch',
                          '--raw', '--skip-column-names', 'asdesk_panel', '-e', query])
-    return source_call(metadata, password, remote, timeout)
+    return source_call(metadata, password, remote, timeout, read_only_retries, context)
 
 
 def update_job(directory, state, **values):
@@ -365,6 +385,8 @@ def queue_source_backup(metadata, password, source_username):
         password,
         "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() "
         "AND table_name='hosting_accounts' AND column_name='reseller_id';",
+        read_only_retries=2,
+        context='source account schema check',
     ).strip()
     if has_reseller_column == '1':
         before += ", 'reseller_id',a.reseller_id"
@@ -378,14 +400,15 @@ def queue_source_backup(metadata, password, source_username):
              "FROM hosting_accounts a WHERE a.username='" + source_username + "' AND a.status IN ('active','ssl_pending','suspended') "
              "AND NOT EXISTS (SELECT 1 FROM account_operations o WHERE o.hosting_account_id=a.id AND o.status IN ('queued','running')); "
              'SELECT LAST_INSERT_ID();')
-    output = source_sql(metadata, password, query)
+    output = source_sql(metadata, password, query, context='source backup request for ' + source_username)
     try:
         operation_id = int(output.splitlines()[-1])
     except (ValueError, IndexError):
         raise ValueError('Could not queue a fresh backup on the source. Check for another pending account operation.') from None
     if operation_id < 1:
         raise ValueError('Could not queue a fresh backup on the source. Check for another pending account operation.')
-    source_call(metadata, password, '/usr/bin/systemctl start --no-block asdesk-queue@accounts.service', timeout=20)
+    source_call(metadata, password, '/usr/bin/systemctl start --no-block asdesk-queue@accounts.service', timeout=20,
+                context='source backup queue start for ' + source_username)
     return operation_id
 
 
@@ -393,7 +416,8 @@ def wait_source_backup(metadata, password, operation_id, directory, source_usern
     deadline = time.monotonic() + 6 * 60 * 60
     while time.monotonic() < deadline:
         query = "SELECT status FROM account_operations WHERE id=" + str(operation_id) + " AND account_username='" + source_username + "' AND action='backup';"
-        state = source_sql(metadata, password, query, timeout=25).strip()
+        state = source_sql(metadata, password, query, timeout=25, read_only_retries=2,
+                           context='source backup status check for ' + source_username).strip()
         update_job(directory, 'running', phase='source_backup', current_account=source_username,
                    message='Waiting for the fresh source backup to complete.', source_backup_id=operation_id)
         if state == 'succeeded':
@@ -412,7 +436,8 @@ def fetch_source_archive(metadata, password, operation_id, directory, source_use
         "FROM account_operations WHERE id=" + str(operation_id) + " AND account_username='" + source_username + "' "
         "AND action='backup' AND status='succeeded';"
     )
-    archive = source_sql(metadata, password, archive_query).strip()
+    archive = source_sql(metadata, password, archive_query, read_only_retries=2,
+                         context='source archive lookup for ' + source_username).strip()
     if not re.fullmatch(r'/(?:backup|mnt|srv/backups|var/backups/asdesk|var/lib/asdesk-backups)(?:/[A-Za-z0-9_-]+)*/[A-Za-z0-9_.-]{1,255}', archive):
         raise ValueError('The completed source backup does not contain a valid archive path.')
 
@@ -421,6 +446,8 @@ def fetch_source_archive(metadata, password, operation_id, directory, source_use
         password,
         shlex.join(['/usr/bin/stat', '--format=%s', '--', archive]),
         timeout=30,
+        read_only_retries=2,
+        context='source archive size check for ' + source_username,
     )
     try:
         archive_size = int(size_text)
@@ -444,7 +471,7 @@ def fetch_source_archive(metadata, password, operation_id, directory, source_use
     INBOX.mkdir(mode=0o700, exist_ok=True)
     agent.root_owned(INBOX, True)
     archive_path = INBOX / (directory.name + '-' + source_username + '.tar.gz')
-    address, known_hosts, arguments, extra_env, askpass_directory = source_connection(metadata, password)
+    address, known_hosts, arguments, extra_env, askpass_directory = source_connection(metadata, password, reuse_host_key=True)
     descriptor = os.open(archive_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
         with os.fdopen(descriptor, 'wb') as output:
@@ -468,7 +495,6 @@ def fetch_source_archive(metadata, password, operation_id, directory, source_use
         archive_path.unlink(missing_ok=True)
         raise
     finally:
-        known_hosts.unlink(missing_ok=True)
         if askpass_directory:
             shutil.rmtree(askpass_directory, ignore_errors=True)
 
@@ -561,6 +587,9 @@ def work(token):
         request_path.unlink(missing_ok=True)
         if secret_path:
             secret_path.unlink(missing_ok=True)
+        for known_hosts in SOURCE_KNOWN_HOSTS.values():
+            known_hosts.unlink(missing_ok=True)
+        SOURCE_KNOWN_HOSTS.clear()
 
 
 def dispatch(request):

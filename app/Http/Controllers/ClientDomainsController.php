@@ -100,7 +100,7 @@ class ClientDomainsController extends Controller
         $certificates = $filters['workspace'] === 'ssl' ? $this->certificateSnapshot($sites->items()) : ['rows' => [], 'checked_at' => null];
         $busyDomainIds = DomainOperation::whereIn('hosting_domain_id', $sites->where('source', 'site')->pluck('id'))->whereIn('status', ['queued', 'running'])->pluck('hosting_domain_id')->all();
         $busyAccountIds = AccountOperation::whereIn('hosting_account_id', $allowed)->whereIn('status', ['queued', 'running'])->pluck('hosting_account_id')->all();
-        $data = compact('busyDomainIds', 'busyAccountIds', 'filters', 'accounts', 'sites', 'parents', 'aliasTargets', 'redirectSites', 'certificates');
+        $data = compact('busyDomainIds', 'busyAccountIds', 'filters', 'accounts', 'sites', 'parents', 'aliasTargets', 'redirectSites', 'certificates') + ['canOpenReseller' => $request->user()->canAccessWorkspace('reseller')];
         if ($request->expectsJson()) {
             return response()->json(['html' => view('client-domains-content', $data)->render()])->header('Cache-Control', 'no-store, private');
         }
@@ -219,7 +219,7 @@ class ClientDomainsController extends Controller
             if ($action === 'ssl' && $domain->ssl_status === 'issued') {
                 throw ValidationException::withMessages(['action' => 'SSL is already issued for this domain.']);
             }
-            if ($domain->kind === 'alias' && ($action === 'edit_root' || ($changes['delete_scope'] ?? '') === 'website_files_backup_v3')) {
+            if ($domain->kind === 'alias' && ($action === 'edit_root' || ($changes['delete_scope'] ?? '') === 'website_files_backup_v4')) {
                 throw ValidationException::withMessages(['action' => 'An alias shares its target website. Only the alias can be removed.']);
             }
             if ($action === 'edit_root') {
@@ -236,7 +236,7 @@ class ClientDomainsController extends Controller
                 throw ValidationException::withMessages(['confirmation' => 'Enter the exact domain name to confirm deletion.']);
             }
             if ($action === 'delete') {
-                $changes = ['delete_scope' => $changes['delete_scope'] ?? 'website_keep_files_v2', ...(($changes['delete_scope'] ?? '') === 'website_files_backup_v3' ? ['files_confirmation' => $changes['files_confirmation'] ?? ''] : [])];
+                $changes = ['delete_scope' => $changes['delete_scope'] ?? 'website_cascade_mail_v3', ...(($changes['delete_scope'] ?? '') === 'website_files_backup_v4' ? ['files_confirmation' => $changes['files_confirmation'] ?? ''] : [])];
             }
             $before = $domain->only(['id', 'hosting_account_id', 'name', 'kind', 'document_root', 'php_version', 'ssl_requested', 'parent_domain']);
 

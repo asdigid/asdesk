@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\AccountOperation;
+use App\Models\AsdigMigrationConnection;
+use App\Models\AsdigMigrationRun;
 use App\Models\HostingAccount;
 use App\Models\HostingPackage;
 use App\WebsitePhpDefault;
@@ -27,6 +29,8 @@ class AsdigServerMigrationController extends Controller
 
     private const CONNECTION_SESSION_KEY = 'asdesk_server_migration.connection';
 
+    private const CONNECTION_ID_SESSION_KEY = 'asdesk_server_migration.connection_id';
+
     public function redirectLegacy(Request $request): RedirectResponse
     {
         return redirect()->route('admin.asdig-server-migration.index', $request->query(), 301);
@@ -34,9 +38,54 @@ class AsdigServerMigrationController extends Controller
 
     public function index(Request $request, ServerToolsController $worker): Response
     {
-        $input = $request->validate(['job' => ['nullable', 'string', 'regex:'.self::JOB_PATTERN]]);
+        $input = $request->validate([
+            'job' => ['nullable', 'string', 'regex:'.self::JOB_PATTERN],
+            'connection' => ['nullable', 'integer'],
+        ]);
         $job = $input['job'] ?? null;
         $status = $job ? $worker->manageServerMigration($request, ['operation' => 'status', 'job' => $job]) : null;
+        $savedConnections = AsdigMigrationConnection::query()
+            ->where('created_by', $request->user()->id)
+            ->orderByDesc('last_connected_at')
+            ->orderBy('display_name')
+            ->get();
+        $selectedConnectionId = $input['connection'] ?? $request->session()->get(self::CONNECTION_ID_SESSION_KEY);
+        $selectedConnection = $savedConnections->firstWhere('id', (int) $selectedConnectionId);
+        $historyRuns = $selectedConnection
+            ? AsdigMigrationRun::query()
+                ->where('created_by', $request->user()->id)
+                ->where('asdig_migration_connection_id', $selectedConnection->id)
+                ->latest('id')
+                ->limit(20)
+                ->get()
+            : collect();
+        if (! $job && $selectedConnection && $historyRuns->isNotEmpty()) {
+            $job = $historyRuns->first()->job_token;
+            $status = $worker->manageServerMigration($request, ['operation' => 'status', 'job' => $job]);
+        }
+        $historyRun = $job
+            ? AsdigMigrationRun::query()->where('created_by', $request->user()->id)->where('job_token', $job)->first()
+            : null;
+        if ($historyRun && ! is_string($status['state'] ?? null) && is_array($historyRun->latest_status)) {
+            $status = $historyRun->latest_status;
+        }
+        if ($historyRun && is_string($status['state'] ?? null)) {
+            $historyRun->forceFill([
+                'state' => $status['state'],
+                'phase' => $status['phase'] ?? null,
+                'message' => $status['message'] ?? null,
+                'latest_status' => $status,
+                'finished_at' => in_array($status['state'], ['complete', 'failed'], true)
+                    ? ($historyRun->finished_at ?? now())
+                    : null,
+            ])->save();
+        }
+        $historyBackupIds = collect($status['accounts'] ?? [])
+            ->pluck('destination_backup_id')
+            ->filter(fn ($id): bool => is_numeric($id))
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
 
         $imports = AccountOperation::query()
             ->where('action', 'backup')
@@ -44,6 +93,18 @@ class AsdigServerMigrationController extends Controller
             ->latest('id')
             ->simplePaginate(20)
             ->appends(array_filter(['job' => $job]));
+
+        $restoreImports = $job
+            ? AccountOperation::query()
+                ->where('action', 'backup')
+                ->whereIn('id', $historyBackupIds)
+                ->where('status', 'succeeded')
+                ->whereNotNull('hosting_account_id')
+                ->where(fn ($query) => $query->whereNull('payload->backup_deletion->local_deleted')->orWhere('payload->backup_deletion->local_deleted', false))
+                ->where(fn ($query) => $query->whereNull('payload->backup_deletion->pending_operation_id')->orWhere('payload->backup_deletion->pending_operation_id', 0))
+                ->latest('id')
+                ->get()
+            : collect();
 
         $accounts = HostingAccount::query()
             ->whereIn('status', self::ELIGIBLE_STATUSES)
@@ -69,6 +130,11 @@ class AsdigServerMigrationController extends Controller
             'job' => $job,
             'status' => $status,
             'stagedBackup' => $stagedBackup,
+            'savedConnections' => $savedConnections,
+            'selectedConnection' => $selectedConnection,
+            'historyRuns' => $historyRuns,
+            'historyBackupIds' => $historyBackupIds,
+            'restoreImports' => $restoreImports,
         ])->header('Cache-Control', 'no-store, private');
     }
 
@@ -124,22 +190,94 @@ class AsdigServerMigrationController extends Controller
             throw ValidationException::withMessages(['connection' => $result['message'] ?? 'SSH connection failed.']);
         }
 
+        $host = trim($input['host'], '[]');
+        $sourceConnection = AsdigMigrationConnection::query()->updateOrCreate(
+            [
+                'created_by' => $request->user()->id,
+                'host' => $host,
+                'port' => (int) $input['port'],
+                'username' => $input['username'],
+            ],
+            [
+                'display_name' => $input['username'].'@'.$host.':'.(int) $input['port'],
+                'auth_method' => $input['auth_method'],
+                'identity' => $input['auth_method'] === 'key' ? ($input['identity'] ?? null) : null,
+                'fingerprint' => $input['fingerprint'],
+                'last_connected_at' => now(),
+            ],
+        );
+
         $request->session()->put(self::INVENTORY_SESSION_KEY, [
             'fetched_at' => now()->timestamp,
             'accounts' => $result['accounts'],
         ]);
         $request->session()->put(self::CONNECTION_SESSION_KEY, [
-            'host' => trim($input['host'], '[]'),
+            'host' => $host,
             'port' => (int) $input['port'],
             'username' => $input['username'],
             'auth_method' => $input['auth_method'],
             'identity' => $input['identity'] ?? null,
             'fingerprint' => $input['fingerprint'],
         ]);
+        $request->session()->put(self::CONNECTION_ID_SESSION_KEY, $sourceConnection->id);
         $request->session()->forget(self::MAPPING_SESSION_KEY);
 
-        return response()->json(['message' => 'SSH connection verified and source account inventory fetched.', 'accounts' => $result['accounts']])
+        return response()->json([
+            'message' => 'SSH connection verified and source account inventory fetched.',
+            'accounts' => $result['accounts'],
+            'connection_id' => $sourceConnection->id,
+        ])
             ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function connectionHistory(Request $request, AsdigMigrationConnection $connection): JsonResponse
+    {
+        abort_unless((int) $connection->created_by === (int) $request->user()->id, 404);
+
+        $runs = AsdigMigrationRun::query()
+            ->where('created_by', $request->user()->id)
+            ->where('asdig_migration_connection_id', $connection->id)
+            ->latest('id')
+            ->limit(20)
+            ->get();
+
+        return response()->json([
+            'connection' => ['id' => $connection->id, 'display_name' => $connection->display_name],
+            'runs' => $runs->map(fn (AsdigMigrationRun $run): array => [
+                'id' => $run->id,
+                'job' => $run->job_token,
+                'state' => $run->state,
+                'phase' => $run->phase,
+                'message' => $run->message,
+                'account_count' => count($run->selected_accounts ?? []),
+                'staged_count' => collect(data_get($run->latest_status, 'accounts', []))
+                    ->where('state', 'staged')->count(),
+                'started_at' => $run->created_at?->toIso8601String(),
+                'view_url' => route('admin.asdig-server-migration.index', [
+                    'job' => $run->job_token,
+                    'connection' => $connection->id,
+                ], absolute: false),
+                'review_url' => route('admin.asdig-server-migration.index', [
+                    'job' => $run->job_token,
+                    'connection' => $connection->id,
+                ], absolute: false).'#migration-step-5',
+            ])->values(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function deleteConnection(Request $request, AsdigMigrationConnection $connection): JsonResponse
+    {
+        abort_unless((int) $connection->created_by === (int) $request->user()->id, 404);
+
+        if ((int) $request->session()->get(self::CONNECTION_ID_SESSION_KEY) === (int) $connection->id) {
+            $request->session()->forget(self::CONNECTION_ID_SESSION_KEY);
+        }
+
+        $connection->delete();
+
+        return response()->json([
+            'message' => 'Saved connection deleted. Migration history was kept.',
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function preflightAccounts(Request $request, ServerToolsController $worker): JsonResponse
@@ -180,9 +318,20 @@ class AsdigServerMigrationController extends Controller
         $availablePackages = HostingPackage::query()->where('is_active', true)->get(['id', 'name']);
         $savedMappings = $request->session()->get(self::MAPPING_SESSION_KEY, []);
 
-        $accountResults = $selectedAccounts->map(function (array $account) use ($destinationUsernames, $destinationDomains, $availablePackages, $savedMappings): array {
+        $previouslyStagedIds = AccountOperation::query()
+            ->where('action', 'backup')
+            ->where('status', 'succeeded')
+            ->whereNotNull('payload->asdig_migration->source_operation_id')
+            ->whereIn('hosting_account_id', array_values($retryDestinationIds))
+            ->distinct()
+            ->pluck('hosting_account_id')
+            ->map(fn (int|string $id): int => (int) $id)
+            ->all();
+        $destinationIdsByUsername = collect($retryDestinationIds);
+        $accountResults = $selectedAccounts->map(function (array $account) use ($destinationUsernames, $destinationDomains, $availablePackages, $savedMappings, $destinationIdsByUsername, $previouslyStagedIds): array {
             $usernameConflict = $destinationUsernames->contains(mb_strtolower($account['username']));
             $domainConflict = $destinationDomains->contains(mb_strtolower($account['domain']));
+            $destinationId = $destinationIdsByUsername->get($account['username']);
             $packageName = trim($account['package']);
             $exactPackage = mb_strtolower($packageName) === 'unassigned'
                 ? null
@@ -200,6 +349,7 @@ class AsdigServerMigrationController extends Controller
                 'contact_name' => $account['contact_name'] ?? null,
                 'contact_email' => $account['contact_email'] ?? null,
                 'php_version' => $account['php_version'] ?? null,
+                'migration_state' => $destinationId !== null && in_array((int) $destinationId, $previouslyStagedIds, true) ? 'staged' : 'not_started',
                 'destination_conflict' => $usernameConflict || $domainConflict,
                 'conflict_detail' => implode(', ', array_filter([
                     $usernameConflict ? 'username already exists' : null,
@@ -280,6 +430,12 @@ class AsdigServerMigrationController extends Controller
         if (($connection['auth_method'] ?? null) === 'password' && ! is_string($input['password'] ?? null)) {
             throw ValidationException::withMessages(['password' => 'Enter the source SSH password again to start migration.']);
         }
+        $sourceConnectionId = $request->session()->get(self::CONNECTION_ID_SESSION_KEY);
+        $sourceConnection = is_numeric($sourceConnectionId)
+            ? AsdigMigrationConnection::query()
+                ->where('created_by', $request->user()->id)
+                ->find((int) $sourceConnectionId)
+            : null;
         $selectedUsernames = $input['accounts'];
         if (array_diff($selectedUsernames, array_keys($input['package_mappings'])) !== []
             || array_diff(array_keys($input['package_mappings']), $selectedUsernames) !== []) {
@@ -340,7 +496,7 @@ class AsdigServerMigrationController extends Controller
             throw ValidationException::withMessages(['accounts' => 'A destination username or domain now conflicts. Run preflight again before starting migration.']);
         }
 
-        $result = DB::transaction(function () use ($request, $worker, $input, $selectedAccounts, $selectedPackages, $connection, $retryDestinationIds): array {
+        $result = DB::transaction(function () use ($request, $worker, $input, $selectedAccounts, $selectedPackages, $connection, $sourceConnection, $retryDestinationIds): array {
             $destinationAccounts = [];
             $existingRetryAccounts = $retryDestinationIds === []
                 ? collect()
@@ -382,7 +538,25 @@ class AsdigServerMigrationController extends Controller
                 throw ValidationException::withMessages(['migration' => $job['message'] ?? 'The migration job could not be queued. No source backup was started.']);
             }
 
-            return ['job' => $job['job'], 'accounts' => $destinationAccounts];
+            $migrationRun = AsdigMigrationRun::query()->create([
+                'created_by' => $request->user()->id,
+                'asdig_migration_connection_id' => $sourceConnection?->id,
+                'job_token' => $job['job'],
+                'source_host' => $connection['host'],
+                'source_port' => $connection['port'],
+                'source_username' => $connection['username'],
+                'auth_method' => $connection['auth_method'],
+                'fingerprint' => $connection['fingerprint'],
+                'selected_accounts' => array_column($destinationAccounts, 'username'),
+                'package_mappings' => $input['package_mappings'],
+                'state' => $job['state'] ?? 'queued',
+                'phase' => 'queued',
+                'message' => 'Migration queued.',
+                'latest_status' => ['state' => $job['state'] ?? 'queued', 'phase' => 'queued', 'accounts' => []],
+                'started_at' => now(),
+            ]);
+
+            return ['job' => $job['job'], 'accounts' => $destinationAccounts, 'history_id' => $migrationRun->id];
         }, 3);
 
         return response()->json([
@@ -398,6 +572,19 @@ class AsdigServerMigrationController extends Controller
         if (! is_string($result['state'] ?? null)) {
             throw ValidationException::withMessages(['job' => $result['message'] ?? 'Migration job status is unavailable.']);
         }
+
+        AsdigMigrationRun::query()
+            ->where('created_by', $request->user()->id)
+            ->where('job_token', $job)
+            ->first()
+            ?->forceFill([
+                'state' => $result['state'],
+                'phase' => $result['phase'] ?? null,
+                'message' => $result['message'] ?? null,
+                'latest_status' => $result,
+                'finished_at' => in_array($result['state'], ['complete', 'failed'], true) ? now() : null,
+            ])
+            ?->save();
 
         return response()->json(['data' => $result])->header('Cache-Control', 'no-store, private');
     }
@@ -425,35 +612,62 @@ class AsdigServerMigrationController extends Controller
             ...$connection,
             'accounts' => $usernames,
         ]);
-        if (! ($result['ok'] ?? false) || ! is_array($result['accounts'] ?? null) || count($result['accounts']) !== count($usernames)) {
-            return [];
+        $candidates = collect();
+        if (($result['ok'] ?? false) && is_array($result['accounts'] ?? null)) {
+            $workerCandidates = collect($result['accounts'])->keyBy('username');
+            $workerCandidateIds = $workerCandidates->pluck('destination_account_id')->all();
+            if ($workerCandidates->keys()->sort()->values()->all() === collect($usernames)->sort()->values()->all()
+                && count(array_filter($workerCandidateIds, fn (mixed $id): bool => is_int($id) && $id > 0)) === count($usernames)) {
+                $candidates = $workerCandidates;
+            }
         }
 
-        $candidates = collect($result['accounts'])->keyBy('username');
-        if ($candidates->keys()->sort()->values()->all() !== collect($usernames)->sort()->values()->all()) {
-            return [];
-        }
+        $sourceAccountsByUsername = collect($sourceAccounts)->keyBy('username');
+        $sourceDomains = collect($sourceAccounts)->pluck('domain')->map(fn (string $domain): string => mb_strtolower($domain));
+        $previouslyMigratedAccounts = HostingAccount::query()
+            ->where('created_by', $request->user()->id)
+            ->whereIn('username', $usernames)
+            ->whereIn(DB::raw('LOWER(primary_domain)'), $sourceDomains)
+            ->whereIn('status', ['active', HostingAccount::STATUS_PENDING])
+            ->get(['id', 'username', 'primary_domain', 'document_root']);
+        $previousMigrationBackupIds = AccountOperation::query()
+            ->where('action', 'backup')
+            ->where('status', 'succeeded')
+            ->whereNotNull('payload->asdig_migration->source_operation_id')
+            ->whereIn('hosting_account_id', $previouslyMigratedAccounts->pluck('id'))
+            ->distinct()
+            ->pluck('hosting_account_id')
+            ->map(fn (int|string $id): int => (int) $id)
+            ->all();
+        $previouslyMigratedAccounts = $previouslyMigratedAccounts
+            ->filter(function (HostingAccount $account) use ($previousMigrationBackupIds, $sourceAccountsByUsername): bool {
+                $sourceAccount = $sourceAccountsByUsername->get($account->username);
 
-        $candidateIds = $candidates->pluck('destination_account_id')->all();
-        if (count(array_filter($candidateIds, fn (mixed $id): bool => is_int($id) && $id > 0)) !== count($usernames)) {
-            return [];
-        }
+                return $sourceAccount !== null
+                    && in_array((int) $account->id, $previousMigrationBackupIds, true)
+                    && mb_strtolower($account->primary_domain) === mb_strtolower($sourceAccount['domain'])
+                    && $account->document_root === '/home/'.$account->username.'/public_html';
+            })
+            ->keyBy('username');
 
+        $candidateIds = $candidates->pluck('destination_account_id')
+            ->merge($previouslyMigratedAccounts->pluck('id'))
+            ->filter(fn (mixed $id): bool => is_int($id) || (is_string($id) && ctype_digit($id)))
+            ->map(fn (int|string $id): int => (int) $id)
+            ->unique()
+            ->values();
         $destinationAccounts = HostingAccount::query()
             ->whereIn('id', $candidateIds)
             ->get(['id', 'username', 'primary_domain', 'contact_name', 'contact_email', 'php_version', 'document_root', 'status', 'created_by', 'hosting_package_id'])
             ->keyBy('id');
-        if ($destinationAccounts->count() !== count($usernames)) {
-            return [];
-        }
 
         $retryIds = [];
         foreach ($sourceAccounts as $sourceAccount) {
             $username = $sourceAccount['username'];
+            $previousDestinationAccount = $previouslyMigratedAccounts->get($username);
             $candidate = $candidates->get($username);
-            $destinationAccount = is_array($candidate)
-                ? $destinationAccounts->get($candidate['destination_account_id'])
-                : null;
+            $candidateId = $previousDestinationAccount?->id ?? (is_array($candidate) ? $candidate['destination_account_id'] : null);
+            $destinationAccount = $candidateId === null ? null : $destinationAccounts->get($candidateId);
             if (! $destinationAccount instanceof HostingAccount
                 || ! is_string($destinationAccount->primary_domain)
                 || ! is_string($destinationAccount->contact_name)
@@ -464,11 +678,11 @@ class AsdigServerMigrationController extends Controller
                 || mb_strtolower($destinationAccount->contact_email) !== mb_strtolower(trim($sourceAccount['contact_email']))
                 || $destinationAccount->php_version !== $sourceAccount['php_version']
                 || $destinationAccount->document_root !== '/home/'.$username.'/public_html'
-                || $destinationAccount->status !== 'active'
+                || ! in_array($destinationAccount->status, ['active', HostingAccount::STATUS_PENDING], true)
                 || (int) $destinationAccount->created_by !== (int) $request->user()->id
                 || ($packageMappings !== null && (int) $destinationAccount->hosting_package_id !== (int) $packageMappings[$username])
                 || AccountOperation::query()->where('hosting_account_id', $destinationAccount->id)->whereIn('status', ['queued', 'running'])->exists()) {
-                return [];
+                continue;
             }
 
             $retryIds[$username] = (int) $destinationAccount->id;

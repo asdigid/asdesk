@@ -13,6 +13,10 @@ Route::prefix('admin/migration/asdesk')->name('admin.asdig-server-migration.')
         Route::get('/', [AsdigServerMigrationController::class, 'index'])->name('index');
         Route::post('connect', [AsdigServerMigrationController::class, 'connect'])
             ->middleware('throttle:3,1,asdig-server-migration-connect:')->name('connect');
+        Route::get('connections/{connection}/history', [AsdigServerMigrationController::class, 'connectionHistory'])
+            ->whereNumber('connection')->name('connections.history');
+        Route::delete('connections/{connection}', [AsdigServerMigrationController::class, 'deleteConnection'])
+            ->whereNumber('connection')->name('connections.destroy');
         Route::post('preflight-accounts', [AsdigServerMigrationController::class, 'preflightAccounts'])
             ->middleware('throttle:5,1,asdig-server-migration-preflight:')->name('preflight-accounts');
         Route::post('package-mappings', [AsdigServerMigrationController::class, 'savePackageMappings'])
