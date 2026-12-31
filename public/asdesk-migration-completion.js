@@ -1,0 +1,204 @@
+(() => {
+    'use strict';
+
+    const dialog = document.getElementById('migration-complete-dialog');
+    const content = document.getElementById('migration-complete-content');
+    const status = document.getElementById('migration-complete-status');
+    const close = document.getElementById('migration-complete-close');
+    const reviewButton = document.getElementById('migration-complete-review');
+    if (!dialog || !content || !status || !close || !window.HTMLDialogElement) return;
+
+    let activeReportUrl = '';
+    let activeReviewId = null;
+    let activeMigrationButton = null;
+    let submitting = false;
+
+    function message(text, error = false) {
+        status.textContent = text;
+        status.className = error
+            ? 'border-b border-red-200 bg-red-50 p-5 text-sm text-red-800'
+            : 'border-b border-slate-200 bg-slate-50 p-5 text-sm text-slate-600';
+    }
+
+    function localUrl(value, pathname) {
+        const url = new URL(value, location.href);
+        if (url.origin !== location.origin || url.username || url.password || !pathname.test(url.pathname)) {
+            throw new Error('This migration action has an invalid address. Refresh the page and retry.');
+        }
+        return url;
+    }
+
+    async function loadReport(reviewId) {
+        activeReviewId = reviewId;
+        const url = localUrl(activeReportUrl, /^\/admin\/restore-backup$/);
+        url.searchParams.set('review', String(reviewId));
+        url.searchParams.set('migration', '1');
+        message('Loading the verified backup details…');
+        const response = await fetch(url.href, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { Accept: 'text/html' },
+        });
+        if (!response.ok || response.redirected) {
+            throw new Error('The verified backup details could not be loaded. Check your session and retry.');
+        }
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const report = page.querySelector('[data-restore-report]');
+        if (!report) {
+            throw new Error('The backup check has not produced a review yet. Check its progress before retrying.');
+        }
+        content.replaceChildren(report);
+        message('Choose what to copy to this server, then confirm the selected items.');
+    }
+
+    function trackOperation(operationId, review) {
+        if (typeof window.asdigCreationProgress !== 'function') {
+            message('The progress interface did not load. Refresh Migration before continuing.', true);
+            return;
+        }
+        window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
+            onClose: async (operation) => {
+                if (operation?.completed) {
+                    try {
+                        await loadReport(review ? operation.id : activeReviewId);
+                    } catch (error) {
+                        message(error.message, true);
+                    }
+                } else if (review) {
+                    message('Backup checking stopped. Review its progress and retry from this account row.', true);
+                } else {
+                    message('Copy operation finished. Reopen Complete migration to refresh the account report.');
+                }
+            },
+        });
+    }
+
+    async function startReview(button) {
+        const url = localUrl(button.dataset.reviewUrl, /^\/admin\/backups\/[1-9][0-9]*\/review$/);
+        activeReportUrl = button.dataset.reportUrl || '';
+        localUrl(activeReportUrl, /^\/admin\/restore-backup$/);
+        content.replaceChildren();
+        document.getElementById('migration-complete-account').textContent =
+            `${button.dataset.accountName || 'Account'} · staged backup #${button.dataset.backupId || ''}`;
+        message('Checking the staged backup and its contents…');
+        if (!dialog.open) dialog.showModal();
+        const token = button.dataset.csrf;
+        const response = await fetch(url.href, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', ...(token ? { 'X-CSRF-TOKEN': token } : {}) },
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !Number.isSafeInteger(result.operation_id) || result.operation_id < 1) {
+            throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'Backup checking could not be started.');
+        }
+        trackOperation(result.operation_id, true);
+    }
+
+    function prepareMigration(button) {
+        activeMigrationButton = button;
+        activeReviewId = null;
+        activeReportUrl = button.dataset.reportUrl || '';
+        document.getElementById('migration-complete-account').textContent =
+            `${button.dataset.accountName || 'Account'} · staged backup #${button.dataset.backupId || ''}`;
+        content.replaceChildren();
+        const description = document.createElement('p');
+        description.className = 'text-sm text-slate-600';
+        description.textContent = 'The backup will be checked and its contents shown here. You can then select what to copy to this server.';
+        content.append(description, reviewButton);
+        message('Review the destination and staged backup before continuing.');
+        if (!dialog.open) dialog.showModal();
+    }
+
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest?.('[data-migration-complete]');
+        if (!button || submitting) return;
+        event.preventDefault();
+        prepareMigration(button);
+    });
+
+    reviewButton.addEventListener('click', async () => {
+        if (!activeMigrationButton || submitting) return;
+        reviewButton.disabled = true;
+        try {
+            await startReview(activeMigrationButton);
+        } catch (error) {
+            message(error.message, true);
+            const description = document.createElement('p');
+            description.className = 'text-sm text-slate-600';
+            description.textContent = 'The backup will be checked and its contents shown here. You can then select what to copy to this server.';
+            content.replaceChildren(description, reviewButton);
+        } finally {
+            reviewButton.disabled = false;
+        }
+    });
+
+    content.addEventListener('change', (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        const selectAll = target.closest('[data-restore-select-all]');
+        if (selectAll) {
+            const type = selectAll.dataset.restoreSelectAll;
+            const selector = type === 'databases' ? '[data-restore-database-as-is]' : '[data-restore-mailbox]';
+            for (const choice of content.querySelectorAll(selector)) {
+                choice.checked = selectAll.checked;
+                if (type === 'databases') {
+                    const suffix = choice.closest('div')?.querySelector('[data-restore-database-suffix]');
+                    if (suffix) suffix.disabled = choice.checked;
+                }
+            }
+            return;
+        }
+        if (target.matches('[data-restore-database-as-is]')) {
+            const suffix = target.closest('div')?.querySelector('[data-restore-database-suffix]');
+            if (suffix) {
+                suffix.disabled = target.checked;
+                if (target.checked) suffix.value = '';
+            }
+        }
+        if (target.matches('[data-restore-database-suffix]') && target.value.trim()) {
+            const database = target.name.match(/^databases\[([^\]]+)\]$/)?.[1];
+            const original = database
+                ? content.querySelector(`[data-restore-database-as-is][value="${CSS.escape(database)}"]`)
+                : null;
+            if (original) original.checked = false;
+        }
+    });
+
+    content.addEventListener('submit', async (event) => {
+        const form = event.target.closest?.('[data-restore-action]');
+        if (!form) return;
+        event.preventDefault();
+        if (submitting || !form.reportValidity()) return;
+        submitting = true;
+        const buttons = [...form.querySelectorAll('button')];
+        buttons.forEach((button) => { button.disabled = true; });
+        message('Queuing the selected copy operation…');
+        try {
+            const url = localUrl(form.action, /^\/admin\/restore-backup\/[1-9][0-9]*\/(?:files|database|mailbox|components)$/);
+            const response = await fetch(url.href, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                body: new FormData(form),
+            });
+            if (response.redirected || [401, 403, 419].includes(response.status)) {
+                throw new Error('Your session needs attention. Sign in again before continuing.');
+            }
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !Number.isSafeInteger(result.operation_id) || result.operation_id < 1) {
+                throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'The copy operation could not be queued.');
+            }
+            trackOperation(result.operation_id, false);
+        } catch (error) {
+            message(error.message, true);
+        } finally {
+            submitting = false;
+            buttons.forEach((button) => { button.disabled = false; });
+        }
+    });
+
+    close.addEventListener('click', () => {
+        if (!submitting) dialog.close();
+    });
+})();

@@ -168,7 +168,8 @@ class AccountOperationController extends Controller
 
     public function restoreFiles(Request $request, AccountOperation $review): RedirectResponse|JsonResponse
     {
-        $request->validate(['confirmation' => ['required', 'in:RESTORE'], 'acknowledge' => ['accepted']]);
+        $confirmation = $request->boolean('migration') ? 'COPY' : 'RESTORE';
+        $request->validate(['confirmation' => ['required', 'in:'.$confirmation], 'acknowledge' => ['accepted']]);
         abort_unless($review->action === 'restore_review' && $review->status === 'succeeded', 404);
         $report = $review->payload['restore_review'] ?? [];
         if ($review->account === null || ! is_int($report['source_backup_id'] ?? null) || ! is_string($report['source_sha256'] ?? null)) {
@@ -189,8 +190,9 @@ class AccountOperationController extends Controller
 
     public function restoreComponents(Request $request, AccountOperation $review, bool $recreateMissingMailboxes = false): RedirectResponse|JsonResponse
     {
+        $confirmation = $request->boolean('migration') ? 'COPY' : 'RESTORE';
         $input = $request->validate([
-            'confirmation' => ['required', 'in:RESTORE'],
+            'confirmation' => ['required', 'in:'.$confirmation],
             'acknowledge' => ['accepted'],
             'website' => ['sometimes', 'boolean'],
             'restore_missing_files' => ['sometimes', 'boolean'],

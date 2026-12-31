@@ -160,7 +160,7 @@
                                             <div class="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
                                                 <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}" class="text-blue-700 underline underline-offset-2">View run</a>
                                                 @if (collect(data_get($historyRunItem->latest_status, 'accounts', []))->contains(fn ($account) => ($account['state'] ?? null) === 'staged' && ! empty($account['destination_backup_id'])))
-                                                    <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}#migration-step-5" class="text-blue-700 underline underline-offset-2">Review restores</a>
+                                                    <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}#migration-step-5" class="text-blue-700 underline underline-offset-2">Complete staged migrations</a>
                                                 @endif
                                             </div>
                                         </article>
@@ -245,7 +245,7 @@
                     </dl>
                     <label class="mt-4 flex items-start gap-2 text-sm text-slate-700">
                         <input id="migration-start-confirmation" type="checkbox" class="mt-1">
-                        <span>Create a fresh full backup for each selected source account and stage it on this server. I will review and apply each restore.</span>
+                        <span>Create a fresh full backup for each selected source account and stage it on this server. Then choose what to copy to this server for each account.</span>
                     </label>
                     <label id="migration-start-password-panel" hidden class="mt-3 block max-w-xl text-sm text-slate-700">Source SSH password
                         <span class="relative mt-1 block">
@@ -291,18 +291,18 @@
                             <button id="migration-progress-continue" type="button" hidden class="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Continue to Step 4</button>
                         </div>
                     </dialog>
-                    <p class="mt-3 text-xs text-slate-500">Each complete backup is checksum-verified and staged. Review it in Restore before applying it to the destination account.</p>
+                    <p class="mt-3 text-xs text-slate-500">Each completed backup is checksum-verified and staged. Continue in Step 4 to choose what to copy to this server.</p>
                 </div>
             </details>
 
-            <details id="migration-step-5" data-migration-step data-step-number="4" data-step-enabled="{{ $restoreImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Review and restore" class="rounded-xl border border-slate-200 bg-white p-5" @if ($restoreImports->isNotEmpty()) open @endif>
+            <details id="migration-step-5" data-migration-step data-step-number="4" data-step-enabled="{{ $restoreImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Complete migration" class="rounded-xl border border-slate-200 bg-white p-5" @if ($restoreImports->isNotEmpty()) open @endif>
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Review and restore
-                    <span class="ml-2 text-xs font-normal text-slate-500">Review verified backups and apply the selected components to each destination account.</span>
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Complete migration
+                    <span class="ml-2 text-xs font-normal text-slate-500">Choose what to copy from each verified backup to this server.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
-                    <p class="mb-3 text-sm leading-6 text-slate-600">A backup appears here after migration finishes transferring and checksum-verifying it. Open its restore review to inspect the backup and choose which website, database, and mailbox components to apply. DNS changes are reviewed separately.</p>
-                    <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-800">Review each account before restoring. Applying website files can replace current live files, and database or mailbox restores can replace selected destination data. This step does not change public DNS.</p>
+                    <p class="mb-3 text-sm leading-6 text-slate-600">Each verified account backup is listed here. Choose <strong>Complete migration</strong> to inspect its contents and copy selected website files, databases, mail, and account resources to this server.</p>
+                    <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-800">Copying website files can replace current live files. Database and mailbox selections can replace or add destination data. Review each account before applying; public DNS changes are handled separately.</p>
                     @php($availableStagedImports = $restoreImports)
                     @if ($availableStagedImports->isEmpty())
                         <div class="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
@@ -325,10 +325,10 @@
                                                 <span class="mt-1 block text-xs text-slate-500">{{ $destinationAccount?->primary_domain ?? 'Destination account unavailable' }}</span>
                                             </td>
                                             <td class="p-3">#{{ data_get($stagedImport->payload, 'asdig_migration.source_operation_id') }}</td>
-                                            <td class="p-3">#{{ $stagedImport->id }} · Ready for review</td>
+                                            <td class="p-3">#{{ $stagedImport->id }} · Ready to complete</td>
                                             <td class="p-3">
                                                 @if ($destinationAccount)
-                                                    <a href="{{ route('admin.backup-restore.index', ['account' => $stagedImport->hosting_account_id, 'type' => 'manual', 'backup' => $stagedImport->id], absolute: false) }}" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Review &amp; restore</a>
+                                                    <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedImport->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-account-name="{{ $stagedImport->account_username }}" data-backup-id="{{ $stagedImport->id }}" data-csrf="{{ csrf_token() }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Complete migration</button>
                                                 @else
                                                     <span class="text-amber-800">Destination account unavailable</span>
                                                 @endif
@@ -338,12 +338,26 @@
                                 </tbody>
                             </table>
                         </div>
-                    <p class="mt-3 text-xs text-slate-500">Review &amp; restore opens this account’s backup in a new tab. Restore each account separately so you can verify its destination and choose its components.</p>
+                    <p class="mt-3 text-xs text-slate-500">Complete each account here. The staged backup is checked, then you choose which parts to copy to this server.</p>
                     @endif
                     @if ($imports->hasPages())
                         <div class="mt-4">{{ $imports->links() }}</div>
                     @endif
                 </div>
+                <dialog id="migration-complete-dialog" aria-labelledby="migration-complete-title" class="w-full max-w-6xl rounded-xl border border-slate-200 bg-white p-0 text-slate-800 backdrop:bg-slate-900/50" style="margin:auto">
+                    <div class="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
+                        <div>
+                            <h2 id="migration-complete-title" class="text-lg font-semibold">Complete migration</h2>
+                            <p id="migration-complete-account" class="mt-1 text-sm text-slate-600"></p>
+                        </div>
+                        <button type="button" id="migration-complete-close" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Close</button>
+                    </div>
+                    <p id="migration-complete-status" role="status" aria-live="polite" class="p-5 text-sm text-slate-600">Review the destination and staged backup before continuing.</p>
+                    <div id="migration-complete-content" class="max-h-[75vh] overflow-y-auto px-5 pb-5">
+                        <p class="text-sm text-slate-600">The backup will be checked and its contents shown here. You can then select what to copy to this server.</p>
+                        <button type="button" id="migration-complete-review" class="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Check backup and continue</button>
+                    </div>
+                </dialog>
             </details>
         </div>
 
@@ -416,11 +430,11 @@
                     @elseif ($state === 'complete' && $phase === 'complete')
                         <p role="status" class="text-sm text-emerald-700">Migration complete. {{ collect($status['accounts'] ?? [])->where('state', 'staged')->count() }} account backups are staged. Review them in Step 4 below.</p>
                     @elseif ($state === 'complete' && $stagedBackup)
-                        <p role="status" class="text-sm text-emerald-700">Backup #{{ $stagedBackup->id }} is staged and ready for restore review.</p>
-                        <a href="{{ route('admin.backup-restore.index', ['account' => $stagedBackup->hosting_account_id, 'type' => 'manual', 'backup' => $stagedBackup->id], absolute: false) }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Open restore review</a>
-                        <p class="mt-2 text-sm text-slate-600">After restore, verify the destination website, databases, mail, and SSL before changing public DNS.</p>
+                        <p role="status" class="text-sm text-emerald-700">Backup #{{ $stagedBackup->id }} is staged and ready to complete.</p>
+                        <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedBackup->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-account-name="{{ $stagedBackup->account_username }}" data-backup-id="{{ $stagedBackup->id }}" data-csrf="{{ csrf_token() }}" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Complete migration</button>
+                        <p class="mt-2 text-sm text-slate-600">Review what to copy to this server. DNS changes are handled separately.</p>
                     @elseif ($state === 'complete')
-                        <p class="text-sm text-amber-800">The staged backup is no longer available for restore review.</p>
+                        <p class="text-sm text-amber-800">The staged backup is no longer available to complete this migration.</p>
                     @else
                         <p role="alert" class="text-sm text-red-700">{{ $status['message'] ?? 'Migration status is unavailable. Refresh this page to retry.' }}</p>
                     @endif
@@ -443,7 +457,7 @@
                                     <td class="p-2">{{ ucfirst($import->status) }}</td>
                                     <td class="p-2">
                                         @if ($import->status === 'succeeded' && $import->hosting_account_id && ! data_get($import->payload, 'backup_deletion.local_deleted') && ! data_get($import->payload, 'backup_deletion.pending_operation_id'))
-                                            <a href="{{ route('admin.backup-restore.index', ['account' => $import->hosting_account_id, 'type' => 'manual', 'backup' => $import->id], absolute: false) }}" class="font-medium text-blue-700">Open restore review</a>
+                                            <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $import->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-account-name="{{ $import->account_username }}" data-backup-id="{{ $import->id }}" data-csrf="{{ csrf_token() }}" class="font-medium text-blue-700 underline underline-offset-2">Complete migration</button>
                                         @endif
                                     </td>
                                 </tr>
@@ -462,6 +476,7 @@
 @endsection
 
 @push('scripts')
+    <script src="{{ asset('asdesk-migration-completion.js') }}?v={{ hash_file('sha256', public_path('asdesk-migration-completion.js')) }}" defer></script>
     <script>
         const clearMigrationMenuSearch = () => {
             document.querySelectorAll('[data-menu-search]').forEach((menuSearch) => {
@@ -678,7 +693,7 @@
                     const review = document.createElement('a');
                     review.href = run.review_url;
                     review.className = 'text-blue-700 underline underline-offset-2';
-                    review.textContent = 'Review restores';
+                    review.textContent = 'Complete staged migrations';
                     actions.append(review);
                 }
                 article.append(actions);
@@ -1112,7 +1127,7 @@
                     row.className = 'border-t border-slate-100';
                     const values = [
                         `${account.username} · ${account.domain}`,
-                        account.migration_state === 'staged' ? 'Already staged for restore' : 'Not migrated yet',
+                        account.migration_state === 'staged' ? 'Already migrated · staged to complete' : 'Not migrated yet',
                         account.source_package,
                         account.destination_conflict ? `Conflict: ${account.conflict_detail}` : 'No conflict',
                         account.package_mapped ? 'Matched' : 'Needs mapping',
@@ -1133,7 +1148,7 @@
                     if (inventoryRow) {
                         inventoryRow.dataset.migrationState = account.migration_state || 'not_started';
                         const stateCell = inventoryRow.children[5];
-                        stateCell.textContent = account.migration_state === 'staged' ? 'Already staged for restore' : 'Not migrated yet';
+                        stateCell.textContent = account.migration_state === 'staged' ? 'Already migrated · staged to complete' : 'Not migrated yet';
                         stateCell.className = account.migration_state === 'staged' ? 'p-3 font-medium text-emerald-700' : 'p-3 text-slate-600';
                     }
                 }
@@ -1235,7 +1250,7 @@
             const needsPassword = connectForm?.querySelector('[data-ssh-auth]:checked')?.value === 'password';
             const blocker = !preflightAllowsStart ? 'Run preflight in Step 2 before starting.'
                 : packageSelects.length === 0 || mappedCount !== packageSelects.length ? 'Choose a destination package for each selected account.'
-                    : !startConfirmation.checked ? 'Confirm the restore review step to continue.'
+                    : !startConfirmation.checked ? 'Confirm the staged backup and Step 4 copy flow to continue.'
                         : needsPassword && startPassword.value.trim() === '' ? 'Enter the source SSH password again.'
                             : '';
             startMigrationButton.disabled = blocker !== '';
@@ -1432,12 +1447,16 @@
                     label.textContent = `${account.username}: ${account.state === 'staged' ? 'backup staged' : account.state}`;
                     row.append(label);
                     if (account.state === 'staged' && account.destination_backup_id) {
-                        const button = document.createElement('a');
-                        button.href = `{{ route('admin.backup-restore.index', absolute: false) }}?account=${encodeURIComponent(account.destination_account_id)}&type=manual&backup=${encodeURIComponent(account.destination_backup_id)}`;
-                        button.target = '_blank';
-                        button.rel = 'noopener noreferrer';
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.dataset.migrationComplete = '';
+                        button.dataset.reviewUrl = `{{ route('admin.backup-restore.review', ['backup' => '__BACKUP__'], absolute: false) }}`.replace('__BACKUP__', encodeURIComponent(account.destination_backup_id));
+                        button.dataset.reportUrl = `{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}`;
+                        button.dataset.accountName = account.username;
+                        button.dataset.backupId = account.destination_backup_id;
+                        button.dataset.csrf = '{{ csrf_token() }}';
                         button.className = 'shrink-0 rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
-                        button.textContent = 'Review restore';
+                        button.textContent = 'Complete migration';
                         row.append(button);
                     }
                     jobProgress.append(row);
@@ -1449,7 +1468,7 @@
                         ? 'Review each staged backup before applying it to the destination account.'
                         : 'Review the error below, correct the source issue, and then retry.';
                     progressCloseButton.textContent = data.state === 'complete' ? 'Close' : 'Continue in background';
-                    startStatus.textContent = data.state === 'complete' ? 'Migration backups are ready for restore review.' : 'Migration stopped. Review the red status above.';
+                    startStatus.textContent = data.state === 'complete' ? 'Migration backups are ready to complete in Step 4.' : 'Migration stopped. Review the red status above.';
                     startStatus.className = data.state === 'complete'
                         ? 'text-sm font-medium text-emerald-700'
                         : 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800';

@@ -25,6 +25,7 @@ class BackupRestoreController extends Controller
             'account' => ['nullable', 'integer', 'min:1'],
             'backup' => ['nullable', 'integer', 'min:1'],
             'type' => ['nullable', Rule::in(array_keys(self::TYPES))],
+            'migration' => ['nullable', 'boolean'],
         ]);
         $review = isset($input['review']) ? AccountOperation::query()->where('action', 'restore_review')->findOrFail($input['review']) : null;
 
@@ -108,6 +109,7 @@ class BackupRestoreController extends Controller
             'report' => $report,
             'sourceBackup' => $sourceBackup,
             'pendingOperation' => $review?->hosting_account_id ? AccountOperation::query()->where('hosting_account_id', $review->hosting_account_id)->whereIn('status', ['queued', 'running'])->latest('id')->first() : null,
+            'migrationMode' => (bool) ($input['migration'] ?? false),
         ]);
     }
 
