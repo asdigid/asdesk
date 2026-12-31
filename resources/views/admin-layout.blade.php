@@ -258,9 +258,6 @@ dialog:is(.asdig-creation-dialog, #web-site-progress, #csf-install-progress, [da
 dialog.asdig-creation-dialog {
     --asdig-dialog-max-width: 60rem;
 }
-dialog.asdig-creation-dialog {
-    --asdig-dialog-max-width: 60rem;
-}
 dialog:is(#asdig-bulk-dialog, #asdig-domain-bulk-dialog, [data-sql-bulk-dialog], #sending-limit-bulk, [data-ownership-dialog], [data-review-dialog], [data-retired-confirm]) {
     --asdig-dialog-max-width: 640px;
 }
