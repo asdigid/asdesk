@@ -110,8 +110,9 @@
         description.className = 'text-sm text-slate-600';
         description.textContent = 'The backup will be checked and its contents shown here. You can then select what to copy to this server.';
         content.append(description, reviewButton);
-        message('Review the destination and staged backup before continuing.');
+        message('Checking the staged backup and its contents…');
         if (!dialog.open) dialog.showModal();
+        reviewButton.click();
     }
 
     document.addEventListener('click', async (event) => {
