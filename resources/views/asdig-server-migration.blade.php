@@ -21,8 +21,8 @@
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <p class="text-sm text-slate-600">Connect to an ASDesk source with SSH and fetch its Linux hosting accounts.</p>
                     </div>
-                    <div class="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
-                        <section class="rounded-xl border border-slate-200 bg-white p-4">
+                    <div class="mt-4 grid items-stretch gap-4 min-[1728px]:grid-cols-2">
+                        <section id="migration-connection-panel" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4">
                             <section class="mb-5 border-b border-slate-200 pb-4" aria-labelledby="migration-saved-connections-title">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <h2 id="migration-saved-connections-title" class="text-base font-semibold">Saved connections</h2>
@@ -131,43 +131,67 @@
                                 </div>
                             </div>
                         </dialog>
-                        <aside class="rounded-xl border border-slate-200 bg-white p-4" aria-labelledby="migration-history-title">
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div>
-                                    <h2 id="migration-history-title" class="text-base font-semibold">Migration history</h2>
-                                    <p id="migration-history-source" class="mt-1 text-xs text-slate-500">Select or connect to a source to see its history.</p>
+                        <details id="migration-history-panel" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 min-[1728px]:flex min-[1728px]:h-full min-[1728px]:min-h-0 min-[1728px]:flex-col min-[1728px]:overflow-hidden">
+                            <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600 min-[1728px]:shrink-0">
+                                <span>Migration history</span>
+                                <span class="flex items-center gap-3 text-xs font-normal text-slate-500">
+                                    <span id="migration-history-source">{{ $selectedConnection?->display_name ?? 'Select or connect to a source to see its history.' }}</span>
+                                    <span id="migration-history-status" role="status"></span>
+                                </span>
+                            </summary>
+                            <div id="migration-history-content" class="mt-4 border-t border-slate-200 pt-4 min-[1728px]:block min-[1728px]:min-h-0 min-[1728px]:flex-1 min-[1728px]:overflow-hidden">
+                                <div id="migration-history-controls" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                                    <label class="flex-1 text-xs font-medium text-slate-600" for="migration-history-search">
+                                        Filter runs
+                                        <input id="migration-history-search" name="migration_run_search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" readonly placeholder="Search run, account, phase, or message" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+                                    </label>
+                                    <div class="flex flex-wrap gap-3">
+                                        <label class="text-xs font-medium text-slate-600" for="migration-history-state">
+                                            Status
+                                            <select id="migration-history-state" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+                                                <option value="">All statuses</option>
+                                                <option value="queued">Queued</option>
+                                                <option value="running">Running</option>
+                                                <option value="complete">Complete</option>
+                                                <option value="failed">Failed</option>
+                                            </select>
+                                        </label>
+                                        <label class="text-xs font-medium text-slate-600" for="migration-history-per-page">
+                                            Entries per page
+                                            <select id="migration-history-per-page" class="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200">
+                                                <option value="10">10</option>
+                                                <option value="20">20</option>
+                                                <option value="50">50</option>
+                                                <option value="100">100</option>
+                                            </select>
+                                        </label>
+                                    </div>
                                 </div>
-                                <span id="migration-history-status" role="status" class="text-xs text-slate-500"></span>
+                                <div id="migration-history-table-scroll" class="mt-3 max-h-[26rem] overflow-auto rounded-lg border border-slate-200 min-[1728px]:min-h-0 min-[1728px]:flex-1 min-[1728px]:max-h-none">
+                                    <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                                        <thead class="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                                            <tr>
+                                                <th scope="col" class="px-3 py-2">Started</th>
+                                                <th scope="col" class="px-3 py-2">Status / phase</th>
+                                                <th scope="col" class="px-3 py-2">Accounts</th>
+                                                <th scope="col" class="px-3 py-2">Staged</th>
+                                                <th scope="col" class="px-3 py-2">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="migration-history-list" data-history-base="{{ route('admin.asdig-server-migration.index', absolute: false) }}" class="divide-y divide-slate-100 bg-white">
+                                            <tr><td colspan="5" class="px-3 py-4 text-sm text-slate-500">{{ $selectedConnection ? 'Loading migration history…' : 'Choose a saved source or connect to a new server.' }}</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div id="migration-history-pagination" class="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm">
+                                    <p id="migration-history-page-status" class="text-slate-600" role="status">No runs loaded.</p>
+                                    <div class="flex gap-2">
+                                        <button id="migration-history-previous" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50" disabled>Previous</button>
+                                        <button id="migration-history-next" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50" disabled>Next</button>
+                                    </div>
+                                </div>
                             </div>
-                            <div id="migration-history-list" data-history-base="{{ route('admin.asdig-server-migration.index', absolute: false) }}" class="mt-4 space-y-3">
-                                @if (! $selectedConnection)
-                                    <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Choose a saved source or connect to a new server.</p>
-                                @elseif ($historyRuns->isEmpty())
-                                    <p class="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">No migration runs for this source yet.</p>
-                                @else
-                                    @foreach ($historyRuns as $historyRunItem)
-                                        <article class="rounded-lg border border-slate-200 p-3">
-                                            <div class="flex items-start justify-between gap-3">
-                                                <div>
-                                                    <p class="text-sm font-semibold">{{ strtoupper($historyRunItem->state) }} · {{ count($historyRunItem->selected_accounts ?? []) }} accounts</p>
-                                                    <p class="mt-1 text-xs text-slate-500">{{ $historyRunItem->created_at?->format('Y-m-d H:i') }} · {{ str($historyRunItem->phase ?? 'queued')->replace('_', ' ') }}</p>
-                                                </div>
-                                                <span class="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700">{{ collect(data_get($historyRunItem->latest_status, 'accounts', []))->where('state', 'staged')->count() }} staged</span>
-                                            </div>
-                                            @if ($historyRunItem->message)
-                                                <p class="mt-2 text-xs text-slate-600">{{ $historyRunItem->message }}</p>
-                                            @endif
-                                            <div class="mt-3 flex flex-wrap gap-3 text-sm font-semibold">
-                                                <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}" class="text-blue-700 underline underline-offset-2">View run</a>
-                                                @if (collect(data_get($historyRunItem->latest_status, 'accounts', []))->contains(fn ($account) => ($account['state'] ?? null) === 'staged' && ! empty($account['destination_backup_id'])))
-                                                    <a href="{{ route('admin.asdig-server-migration.index', ['job' => $historyRunItem->job_token, 'connection' => $selectedConnection->id], absolute: false) }}#migration-step-5" class="text-blue-700 underline underline-offset-2">Complete staged migrations</a>
-                                                @endif
-                                            </div>
-                                        </article>
-                                    @endforeach
-                                @endif
-                            </div>
-                        </aside>
+                        </details>
                     </div>
                 </div>
             </details>
@@ -595,7 +619,95 @@
         const historyList = document.querySelector('#migration-history-list');
         const historySource = document.querySelector('#migration-history-source');
         const historyStatus = document.querySelector('#migration-history-status');
+        const historySearch = document.querySelector('#migration-history-search');
+        const historyState = document.querySelector('#migration-history-state');
+        const historyPerPage = document.querySelector('#migration-history-per-page');
+        const historyPageStatus = document.querySelector('#migration-history-page-status');
+        const historyPreviousButton = document.querySelector('#migration-history-previous');
+        const historyNextButton = document.querySelector('#migration-history-next');
+        const historyPanel = document.querySelector('#migration-history-panel');
+        const historyPanelContent = document.querySelector('#migration-history-content');
+        const historyPanelSummary = historyPanel.querySelector('summary');
+        const historyControls = document.querySelector('#migration-history-controls');
+        const historyTableScroll = document.querySelector('#migration-history-table-scroll');
+        const historyPagination = document.querySelector('#migration-history-pagination');
+        const connectionPanel = document.querySelector('#migration-connection-panel');
         let currentHistoryConnectionId = @js($selectedConnection?->id);
+        let historyPage = 1;
+        let historyRequestNumber = 0;
+        let historySearchTimer = null;
+
+        const historySideBySideQuery = window.matchMedia('(min-width: 1728px)');
+        historyPanel.open = true;
+        const syncHistoryPanelHeight = () => {
+            if (historySideBySideQuery.matches && historyPanel.open) {
+                historyPanel.style.height = `${connectionPanel.getBoundingClientRect().height}px`;
+                historyPanel.style.display = 'flex';
+                historyPanel.style.flexDirection = 'column';
+                historyPanel.style.overflow = 'hidden';
+                historyPanelContent.style.position = 'relative';
+                historyPanelContent.style.display = 'block';
+                const historyPanelStyles = window.getComputedStyle(historyPanel);
+                const historyPanelContentStyles = window.getComputedStyle(historyPanelContent);
+                const historyPanelVerticalPadding = Number.parseFloat(historyPanelStyles.paddingTop)
+                    + Number.parseFloat(historyPanelStyles.paddingBottom);
+                const historyPanelContentMarginTop = Number.parseFloat(historyPanelContentStyles.marginTop) || 0;
+                const historyPanelContentHeight = historyPanel.clientHeight
+                    - historyPanelVerticalPadding
+                    - historyPanelSummary.getBoundingClientRect().height
+                    - historyPanelContentMarginTop;
+                historyPanelContent.style.flex = '0 0 auto';
+                historyPanelContent.style.height = `${Math.max(0, historyPanelContentHeight)}px`;
+                historyPanelContent.style.minHeight = '0';
+                historyPanelContent.style.overflow = 'hidden';
+                historyTableScroll.style.position = 'absolute';
+                const contentPaddingTop = Number.parseFloat(window.getComputedStyle(historyPanelContent).paddingTop) || 0;
+                historyTableScroll.style.top = `${contentPaddingTop + historyControls.getBoundingClientRect().height + 12}px`;
+                historyTableScroll.style.right = '0';
+                historyTableScroll.style.bottom = `${historyPagination.getBoundingClientRect().height + 12}px`;
+                historyTableScroll.style.left = '0';
+                historyTableScroll.style.minHeight = '0';
+                historyTableScroll.style.overflow = 'auto';
+                historyPagination.style.position = 'absolute';
+                historyPagination.style.right = '0';
+                historyPagination.style.bottom = '0';
+                historyPagination.style.left = '0';
+                return;
+            }
+
+            historyPanel.style.removeProperty('height');
+            historyPanel.style.removeProperty('display');
+            historyPanel.style.removeProperty('flex-direction');
+            historyPanel.style.removeProperty('overflow');
+            historyPanelContent.style.removeProperty('position');
+            historyPanelContent.style.removeProperty('display');
+            historyPanelContent.style.removeProperty('flex');
+            historyPanelContent.style.removeProperty('height');
+            historyPanelContent.style.removeProperty('min-height');
+            historyPanelContent.style.removeProperty('overflow');
+            historyTableScroll.style.removeProperty('position');
+            historyTableScroll.style.removeProperty('top');
+            historyTableScroll.style.removeProperty('right');
+            historyTableScroll.style.removeProperty('bottom');
+            historyTableScroll.style.removeProperty('left');
+            historyTableScroll.style.removeProperty('min-height');
+            historyTableScroll.style.removeProperty('overflow');
+            historyPagination.style.removeProperty('position');
+            historyPagination.style.removeProperty('right');
+            historyPagination.style.removeProperty('bottom');
+            historyPagination.style.removeProperty('left');
+        };
+
+        historyPanel.addEventListener('toggle', syncHistoryPanelHeight);
+        historySideBySideQuery.addEventListener('change', () => {
+            syncHistoryPanelHeight();
+        });
+        const historyLayoutObserver = new ResizeObserver(syncHistoryPanelHeight);
+        historyLayoutObserver.observe(connectionPanel);
+        historyLayoutObserver.observe(historyPanelSummary);
+        historyLayoutObserver.observe(historyControls);
+        historyLayoutObserver.observe(historyPagination);
+        syncHistoryPanelHeight();
         const inventoryStatus = document.querySelector('#migration-inventory-status');
         const inventoryRows = document.querySelector('#migration-inventory-rows');
         const selectionCount = document.querySelector('#migration-selection-count');
@@ -665,39 +777,44 @@
         const renderSourceHistory = (history) => {
             historyList.replaceChildren();
             if (!history.runs?.length) {
-                const empty = document.createElement('p');
-                empty.className = 'rounded-lg bg-slate-50 p-3 text-sm text-slate-600';
-                empty.textContent = 'No migration runs for this source yet.';
+                const empty = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 5;
+                cell.className = 'px-3 py-4 text-sm text-slate-500';
+                cell.textContent = 'No migration runs match these filters.';
+                empty.append(cell);
                 historyList.append(empty);
-                return;
             }
 
             for (const run of history.runs) {
-                const article = document.createElement('article');
-                article.className = 'rounded-lg border border-slate-200 p-3';
-                const summary = document.createElement('div');
-                summary.className = 'flex items-start justify-between gap-3';
-                const details = document.createElement('div');
-                const title = document.createElement('p');
-                title.className = 'text-sm font-semibold';
-                title.textContent = `${String(run.state || 'unknown').toUpperCase()} · ${run.account_count || 0} accounts`;
-                const date = document.createElement('p');
-                date.className = 'mt-1 text-xs text-slate-500';
-                date.textContent = `${run.started_at ? new Date(run.started_at).toLocaleString() : 'Time unavailable'} · ${String(run.phase || 'queued').replaceAll('_', ' ')}`;
-                details.append(title, date);
-                const staged = document.createElement('span');
-                staged.className = 'rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700';
-                staged.textContent = `${run.staged_count || 0} staged`;
-                summary.append(details, staged);
-                article.append(summary);
+                const row = document.createElement('tr');
+                row.className = 'align-top';
+                const started = document.createElement('td');
+                started.className = 'whitespace-nowrap px-3 py-3 text-slate-700';
+                started.textContent = run.started_at ? new Date(run.started_at).toLocaleString() : 'Time unavailable';
+                const status = document.createElement('td');
+                status.className = 'px-3 py-3';
+                const statusLabel = document.createElement('span');
+                statusLabel.className = 'font-semibold text-slate-900';
+                statusLabel.textContent = String(run.state || 'unknown').toUpperCase();
+                const phase = document.createElement('p');
+                phase.className = 'mt-1 text-xs text-slate-500';
+                phase.textContent = String(run.phase || 'queued').replaceAll('_', ' ');
+                status.append(statusLabel, phase);
                 if (run.message) {
                     const message = document.createElement('p');
-                    message.className = 'mt-2 text-xs text-slate-600';
+                    message.className = 'mt-1 max-w-sm text-xs text-slate-500';
                     message.textContent = run.message;
-                    article.append(message);
+                    status.append(message);
                 }
-                const actions = document.createElement('div');
-                actions.className = 'mt-3 flex flex-wrap gap-3 text-sm font-semibold';
+                const accounts = document.createElement('td');
+                accounts.className = 'px-3 py-3 text-slate-700';
+                accounts.textContent = String(run.account_count || 0);
+                const staged = document.createElement('td');
+                staged.className = 'px-3 py-3 text-slate-700';
+                staged.textContent = String(run.staged_count || 0);
+                const actions = document.createElement('td');
+                actions.className = 'whitespace-nowrap px-3 py-3 text-sm font-semibold';
                 const view = document.createElement('a');
                 view.href = run.view_url;
                 view.className = 'text-blue-700 underline underline-offset-2';
@@ -706,36 +823,61 @@
                 if (Number(run.staged_count) > 0) {
                     const review = document.createElement('a');
                     review.href = run.review_url;
-                    review.className = 'text-blue-700 underline underline-offset-2';
-                    review.textContent = 'Complete staged migrations';
+                    review.className = 'ml-3 text-blue-700 underline underline-offset-2';
+                    review.textContent = 'Complete';
                     actions.append(review);
                 }
-                article.append(actions);
-                historyList.append(article);
+                row.append(started, status, accounts, staged, actions);
+                historyList.append(row);
             }
+
+            const pagination = history.pagination || {};
+            const total = Number(pagination.total || 0);
+            historyPageStatus.textContent = total
+                ? `Showing ${pagination.from}–${pagination.to} of ${total} runs · page ${pagination.current_page} of ${pagination.last_page}`
+                : 'No runs to display.';
+            historyPreviousButton.disabled = Number(pagination.current_page || 1) <= 1;
+            historyNextButton.disabled = Number(pagination.current_page || 1) >= Number(pagination.last_page || 1);
         };
 
         const loadSourceHistory = async (connectionId) => {
+            const requestNumber = ++historyRequestNumber;
             if (!connectionId) {
                 currentHistoryConnectionId = null;
                 historySource.textContent = 'Select or connect to a source to see its history.';
                 historyStatus.textContent = '';
                 historyList.replaceChildren();
-                const empty = document.createElement('p');
-                empty.className = 'rounded-lg bg-slate-50 p-3 text-sm text-slate-600';
+                const empty = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 5;
+                cell.className = 'px-3 py-4 text-sm text-slate-500';
                 empty.textContent = 'Choose a saved source or connect to a new server.';
+                empty.replaceChildren(cell);
+                cell.textContent = 'Choose a saved source or connect to a new server.';
                 historyList.append(empty);
+                historyPageStatus.textContent = 'No runs loaded.';
+                historyPreviousButton.disabled = true;
+                historyNextButton.disabled = true;
                 return;
             }
 
             currentHistoryConnectionId = String(connectionId);
             historyStatus.textContent = 'Loading…';
             try {
-                const response = await fetch(`${historyList.dataset.historyBase}/connections/${encodeURIComponent(connectionId)}/history`, {
+                const params = new URLSearchParams({
+                    q: historySearch.value.trim(),
+                    state: historyState.value,
+                    per_page: historyPerPage.value,
+                    page: String(historyPage),
+                });
+                const response = await fetch(`${historyList.dataset.historyBase}/connections/${encodeURIComponent(connectionId)}/history?${params}`, {
                     headers: { Accept: 'application/json' },
                     credentials: 'same-origin',
                 });
                 const result = await response.json();
+                if (requestNumber !== historyRequestNumber) {
+                    return;
+                }
                 if (!response.ok) {
                     throw new Error(result.message || 'Could not load migration history.');
                 }
@@ -743,9 +885,37 @@
                 renderSourceHistory(result);
                 historyStatus.textContent = '';
             } catch (error) {
+                if (requestNumber !== historyRequestNumber) {
+                    return;
+                }
                 historyStatus.textContent = error.message;
             }
         };
+
+        const refreshHistoryFromFirstPage = () => {
+            historyPage = 1;
+            loadSourceHistory(currentHistoryConnectionId);
+        };
+
+        historySearch.addEventListener('focus', () => historySearch.removeAttribute('readonly'), { once: true });
+        historySearch.addEventListener('input', () => {
+            window.clearTimeout(historySearchTimer);
+            historySearchTimer = window.setTimeout(refreshHistoryFromFirstPage, 250);
+        });
+        historyState.addEventListener('change', refreshHistoryFromFirstPage);
+        historyPerPage.addEventListener('change', refreshHistoryFromFirstPage);
+        historyPreviousButton.addEventListener('click', () => {
+            historyPage = Math.max(1, historyPage - 1);
+            loadSourceHistory(currentHistoryConnectionId);
+        });
+        historyNextButton.addEventListener('click', () => {
+            historyPage += 1;
+            loadSourceHistory(currentHistoryConnectionId);
+        });
+
+        if (currentHistoryConnectionId) {
+            loadSourceHistory(currentHistoryConnectionId);
+        }
 
         const useSavedConnection = (source) => {
             clearMigrationMenuSearch();
