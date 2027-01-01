@@ -98,15 +98,24 @@ class BackupRestoreController extends Controller
                 }
             }
         }
+        $componentOperations = collect();
+        if ($review?->hosting_account_id && is_int($report['source_backup_id'] ?? null)
+            && is_string($report['source_sha256'] ?? null)) {
+            $componentOperations = AccountOperation::query()->where('action', 'restore_components')
+                ->where('hosting_account_id', $review->hosting_account_id)
+                ->where(fn ($query) => $query->where('payload->changes->review_id', $review->id)
+                    ->orWhere(fn ($matchingBackup) => $matchingBackup
+                        ->where('payload->changes->backup_id', $report['source_backup_id'])
+                        ->where('payload->changes->revision', $report['source_sha256'])))
+                ->latest('id')->limit(100)->get();
+        }
 
         return view('backup-restore', [
             'dnsZones' => $dnsZones,
             'activeMailboxes' => $review?->hosting_account_id ? MailResource::query()->where('kind', 'mailbox')
                 ->where('hosting_account_id', $review->hosting_account_id)->where('managed', true)->where('present', true)
                 ->where('status', 'active')->pluck('name')->all() : [],
-            'componentOperations' => $review ? AccountOperation::query()->where('action', 'restore_components')
-                ->where('hosting_account_id', $review->hosting_account_id)->where('payload->changes->review_id', $review->id)
-                ->latest('id')->limit(10)->get() : collect(),
+            'componentOperations' => $componentOperations,
             'accounts' => $accounts,
             'mode' => $mode,
             'dates' => $dates,
