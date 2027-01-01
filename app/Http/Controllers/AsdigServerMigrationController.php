@@ -31,6 +31,9 @@ class AsdigServerMigrationController extends Controller
 
     private const CONNECTION_ID_SESSION_KEY = 'asdesk_server_migration.connection_id';
 
+    /** @var list<string> */
+    private const EXCLUDED_MIGRATION_USERNAMES = ['asdig', 'asdesk'];
+
     public function redirectLegacy(Request $request): RedirectResponse
     {
         return redirect()->route('admin.asdig-server-migration.index', $request->query(), 301);
@@ -258,9 +261,14 @@ class AsdigServerMigrationController extends Controller
             ],
         );
 
+        $accounts = collect($result['accounts'] ?? [])
+            ->reject(fn (array $account): bool => in_array(mb_strtolower((string) ($account['username'] ?? '')), self::EXCLUDED_MIGRATION_USERNAMES, true))
+            ->values()
+            ->all();
+
         $request->session()->put(self::INVENTORY_SESSION_KEY, [
             'fetched_at' => now()->timestamp,
-            'accounts' => $result['accounts'],
+            'accounts' => $accounts,
         ]);
         $request->session()->put(self::CONNECTION_SESSION_KEY, [
             'host' => $host,
@@ -275,7 +283,7 @@ class AsdigServerMigrationController extends Controller
 
         return response()->json([
             'message' => 'SSH connection verified and source account inventory fetched.',
-            'accounts' => $result['accounts'],
+            'accounts' => $accounts,
             'connection_id' => $sourceConnection->id,
         ])
             ->header('Cache-Control', 'no-store, private');
@@ -354,7 +362,7 @@ class AsdigServerMigrationController extends Controller
     {
         $input = $request->validate([
             'accounts' => ['required', 'array', 'min:1', 'max:500'],
-            'accounts.*' => ['required', 'string', 'distinct', 'regex:/\A[a-z_][a-z0-9_-]{0,31}\z/'],
+            'accounts.*' => ['required', 'string', 'distinct', 'regex:/\A[a-z_][a-z0-9_-]{0,31}\z/', Rule::notIn(self::EXCLUDED_MIGRATION_USERNAMES)],
         ]);
         $inventory = $request->session()->get(self::INVENTORY_SESSION_KEY);
         if (! is_array($inventory) || ! is_int($inventory['fetched_at'] ?? null) || now()->timestamp - $inventory['fetched_at'] > 1800 || ! is_array($inventory['accounts'] ?? null)) {
@@ -454,7 +462,7 @@ class AsdigServerMigrationController extends Controller
     {
         $input = $request->validate([
             'accounts' => ['required', 'array', 'min:1', 'max:500'],
-            'accounts.*' => ['required', 'string', 'distinct', 'regex:/\A[a-z_][a-z0-9_-]{0,31}\z/'],
+            'accounts.*' => ['required', 'string', 'distinct', 'regex:/\A[a-z_][a-z0-9_-]{0,31}\z/', Rule::notIn(self::EXCLUDED_MIGRATION_USERNAMES)],
             'package_mappings' => ['required', 'array'],
             'package_mappings.*' => ['required', 'integer', Rule::exists('hosting_packages', 'id')->where('is_active', true)],
         ]);
@@ -481,7 +489,7 @@ class AsdigServerMigrationController extends Controller
     {
         $input = $request->validate([
             'accounts' => ['required', 'array', 'list', 'min:1', 'max:50'],
-            'accounts.*' => ['required', 'string', 'distinct', 'regex:/\A[a-z][a-z0-9_]{0,15}\z/', Rule::notIn(['root', 'asdesk', 'nginx', 'apache', 'mysql', 'named', 'postfix', 'dovecot', 'vmail', 'mail', 'daemon', 'bin', 'sys', 'sync', 'shutdown', 'halt', 'nobody', 'dbus', 'polkitd', 'rpc', 'sshd', 'chrony', 'systemd', 'ftp', 'operator', 'ntp'])],
+            'accounts.*' => ['required', 'string', 'distinct', 'regex:/\A[a-z][a-z0-9_]{0,15}\z/', Rule::notIn([...self::EXCLUDED_MIGRATION_USERNAMES, 'root', 'nginx', 'apache', 'mysql', 'named', 'postfix', 'dovecot', 'vmail', 'mail', 'daemon', 'bin', 'sys', 'sync', 'shutdown', 'halt', 'nobody', 'dbus', 'polkitd', 'rpc', 'sshd', 'chrony', 'systemd', 'ftp', 'operator', 'ntp'])],
             'package_mappings' => ['required', 'array'],
             'package_mappings.*' => ['required', 'integer', Rule::exists('hosting_packages', 'id')->where('is_active', true)],
             'confirmation' => ['required', 'accepted'],
