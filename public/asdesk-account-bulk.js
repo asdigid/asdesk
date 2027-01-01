@@ -3,11 +3,42 @@
     const reseller = document.body.dataset.customerRole === 'reseller';
     const toolbar = document.querySelector('[data-bulk-toolbar]');
     const dialog = document.getElementById('asdig-bulk-dialog');
-    if (!toolbar || !dialog || typeof dialog.showModal !== 'function') return;
-    const title = dialog.querySelector('[data-bulk-title]');
-    const closeButton = dialog.querySelector('[data-bulk-close]');
+    if (!toolbar) return;
     const count = toolbar.querySelector('[data-selected-count]');
     const review = toolbar.querySelector('[data-bulk-review]');
+    const boxes = () => [...document.querySelectorAll('[data-select-account]')];
+    let selection = [];
+    function updateSelection() {
+        const current = boxes();
+        selection = current.filter(box => box.checked).map(box => Number(box.value));
+        count.textContent = `${selection.length} selected`;
+        review.disabled = !selection.length;
+        const all = document.querySelector('[data-select-page]');
+        if (all) {
+            all.checked = current.length > 0 && selection.length === current.length;
+            all.indeterminate = selection.length > 0 && selection.length < current.length;
+        }
+    }
+    function clearSelection() {
+        for (const box of boxes()) box.checked = false;
+        updateSelection();
+    }
+    document.addEventListener('change', event => {
+        if (event.target.matches('[data-select-account]')) updateSelection();
+        if (event.target.matches('[data-select-page]')) {
+            for (const box of boxes()) box.checked = event.target.checked;
+            updateSelection();
+        }
+    }, true);
+    toolbar.querySelector('[data-selection-clear]').addEventListener('click', clearSelection);
+    document.querySelector('[data-account-filters]')?.addEventListener('change', clearSelection);
+    document.addEventListener('asdig-account-row-refreshed', updateSelection);
+    document.addEventListener('asdig-account-list-updated', clearSelection);
+    document.addEventListener('asdig-account-selection-clear', clearSelection);
+    updateSelection();
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    const title = dialog.querySelector('[data-bulk-title]');
+    const closeButton = dialog.querySelector('[data-bulk-close]');
     const action = toolbar.querySelector('[data-bulk-action]');
     const message = dialog.querySelector('[data-bulk-message]');
     const results = dialog.querySelector('[data-bulk-results]');
@@ -18,18 +49,7 @@
     const phpField = dialog.querySelector('[data-bulk-php-field]');
     const phpPicker = dialog.querySelector('[data-bulk-php]');
     let reviewedIds = [], targetPhp = '';
-    let selection = [], token = '', selectedAction = '', submitting = false, timer = null, outcomes = [], generation = 0, completed = false;
-    function boxes() { return [...document.querySelectorAll('[data-select-account]')]; }
-    function update() {
-        const current = boxes();
-        selection = current.filter(b => b.checked).map(b => Number(b.value));
-        count.textContent = `${selection.length} selected`;
-        review.disabled = !selection.length;
-        const all = document.querySelector('[data-select-page]');
-        all.checked = Boolean(current.length) && selection.length === current.length;
-        all.indeterminate = selection.length > 0 && selection.length < current.length;
-    }
-    function clear() { for (const b of boxes()) b.checked = false; update(); }
+    let token = '', selectedAction = '', submitting = false, timer = null, outcomes = [], generation = 0, completed = false;
     function validURL(value) {
         const target = new URL(value, location.href);
         if (target.origin !== location.origin || !(reseller ? /^\/reseller\/accounts(?:\/bulk(?:\/preview)?|\/[1-9][0-9]*)$/.test(target.pathname) : target.pathname.startsWith('/admin/'))) throw new Error('Invalid bulk action URL.');
@@ -91,7 +111,7 @@
             progress.value = 100;
             progress.setAttribute('aria-valuetext', 'Account action finished');
         }
-        clear(); enabled();
+        clearSelection(); enabled();
     }
     async function poll() {
         timer = null;
@@ -117,12 +137,6 @@
         if (outcomes.some(r => ['queued','running'].includes(r.status))) timer = setTimeout(poll, 5000);
         else finish();
     }
-    document.addEventListener('change', event => {
-        if (event.target.matches('[data-select-account]')) update();
-        if (event.target.matches('[data-select-page]')) { for (const b of boxes()) b.checked = event.target.checked; update(); }
-    });
-    toolbar.querySelector('[data-selection-clear]').addEventListener('click', clear);
-    document.querySelector('[data-account-filters]').addEventListener('change', clear);
     acknowledgement.addEventListener('change', enabled); confirmation.addEventListener('input', enabled);
     async function preview(version = '') {
         const current = ++generation;
@@ -187,14 +201,10 @@
         } catch (error) { token = ''; completed = true; title.textContent = 'Result needs review'; closeButton.textContent = 'Done'; message.textContent = `${error.message} Review the account operations before submitting again.`; }
         finally { submitting = false; phpPicker.disabled = false; enabled(); }
     });
-    function close() { if (submitting) return; generation += 1; clearTimeout(timer); timer = null; dialog.close(); clear(); if (completed) document.dispatchEvent(new CustomEvent('asdig-account-list-refresh')); }
+    function close() { if (submitting) return; generation += 1; clearTimeout(timer); timer = null; dialog.close(); clearSelection(); if (completed) document.dispatchEvent(new CustomEvent('asdig-account-list-refresh')); }
     dialog.querySelector('[data-bulk-close]').addEventListener('click', close);
-    dialog.addEventListener('close',()=>{generation++;clearTimeout(timer);timer=null;clear();});
+    dialog.addEventListener('close',()=>{generation++;clearTimeout(timer);timer=null;clearSelection();});
     dialog.addEventListener('cancel', event => {event.preventDefault();});
     document.addEventListener('visibilitychange', () => {if(!document.hidden && dialog.open && !document.querySelector('.asdig-creation-dialog[open]') && !timer && outcomes.some(r=>['queued','running'].includes(r.status)))poll();});
-    document.addEventListener('asdig-account-row-refreshed', update);
-    document.addEventListener('asdig-account-list-updated', clear);
-    document.addEventListener('asdig-account-selection-clear', clear);
-    update();
 })();
 // ASDIG stacked-progress lifecycle v1.

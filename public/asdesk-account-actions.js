@@ -369,6 +369,10 @@
             };
             const createURL = source;
             if (creating) void refreshContext();
+            if (typeof window.asdigCreationProgress !== 'function') {
+                location.assign(progress);
+                return;
+            }
             window.asdigCreationProgress(progress, {
                 closeParentOnDismiss: creating,
                 onClose: returnToAccount,
