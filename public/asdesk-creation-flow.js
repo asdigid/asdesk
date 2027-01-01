@@ -104,15 +104,16 @@
     }
     const storageKey='asdig-creation-job';let job=null,body=null,generation=0,timer=null,polling=false,refreshed=null,returnFocus=null,aborted=false,clockStart=0,returnHandler=null,successHandler=null,createAnotherHandler=null,completionActionLabel=null,completionActionNote=null;
     const dialog=document.createElement('dialog');dialog.className='asdig-creation-dialog';dialog.setAttribute('aria-labelledby','asdig-creation-title');
-    dialog.innerHTML='<div class="asdig-creation-head"><div><h2 id="asdig-creation-title">Setup progress</h2><p class="asdig-creation-subtitle" data-flow-resource></p></div><button type="button" data-flow-close>Close</button></div><div class="asdig-creation-track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100"><div class="asdig-creation-fill"></div></div><p class="asdig-creation-current" data-flow-current role="status" aria-live="polite">Checking current activity…</p><p class="asdig-creation-message" data-flow-message></p><section class="asdig-creation-review-result" data-flow-review-result aria-label="Migration check result" hidden><h3>Migration check result</h3><dl><div><dt>Backup</dt><dd data-flow-review-backup></dd></div><div><dt>Target domain</dt><dd data-flow-review-domain></dd></div><div><dt>Verified components</dt><dd data-flow-review-components></dd></div><div><dt>Database dumps</dt><dd data-flow-review-databases></dd></div><div><dt>Website archive</dt><dd data-flow-review-websites></dd></div><div><dt>Mailbox archives</dt><dd data-flow-review-mailboxes></dd></div><div><dt>Archive data</dt><dd data-flow-review-bytes></dd></div><div><dt>Checksums</dt><dd data-flow-review-checksums></dd></div></dl><p data-flow-review-consistency></p></section><p class="asdig-creation-time" data-flow-time></p><ol class="asdig-creation-steps" data-flow-steps></ol><p class="asdig-creation-error" data-flow-error role="alert" hidden></p><div class="asdig-creation-footer"><p class="asdig-creation-note" data-flow-note>Processing continues if you close this dialog.</p><div class="asdig-creation-actions"><button type="button" data-flow-retry hidden>Check again</button><a data-flow-detail>Open setup details</a><button type="button" data-flow-create-another hidden>Create another account</button><button type="button" class="asdig-creation-primary" data-flow-done hidden>Done / Close</button></div></div>';
+    dialog.innerHTML='<div class="asdig-creation-head"><div><h2 id="asdig-creation-title">Setup progress</h2><p class="asdig-creation-subtitle" data-flow-resource></p></div><button type="button" data-flow-close>Close</button></div><div class="asdig-creation-track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100"><div class="asdig-creation-fill"></div></div><p class="asdig-creation-current" data-flow-current role="status" aria-live="polite">Checking current activity…</p><p class="asdig-creation-message" data-flow-message></p><section class="asdig-creation-review-result" data-flow-review-result aria-label="Migration check result" hidden><h3 data-flow-review-heading></h3><p data-flow-review-source></p><p data-flow-review-target></p><p data-flow-review-directory></p><p data-flow-review-consistency></p><div class="asdig-creation-review-table-wrap"><table class="asdig-creation-review-table"><thead><tr><th scope="col">Component</th><th scope="col">Archive bytes</th><th scope="col">Files</th><th scope="col">Links to review</th><th scope="col">Checksum</th></tr></thead><tbody data-flow-review-components></tbody></table></div></section><p class="asdig-creation-time" data-flow-time></p><ol class="asdig-creation-steps" data-flow-steps></ol><p class="asdig-creation-error" data-flow-error role="alert" hidden></p><div class="asdig-creation-footer"><p class="asdig-creation-note" data-flow-note>Processing continues if you close this dialog.</p><div class="asdig-creation-actions"><button type="button" data-flow-retry hidden>Check again</button><a data-flow-detail>Open setup details</a><button type="button" data-flow-create-another hidden>Create another account</button><button type="button" class="asdig-creation-primary" data-flow-done hidden>Done / Close</button></div></div>';
     document.body.append(dialog);const find=name=>dialog.querySelector('[data-flow-'+name+']');
     let domainExpanded=false;
     const detailToggle=document.createElement('button');detailToggle.type='button';detailToggle.textContent='View details';detailToggle.hidden=true;detailToggle.setAttribute('aria-expanded','false');
     find('done').parentNode.insertBefore(detailToggle,find('done'));
     function applyDomainResult(){
         const presentation=body?domainResultPresentation(body):{title:'Processing operation',stage:'Checking progress',busy:true};
-        dialog.style.setProperty('--asdig-dialog-max-width','560px');
-        dialog.dataset.domainSimple='true';dialog.dataset.domainBusy=String(presentation.busy);dialog.dataset.domainCompact='true';
+        const hasMigrationReport=body?.action==='restore_review'&&body.completed&&Array.isArray(body.restore_review_summary?.components);
+        dialog.style.setProperty('--asdig-dialog-max-width',hasMigrationReport?'960px':'560px');
+        dialog.dataset.domainSimple='true';dialog.dataset.domainBusy=String(presentation.busy);dialog.dataset.domainCompact=String(!hasMigrationReport);
         const bar=dialog.querySelector('[role=progressbar]');
         if(body?.kind==='server-operation'&&body.action==='web_redirect_apply'){
             for(const name of ['resource','time','steps','note','current','detail','done'])find(name).hidden=true;
@@ -180,18 +181,22 @@
         find('message').textContent=body.message;find('done').hidden=body.busy;
         const summary=body.action==='restore_review'&&body.completed?body.restore_review_summary:null;
         const reviewResult=find('review-result');
-        const validSummary=summary&&Number.isSafeInteger(summary.backup_id)&&summary.backup_id>0&&typeof summary.target_domain==='string'&&summary.target_domain.length>0&&['component_count','database_count','website_archive_count','mailbox_archive_count','archive_bytes'].every(key=>Number.isSafeInteger(summary[key])&&summary[key]>=0)&&typeof summary.checksums_verified==='boolean'&&typeof summary.consistency==='string';
+        const validSummary=summary&&Number.isSafeInteger(summary.backup_id)&&summary.backup_id>0&&typeof summary.source_created_at==='string'&&typeof summary.target_username==='string'&&typeof summary.target_domain==='string'&&summary.target_domain.length>0&&typeof summary.target_document_root==='string'&&['component_count','database_count','website_archive_count','mailbox_archive_count','archive_bytes'].every(key=>Number.isSafeInteger(summary[key])&&summary[key]>=0)&&typeof summary.checksums_verified==='boolean'&&typeof summary.consistency==='string'&&Array.isArray(summary.components)&&summary.components.length===summary.component_count&&summary.components.every(component=>component&&typeof component.name==='string'&&Number.isSafeInteger(component.bytes)&&component.bytes>=0&&[component.files,component.links].every(value=>value===null||Number.isSafeInteger(value)&&value>=0)&&typeof component.checksum==='string');
         reviewResult.hidden=!validSummary;
         if(validSummary){
-            find('review-backup').textContent='#'+summary.backup_id;
-            find('review-domain').textContent=summary.target_domain;
-            find('review-components').textContent=String(summary.component_count);
-            find('review-databases').textContent=String(summary.database_count);
-            find('review-websites').textContent=String(summary.website_archive_count);
-            find('review-mailboxes').textContent=String(summary.mailbox_archive_count);
-            find('review-bytes').textContent=new Intl.NumberFormat().format(summary.archive_bytes)+' bytes';
-            find('review-checksums').textContent=summary.checksums_verified?'All verified':'Review needed';
+            find('review-heading').textContent='Migration check #'+body.id;
+            find('review-source').textContent='Source: Backup #'+summary.backup_id+' · Created '+summary.source_created_at+' UTC';
+            find('review-target').textContent='Target: '+summary.target_username+' · '+summary.target_domain;
+            find('review-directory').textContent='Website directory: '+summary.target_document_root;
             find('review-consistency').textContent=summary.consistency;
+            const rows=summary.components.map(component=>{
+                const row=document.createElement('tr');
+                for(const value of [component.name,new Intl.NumberFormat().format(component.bytes),component.files===null?'—':String(component.files),component.links===null?'—':String(component.links),component.checksum]){
+                    const cell=document.createElement('td');cell.textContent=value;row.append(cell);
+                }
+                return row;
+            });
+            find('review-components').replaceChildren(...rows);
         }
         find('create-another').hidden = !(body.kind === 'account' && body.completed && !body.busy && !body.failed && !body.attention && createAnotherHandler);
         find('detail').hidden=['account','account-operation','account-bulk','server-operation','dns-operation','mail-operation'].includes(body.kind);

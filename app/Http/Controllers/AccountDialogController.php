@@ -99,9 +99,16 @@ class AccountDialogController extends Controller
         if ($accountOperation->action === 'restore_review' && $completed) {
             $report = data_get($accountOperation->payload, 'restore_review', []);
             $components = collect($report['components'] ?? []);
+            $sourceBackup = AccountOperation::query()
+                ->where('action', 'backup')
+                ->where('hosting_account_id', $accountOperation->hosting_account_id)
+                ->find($report['source_backup_id'] ?? null);
             $restoreReviewSummary = [
                 'backup_id' => (int) ($report['source_backup_id'] ?? 0),
+                'source_created_at' => $sourceBackup?->created_at?->format('Y-m-d H:i:s'),
+                'target_username' => (string) ($report['target_username'] ?? ''),
                 'target_domain' => (string) ($report['target_domain'] ?? ''),
+                'target_document_root' => (string) ($report['target_document_root'] ?? ''),
                 'component_count' => $components->count(),
                 'database_count' => $components->filter(fn (array $component): bool => str_ends_with($component['name'] ?? '', '.sql'))->count(),
                 'website_archive_count' => $components->where('name', 'home.tar.gz')->count(),
@@ -109,6 +116,13 @@ class AccountDialogController extends Controller
                 'archive_bytes' => $components->sum(fn (array $component): int => (int) ($component['bytes'] ?? 0)),
                 'checksums_verified' => $components->isNotEmpty() && $components->every(fn (array $component): bool => ($component['checksum'] ?? null) === 'verified'),
                 'consistency' => (string) ($report['consistency'] ?? 'Unknown snapshot consistency'),
+                'components' => $components->map(fn (array $component): array => [
+                    'name' => (string) ($component['name'] ?? 'Unknown component'),
+                    'bytes' => (int) ($component['bytes'] ?? 0),
+                    'files' => $component['files'] ?? null,
+                    'links' => $component['links'] ?? null,
+                    'checksum' => (string) ($component['checksum'] ?? 'unknown'),
+                ])->values()->all(),
             ];
         }
 
