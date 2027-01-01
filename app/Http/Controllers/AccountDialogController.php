@@ -95,6 +95,22 @@ class AccountDialogController extends Controller
         $restoreReviewId = $accountOperation->action === 'restore_review' ? $accountOperation->id
             : ($accountOperation->action === 'restore_components' ? data_get($accountOperation->payload, 'changes.review_id') : null);
         $cancelled = $accountOperation->action === 'restore_files' && $accountOperation->status === 'failed' && str_starts_with((string) $accountOperation->message, 'Restore cancelled before file replacement.');
+        $restoreReviewSummary = null;
+        if ($accountOperation->action === 'restore_review' && $completed) {
+            $report = data_get($accountOperation->payload, 'restore_review', []);
+            $components = collect($report['components'] ?? []);
+            $restoreReviewSummary = [
+                'backup_id' => (int) ($report['source_backup_id'] ?? 0),
+                'target_domain' => (string) ($report['target_domain'] ?? ''),
+                'component_count' => $components->count(),
+                'database_count' => $components->filter(fn (array $component): bool => str_ends_with($component['name'] ?? '', '.sql'))->count(),
+                'website_archive_count' => $components->where('name', 'home.tar.gz')->count(),
+                'mailbox_archive_count' => $components->filter(fn (array $component): bool => str_starts_with($component['name'] ?? '', 'mail-') && str_ends_with($component['name'] ?? '', '.tar.gz'))->count(),
+                'archive_bytes' => $components->sum(fn (array $component): int => (int) ($component['bytes'] ?? 0)),
+                'checksums_verified' => $components->isNotEmpty() && $components->every(fn (array $component): bool => ($component['checksum'] ?? null) === 'verified'),
+                'consistency' => (string) ($report['consistency'] ?? 'Unknown snapshot consistency'),
+            ];
+        }
 
         return response()->json([
             'kind' => 'account-operation', 'action' => $accountOperation->action, 'id' => $accountOperation->id, 'name' => $accountOperation->account_username,
@@ -103,6 +119,7 @@ class AccountDialogController extends Controller
             'busy' => $busy, 'completed' => $completed, 'attention' => false, 'failed' => ! $busy && ! $completed,
             'restore_cancelled' => $cancelled,
             'restore_review_id' => $restoreReviewId === null ? null : (int) $restoreReviewId,
+            'restore_review_summary' => $restoreReviewSummary,
             'heading' => $cancelled ? 'Restore cancelled — account reactivated' : ($completed && $accountOperation->action === 'restore_review' ? 'Backup check complete — files not restored' : ($completed && $accountOperation->action === 'restore_files' ? 'Restoration complete' : $accountOperation->actionLabel().($completed ? ' — completed' : ($busy ? ' — in progress' : ' — stopped')))),
             'message' => $accountOperation->message ?? 'Waiting for the root worker.',
             'created' => $accountOperation->created_at?->getTimestamp(), 'finished' => $accountOperation->finished_at?->getTimestamp(),
