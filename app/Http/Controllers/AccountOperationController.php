@@ -271,7 +271,8 @@ class AccountOperationController extends Controller
             throw ValidationException::withMessages(['website_file_domain' => 'Choose files for the domain being copied.']);
         }
         $databases = array_filter($input['databases'] ?? [], fn ($value): bool => $value !== null && $value !== '');
-        foreach ($input['databases_as_is'] ?? [] as $databaseName) {
+        $databasesAsIs = $input['databases_as_is'] ?? [];
+        foreach ($databasesAsIs as $databaseName) {
             if (array_key_exists($databaseName, $databases)) {
                 throw ValidationException::withMessages(['databases' => 'Choose either the original database name or a new suffix, not both.']);
             }
@@ -311,13 +312,14 @@ class AccountOperationController extends Controller
         }
         $this->rejectPendingRestore($review->account);
 
-        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns, $restoreDomain, $mailDomainScope, $restoreDnsDomain, $website): RedirectResponse|JsonResponse {
+        return DB::transaction(function () use ($review, $report, $databases, $databasesAsIs, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns, $restoreDomain, $mailDomainScope, $restoreDnsDomain, $website): RedirectResponse|JsonResponse {
             $source = AccountOperation::query()->whereKey($report['source_backup_id'])->lockForUpdate()->firstOrFail();
             $this->requireAvailableBackup($source);
 
             return $this->queue($review->account, 'restore_components', [
                 'backup_id' => $source->id, 'review_id' => $review->id, 'revision' => $report['source_sha256'],
                 'databases' => (object) $databases, 'mailboxes' => $mailboxes, 'website' => $website,
+                ...($databasesAsIs ? ['auto_suffix_databases' => $databasesAsIs] : []),
                 ...($restoreDomain !== null ? ['restore_domain' => $restoreDomain] : []),
                 ...($restoreMissingFiles ? ['restore_missing_files' => true] : []),
                 ...($restoreMissingFiles && is_string($websiteFileDomain) ? ['website_file_domain' => $websiteFileDomain] : []),

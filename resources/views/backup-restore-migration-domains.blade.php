@@ -102,7 +102,7 @@
                     @if ($domainDatabases->isNotEmpty())
                         <fieldset class="space-y-3 rounded-lg border border-slate-200 p-3">
                             <legend class="px-1 text-sm font-semibold">Database dumps assigned to {{ $domainName }}</legend>
-                            <p class="text-xs text-slate-600">Choose only databases used by this domain. Existing destination names are kept; a free _mig suffix is used when needed.</p>
+                            <p class="text-xs text-slate-600">Choose only databases used by this domain. If the original destination name already exists, migration picks the first free _mig, _mig2, or later suffix.</p>
                             <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" data-restore-select-all="databases"> Copy all listed database dumps for this domain</label>
                             @foreach ($domainDatabases as $component)
                                 @php

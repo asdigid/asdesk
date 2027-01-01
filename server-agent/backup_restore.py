@@ -600,6 +600,31 @@ def import_new_database(agent, owner, suffix, name, dump, progress, record, *, c
     return {'database': database, 'tables': tables}
 
 
+def available_migration_database_suffix(sql, owner, suffix):
+    """Return the requested suffix or the first free migration suffix."""
+    collision = 'Database already exists; nothing was overwritten.'
+    try:
+        sql.creation_preflight(owner, suffix)
+    except ValueError as error:
+        if str(error) != collision:
+            raise
+    else:
+        return suffix
+
+    base = suffix[:28].rstrip('_')
+    for index in range(1, 1000):
+        marker = '_mig' if index == 1 else '_mig' + str(index)
+        candidate = base[:32 - len(marker)].rstrip('_') + marker
+        try:
+            sql.creation_preflight(owner, candidate)
+        except ValueError as error:
+            if str(error) == collision:
+                continue
+            raise
+        return candidate
+    raise ValueError('Could not find an available migration database suffix.')
+
+
 def mailbox_destination(agent, account_id, username, address):
     import account_backups
     import sql_manager
@@ -1226,12 +1251,13 @@ def plan_missing_mailboxes(agent, row, spec, backup_id, addresses, settings_comp
 def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     """Restore explicitly selected verified components with a persistent checkpoint receipt."""
     keys = {'backup_id', 'review_id', 'revision', 'databases', 'mailboxes', 'website'}
-    optional = {'restore_access', 'restore_mail_resources', 'replace_credentials', 'recreate_missing_mailboxes', 'website_domains', 'restore_website_domains', 'restore_custom_dns', 'website_file_domain', 'website_files', 'restore_missing_files', 'restore_domain', 'mail_domain_scope', 'restore_dns_domain'}
+    optional = {'restore_access', 'restore_mail_resources', 'replace_credentials', 'recreate_missing_mailboxes', 'website_domains', 'restore_website_domains', 'restore_custom_dns', 'website_file_domain', 'website_files', 'restore_missing_files', 'restore_domain', 'mail_domain_scope', 'restore_dns_domain', 'auto_suffix_databases'}
     if not isinstance(changes, dict) or not keys <= changes.keys() or set(changes) - keys - optional:
         raise ValueError('Invalid component restore plan.')
     base = {key: changes[key] for key in ('backup_id', 'review_id', 'revision')}
     previous_report = validate_restore_request(manager, spec, base, confirmation)
     databases, mailboxes, website = (changes[key] for key in ('databases', 'mailboxes', 'website'))
+    automatic_databases = changes.get('auto_suffix_databases', [])
     restore_access = changes.get('restore_access', False)
     restore_mail_resources = changes.get('restore_mail_resources', False)
     replace_credentials = changes.get('replace_credentials', False)
@@ -1246,6 +1272,10 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
         raise ValueError('Invalid resource recovery options.')
     if (not isinstance(databases, dict) or len(databases) > 100 or not isinstance(mailboxes, list)
             or len(mailboxes) > 100 or type(website) is not bool
+            or not isinstance(automatic_databases, list) or len(automatic_databases) > 100
+            or any(not isinstance(name, str) for name in automatic_databases)
+            or len(set(automatic_databases)) != len(automatic_databases)
+            or set(automatic_databases) - set(databases)
             or not (databases or mailboxes or website or restore_access or restore_mail_resources or restore_website_domains or restore_dns)
             or any(not isinstance(value, str) for value in mailboxes)
             or len(set(mailboxes)) != len(mailboxes)):
@@ -1357,10 +1387,13 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     owner = {'id': spec.account_id, 'username': spec.username, 'package_snapshot': row.get('package_snapshot')}
     destinations = set()
     required = 0
-    for name, suffix in databases.items():
+    for name, suffix in list(databases.items()):
         if (not isinstance(name, str) or not re.fullmatch(re.escape(spec.username) + r'_[a-z0-9_]{1,48}', name)
                 or name + '.sql' not in components):
             raise ValueError('Choose a verified database component.')
+        if name in automatic_databases:
+            suffix = available_migration_database_suffix(sql, owner, suffix)
+            databases[name] = suffix
         destination = sql.creation_preflight(owner, suffix)
         if destination in destinations:
             raise ValueError('Choose a unique destination suffix for each database.')
