@@ -12,6 +12,10 @@
     const selectAllDialog = document.getElementById('migration-select-all-dialog');
     const selectAllCancel = document.getElementById('migration-select-all-cancel');
     const selectAllConfirm = document.getElementById('migration-select-all-confirm');
+    const bulkDialog = document.getElementById('migration-bulk-dialog');
+    const bulkStart = document.getElementById('migration-bulk-start');
+    const bulkCancel = document.getElementById('migration-bulk-cancel');
+    const bulkConfirm = document.getElementById('migration-bulk-confirm');
     const finalResult = document.getElementById('migration-final-result');
     const resultsSection = document.getElementById('migration-results');
     const accountResultCards = document.getElementById('migration-account-result-cards');
@@ -25,6 +29,7 @@
     let activeReviewId = null;
     let activeMigrationButton = null;
     let submitting = false;
+    let bulkMigrationActive = false;
     const totalMigrationAccounts = Number(document.getElementById('migration-step-5')?.dataset.migrationAccountTotal)
         || document.querySelectorAll('[data-migration-complete], [data-migration-account-completed]').length;
     const completedMigrationAccounts = [...document.querySelectorAll('[data-migration-account-completed]')]
@@ -162,6 +167,44 @@
         message('Choose what to copy to this server, then confirm the selected items.');
     }
 
+    function queueBulkDomain() {
+        const form = content.querySelector('[data-restore-action="components"]');
+        if (!form) {
+            bulkMigrationActive = false;
+            message('Bulk migration stopped because the next domain has no available copy form. Review this account before continuing.', true);
+            return;
+        }
+
+        for (const input of form.querySelectorAll('input[type="checkbox"]')) {
+            input.checked = true;
+            if (input.matches('[data-restore-database-as-is]')) {
+                const suffix = input.closest('div')?.querySelector('[data-restore-database-suffix]');
+                if (suffix) {
+                    suffix.value = '';
+                    suffix.disabled = true;
+                }
+            }
+        }
+        const confirmation = form.querySelector('[name="confirmation"]');
+        const acknowledge = form.querySelector('[name="acknowledge"]');
+        if (confirmation) confirmation.value = 'COPY';
+        if (acknowledge) acknowledge.checked = true;
+        updateRestoreSubmit(form);
+
+        const hasSelection = [...form.querySelectorAll('input[type="checkbox"]')].some((input) =>
+            input.checked && !input.matches('[data-restore-select-all], [name="acknowledge"], [name="replace_credentials"]'))
+            || [...form.querySelectorAll('[data-restore-database-suffix]')].some((input) =>
+                input.value.trim() !== '' && !input.disabled && input.checkValidity());
+        if (!hasSelection) {
+            bulkMigrationActive = false;
+            message('Bulk migration stopped because this domain has no available copy options. Review this account before continuing.', true);
+            return;
+        }
+
+        message('Bulk migration is copying the selected options for this domain…');
+        form.requestSubmit();
+    }
+
     function trackOperation(operationId, review, hasNextDomain = false) {
         if (typeof window.asdigCreationProgress !== 'function') {
             message('The progress interface did not load. Refresh Migration before continuing.', true);
@@ -170,6 +213,7 @@
         if (dialog.open) dialog.close();
         window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
             dialogMaxWidth: '60rem',
+            onSuccess: bulkMigrationActive ? async () => {} : undefined,
             completionActionLabel: review ? 'Choose what to copy' : (operation) => {
                 if (!operation?.completed || operation.failed || operation.attention) return null;
                 if (hasNextDomain) return 'Continue';
@@ -195,6 +239,7 @@
                             prepareMigration(nextMigrationButton);
                         }
                     } catch (error) {
+                        bulkMigrationActive = false;
                         if (!dialog.open) dialog.showModal();
                         message(`The account copy completed, but its completion state could not be saved. ${error.message}`, true);
                     }
@@ -204,12 +249,18 @@
                 if (operation?.completed) {
                     try {
                         await loadReport(review ? operation.id : activeReviewId);
+                        if (bulkMigrationActive) {
+                            queueBulkDomain();
+                        }
                     } catch (error) {
+                        bulkMigrationActive = false;
                         message(error.message, true);
                     }
                 } else if (review) {
+                    bulkMigrationActive = false;
                     message('Backup checking is still running or needs attention. Review its progress, then try this account again.', true);
                 } else {
+                    bulkMigrationActive = false;
                     message('Copy operation finished. Reopen Complete migration to refresh the account report.');
                 }
             },
@@ -267,6 +318,7 @@
         try {
             await startReview(activeMigrationButton);
         } catch (error) {
+            bulkMigrationActive = false;
             message(error.message, true);
             const description = document.createElement('p');
             description.className = 'text-sm text-slate-600';
@@ -275,6 +327,24 @@
         } finally {
             reviewButton.disabled = false;
         }
+    });
+
+    bulkStart?.addEventListener('click', () => {
+        if (bulkDialog && !bulkDialog.open) bulkDialog.showModal();
+    });
+
+    bulkCancel?.addEventListener('click', () => bulkDialog?.close());
+
+    bulkConfirm?.addEventListener('click', () => {
+        const firstMigrationButton = document.querySelector('[data-migration-complete]');
+        if (!firstMigrationButton) {
+            bulkDialog?.close();
+            message('There are no remaining accounts to migrate.', true);
+            return;
+        }
+        bulkMigrationActive = true;
+        bulkDialog?.close();
+        prepareMigration(firstMigrationButton);
     });
 
     finalResultAction?.addEventListener('click', () => {
@@ -407,6 +477,7 @@
                 .some((step) => Number(step.dataset.domainStep) > currentIndex);
             trackOperation(result.operation_id, false, hasNextDomain);
         } catch (error) {
+            bulkMigrationActive = false;
             message(error.message, true);
         } finally {
             submitting = false;
