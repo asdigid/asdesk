@@ -325,7 +325,10 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id, expor
     # After publication, retain the verified artifacts even if the final SQL
     # connection fails. The row remains unavailable to Restore Backup unless
     # the update committed.
-    require(sql(f"""UPDATE account_operations SET status='succeeded', stage='complete',
+    backup_storage = json.dumps({'archive_path': str(target), 'storage': 'user_manual'})
+    require(sql(f"""UPDATE account_operations SET payload=JSON_SET(COALESCE(payload, JSON_OBJECT()),
+        '$.backup_storage', JSON_EXTRACT({sql_value(backup_storage)}, '$')),
+        status='succeeded', stage='complete',
         message='Verified ASDIG migration backup registered. Review before restoring.',
         finished_at=NOW(), updated_at=NOW() WHERE id={operation} AND status='failed';
         SELECT ROW_COUNT();""") == '1', 'Backup files were staged but registration did not finish.')
