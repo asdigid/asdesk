@@ -24,8 +24,11 @@
     let activeReviewId = null;
     let activeMigrationButton = null;
     let submitting = false;
-    const totalMigrationAccounts = document.querySelectorAll('[data-migration-complete]').length;
-    const completedMigrationAccounts = [];
+    const totalMigrationAccounts = Number(document.getElementById('migration-step-5')?.dataset.migrationAccountTotal)
+        || document.querySelectorAll('[data-migration-complete], [data-migration-account-completed]').length;
+    const completedMigrationAccounts = [...document.querySelectorAll('[data-migration-account-completed]')]
+        .map((account) => account.dataset.accountName)
+        .filter((accountName) => typeof accountName === 'string' && accountName !== '');
 
     function message(text, error = false) {
         status.textContent = text;
@@ -104,6 +107,25 @@
         return url;
     }
 
+    async function persistCompletedMigration(button) {
+        const url = localUrl(button.dataset.completeUrl, /^\/admin\/migration\/asdesk\/backups\/[1-9][0-9]*\/complete-account$/);
+        const token = button.dataset.csrf;
+        const response = await fetch(url.href, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                ...(token ? { 'X-CSRF-TOKEN': token } : {}),
+            },
+            body: JSON.stringify({ job: button.dataset.job }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.completed !== true) {
+            throw new Error(result.message || 'The completion state could not be saved.');
+        }
+    }
+
     async function loadReport(reviewId) {
         activeReviewId = reviewId;
         const url = localUrl(activeReportUrl, /^\/admin\/restore-backup$/);
@@ -167,7 +189,13 @@
             },
             onClose: async (operation) => {
                 if (operation?.completed && !operation.failed && !operation.attention && !review && !hasNextDomain) {
-                    showCompletedMigration();
+                    try {
+                        await persistCompletedMigration(activeMigrationButton);
+                        showCompletedMigration();
+                    } catch (error) {
+                        if (!dialog.open) dialog.showModal();
+                        message(`The account copy completed, but its completion state could not be saved. ${error.message}`, true);
+                    }
                     return;
                 }
                 if (!dialog.open) dialog.showModal();

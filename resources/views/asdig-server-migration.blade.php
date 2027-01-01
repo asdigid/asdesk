@@ -9,7 +9,7 @@
             <p class="text-sm text-slate-600">Move hosting accounts from a source server to this server.</p>
         </header>
 
-        <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">Step 1 of 4 · Connect source</p>
+        <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">{{ $migrationFullyCompleted ? 'Migration complete' : 'Step 1 of 4 · Connect source' }}</p>
 
         <div class="space-y-3">
             <details data-migration-step data-step-number="1" data-step-label="Connect source" open class="rounded-xl border border-blue-300 bg-white p-5">
@@ -330,7 +330,7 @@
                 </div>
             </details>
 
-            <details id="migration-step-5" data-migration-step data-step-number="4" data-step-enabled="{{ $restoreImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Complete migration" class="rounded-xl border border-slate-200 bg-white p-5" @if ($restoreImports->isNotEmpty()) open @endif>
+            <details id="migration-step-5" data-migration-step data-step-number="4" data-step-enabled="{{ $completableMigrationImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Complete migration" data-migration-account-total="{{ $completableMigrationImports->count() }}" class="rounded-xl border border-slate-200 bg-white p-5" @if ($completableMigrationImports->isNotEmpty() && ! $migrationFullyCompleted) open @endif>
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
                     <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Complete migration
                     <span class="ml-2 text-xs font-normal text-slate-500">Choose what to copy from each verified backup to this server.</span>
@@ -362,8 +362,10 @@
                                             <td class="p-3">#{{ data_get($stagedImport->payload, 'asdig_migration.source_operation_id') }}</td>
                                             <td class="p-3">#{{ $stagedImport->id }} · Ready to complete</td>
                                             <td class="p-3">
-                                                @if ($destinationAccount)
-                                                    <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedImport->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-account-name="{{ $stagedImport->account_username }}" data-backup-id="{{ $stagedImport->id }}" data-csrf="{{ csrf_token() }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Complete migration</button>
+                                                @if ($destinationAccount && filled(data_get($stagedImport->payload, 'asdig_migration.completed_at')))
+                                                    <span data-migration-account-completed data-account-name="{{ $stagedImport->account_username }}" class="inline-flex cursor-default rounded-lg bg-emerald-100 px-3 py-2 font-semibold text-emerald-800">Migration completed</span>
+                                                @elseif ($destinationAccount)
+                                                    <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedImport->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-complete-url="{{ route('admin.asdig-server-migration.backups.complete-account', ['backup' => $stagedImport->id], absolute: false) }}" data-job="{{ $job }}" data-account-name="{{ $stagedImport->account_username }}" data-backup-id="{{ $stagedImport->id }}" data-csrf="{{ csrf_token() }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Complete migration</button>
                                                 @else
                                                     <span class="text-amber-800">Destination account unavailable</span>
                                                 @endif
@@ -419,16 +421,25 @@
             </details>
         </div>
 
-        <section id="migration-results" hidden aria-labelledby="migration-results-title" class="space-y-3">
+        <section id="migration-results" @unless ($migrationFullyCompleted) hidden @endunless aria-labelledby="migration-results-title" class="space-y-3">
             <h2 id="migration-results-title" class="text-lg font-semibold">Completed migration accounts</h2>
-            <div id="migration-account-result-cards" class="space-y-3"></div>
-            <section id="migration-final-result" hidden aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
+            <div id="migration-account-result-cards" class="space-y-3">
+                @if ($migrationFullyCompleted)
+                    @foreach ($completedMigrationImports as $completedMigrationImport)
+                        <article class="rounded-xl border border-emerald-200 bg-white p-4">
+                            <h3 class="font-semibold text-emerald-800">{{ $completedMigrationImport->account_username }} · Complete</h3>
+                            <p class="mt-1 text-sm text-slate-600">The selected account content was copied successfully.</p>
+                        </article>
+                    @endforeach
+                @endif
+            </div>
+            <section id="migration-final-result" @unless ($migrationFullyCompleted) hidden @endunless aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
                 <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <h2 id="migration-final-result-title" class="text-lg font-semibold">Migration complete</h2>
-                        <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800"></p>
+                        <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800">{{ $completedMigrationImports->count() }} of {{ $completableMigrationImports->count() }} accounts and their selected domains were copied successfully.</p>
                     </div>
-                    <button id="migration-final-result-action" type="button" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"></button>
+                    <button id="migration-final-result-action" type="button" data-result-action="another" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Run another migration</button>
                 </div>
             </section>
         </section>

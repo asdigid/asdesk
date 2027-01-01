@@ -29,4 +29,6 @@ Route::prefix('admin/migration/asdesk')->name('admin.asdig-server-migration.')
             ->middleware('throttle:5,1,asdig-server-migration:')->name('preflight');
         Route::post('stage', [AsdigServerMigrationController::class, 'stage'])
             ->middleware('throttle:5,1,asdig-server-migration:')->name('stage');
+        Route::post('backups/{backup}/complete-account', [AsdigServerMigrationController::class, 'completeAccount'])
+            ->whereNumber('backup')->middleware('throttle:10,1,asdig-server-migration-complete:')->name('backups.complete-account');
     });

@@ -100,11 +100,18 @@ class AsdigServerMigrationController extends Controller
                 ->latest('id')
                 ->get()
             : collect();
-
         $accounts = HostingAccount::query()
             ->whereIn('status', self::ELIGIBLE_STATUSES)
             ->orderBy('username')
             ->get(['id', 'username', 'primary_domain', 'php_version']);
+        $completableMigrationImports = $restoreImports->filter(
+            fn (AccountOperation $operation): bool => $accounts->firstWhere('id', $operation->hosting_account_id) !== null
+        )->values();
+        $completedMigrationImports = $completableMigrationImports->filter(
+            fn (AccountOperation $operation): bool => filled(data_get($operation->payload, 'asdig_migration.completed_at'))
+        )->values();
+        $migrationFullyCompleted = $completableMigrationImports->isNotEmpty()
+            && $completedMigrationImports->count() === $completableMigrationImports->count();
 
         return response()->view('asdig-server-migration', [
             'accounts' => $accounts,
@@ -115,7 +122,48 @@ class AsdigServerMigrationController extends Controller
             'historyRuns' => $historyRuns,
             'historyBackupIds' => $historyBackupIds,
             'restoreImports' => $restoreImports,
+            'completableMigrationImports' => $completableMigrationImports,
+            'completedMigrationImports' => $completedMigrationImports,
+            'migrationFullyCompleted' => $migrationFullyCompleted,
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function completeAccount(Request $request, AccountOperation $backup): JsonResponse
+    {
+        $input = $request->validate([
+            'job' => ['required', 'string', 'regex:'.self::JOB_PATTERN],
+        ]);
+        $run = AsdigMigrationRun::query()
+            ->where('created_by', $request->user()->id)
+            ->where('job_token', $input['job'])
+            ->firstOrFail();
+        $backupIds = collect($run->latest_status['accounts'] ?? [])
+            ->pluck('destination_backup_id')
+            ->filter(fn ($id): bool => is_numeric($id))
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        abort_unless(
+            in_array($backup->id, $backupIds, true)
+                && $backup->action === 'backup'
+                && $backup->status === 'succeeded'
+                && $backup->hosting_account_id !== null
+                && is_numeric(data_get($backup->payload, 'asdig_migration.source_operation_id')),
+            404
+        );
+
+        $completedAt = DB::transaction(function () use ($backup, $request): string {
+            $lockedBackup = AccountOperation::query()->lockForUpdate()->findOrFail($backup->id);
+            $payload = $lockedBackup->payload ?? [];
+            $payload['asdig_migration']['completed_at'] ??= now()->toIso8601String();
+            $payload['asdig_migration']['completed_by'] ??= $request->user()->id;
+            $lockedBackup->payload = $payload;
+            $lockedBackup->save();
+
+            return $payload['asdig_migration']['completed_at'];
+        });
+
+        return response()->json(['completed' => true, 'completed_at' => $completedAt]);
     }
 
     public function preflight(Request $request, ServerToolsController $worker): RedirectResponse
