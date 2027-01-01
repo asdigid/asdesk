@@ -6,3 +6,7 @@
 
 .asdig-creation-dialog[data-domain-compact=true] .asdig-creation-message{font-size:14px;line-height:20px;margin:14px 0 18px}.asdig-creation-dialog[data-domain-compact=true] .asdig-creation-actions{margin-left:auto}.asdig-creation-dialog[data-domain-compact=true] .asdig-creation-fill{background:var(--color-primary)}
 .asdig-creation-log{margin:16px 0;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-subtle)}.asdig-creation-log summary{padding:10px 12px;color:var(--color-text);font-weight:600;cursor:pointer}.asdig-creation-log pre{max-height:220px;overflow:auto;margin:0;padding:12px;border-top:1px solid var(--color-border);font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--color-text-secondary)}
+.asdig-creation-track{position:relative;border:1px solid var(--color-border)}
+.asdig-creation-track[data-progress-state=running][aria-valuenow="0"] .asdig-creation-fill{width:30%!important;animation:asdig-progress-indeterminate 1.2s ease-in-out infinite}
+@keyframes asdig-progress-indeterminate{from{transform:translateX(-110%)}to{transform:translateX(350%)}}
+@media(prefers-reduced-motion:reduce){.asdig-creation-track[data-progress-state=running][aria-valuenow="0"] .asdig-creation-fill{animation:none;transform:none}}
