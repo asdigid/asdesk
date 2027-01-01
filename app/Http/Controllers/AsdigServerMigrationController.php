@@ -548,23 +548,33 @@ class AsdigServerMigrationController extends Controller
     public function migrationStatus(Request $request, ServerToolsController $worker, string $job): JsonResponse
     {
         abort_unless(preg_match(self::JOB_PATTERN, $job) === 1, 404);
-        $result = $worker->manageServerMigration($request, ['operation' => 'migration-status', 'job' => $job]);
-        if (! is_string($result['state'] ?? null)) {
-            throw ValidationException::withMessages(['job' => $result['message'] ?? 'Migration job status is unavailable.']);
-        }
-
-        AsdigMigrationRun::query()
+        $migrationRun = AsdigMigrationRun::query()
             ->where('created_by', $request->user()->id)
             ->where('job_token', $job)
-            ->first()
-            ?->forceFill([
+            ->first();
+        abort_unless($migrationRun, 404);
+
+        $result = $worker->manageServerMigration($request, ['operation' => 'migration-status', 'job' => $job]);
+        if (! is_string($result['state'] ?? null)) {
+            $result = $migrationRun->latest_status;
+            if (! is_array($result) || ! is_string($result['state'] ?? null)) {
+                return response()->json([
+                    'message' => 'Migration status is temporarily unavailable. The job may still be running.',
+                ], 503)->header('Cache-Control', 'no-store, private');
+            }
+
+            $result['status_refresh_warning'] = 'Showing the last known progress while the migration worker reconnects.';
+        }
+
+        if (! isset($result['status_refresh_warning'])) {
+            $migrationRun->forceFill([
                 'state' => $result['state'],
                 'phase' => $result['phase'] ?? null,
                 'message' => $result['message'] ?? null,
                 'latest_status' => $result,
                 'finished_at' => in_array($result['state'], ['complete', 'failed'], true) ? now() : null,
-            ])
-            ?->save();
+            ])->save();
+        }
 
         return response()->json(['data' => $result])->header('Cache-Control', 'no-store, private');
     }

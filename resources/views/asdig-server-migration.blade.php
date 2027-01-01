@@ -1588,6 +1588,12 @@
                     ? 'Fresh backups are staged. Continue to Step 4 to review them.'
                     : data.message || `Migration ${data.state}.`;
                 jobProgress.append(message);
+                if (data.status_refresh_warning) {
+                    const warning = document.createElement('p');
+                    warning.className = 'mt-1 text-xs';
+                    warning.textContent = data.status_refresh_warning;
+                    jobProgress.append(warning);
+                }
                 const failed = data.state === 'failed';
                 jobProgress.className = failed
                     ? 'mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800'
