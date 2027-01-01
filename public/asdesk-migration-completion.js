@@ -6,6 +6,13 @@
     const status = document.getElementById('migration-complete-status');
     const close = document.getElementById('migration-complete-close');
     const reviewButton = document.getElementById('migration-complete-review');
+    const clearResultDialog = document.getElementById('migration-clear-result-dialog');
+    const clearResultCancel = document.getElementById('migration-clear-result-cancel');
+    const clearResultConfirm = document.getElementById('migration-clear-result-confirm');
+    const finalResult = document.getElementById('migration-final-result');
+    const finalResultTitle = document.getElementById('migration-final-result-title');
+    const finalResultMessage = document.getElementById('migration-final-result-message');
+    const finalResultAction = document.getElementById('migration-final-result-action');
     if (!dialog || !content || !status || !close || !window.HTMLDialogElement) return;
 
     let activeReportUrl = '';
@@ -18,6 +25,48 @@
         status.className = error
             ? 'border-b border-red-200 bg-red-50 p-5 text-sm text-red-800'
             : 'border-b border-slate-200 bg-slate-50 p-5 text-sm text-slate-600';
+    }
+
+    function showCompletedMigration() {
+        if (!finalResult || !activeMigrationButton) return;
+        const completedAccount = activeMigrationButton.dataset.accountName || 'Account';
+        const actionCell = activeMigrationButton.closest('td');
+        activeMigrationButton.remove();
+        activeMigrationButton = null;
+        if (actionCell) {
+            const completedLabel = document.createElement('span');
+            completedLabel.className = 'inline-flex rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800';
+            completedLabel.textContent = 'Complete';
+            actionCell.append(completedLabel);
+        }
+
+        const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length;
+        finalResultTitle.textContent = remainingAccounts > 0 ? 'Account migration complete' : 'Migration complete';
+        finalResultMessage.textContent = remainingAccounts > 0
+            ? `${completedAccount} and its selected domains were copied successfully. ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remain to complete.`
+            : `${completedAccount} and all selected domains were copied successfully.`;
+        finalResultAction.textContent = remainingAccounts > 0 ? 'Continue with next account' : 'Run another migration';
+        finalResultAction.dataset.resultAction = remainingAccounts > 0 ? 'continue' : 'another';
+        finalResult.hidden = false;
+        const completionStep = document.getElementById('migration-step-5');
+        if (completionStep) {
+            completionStep.open = false;
+            completionStep.classList.remove('border-blue-300');
+            completionStep.classList.add('border-slate-200');
+        }
+        document.querySelector('[data-migration-current-step]').textContent = remainingAccounts > 0
+            ? 'Migration result · Continue with remaining accounts'
+            : 'Migration complete';
+        finalResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function updateRestoreSubmit(form) {
+        const button = form.querySelector('[data-restore-submit]');
+        const hasSelection = [...form.querySelectorAll('input[type="checkbox"]')].some((input) =>
+            input.checked && !input.matches('[data-restore-select-all], [name="acknowledge"], [name="replace_credentials"]'))
+            || [...form.querySelectorAll('[data-restore-database-suffix]')].some((input) =>
+                input.value.trim() !== '' && !input.disabled && input.checkValidity());
+        if (button) button.disabled = submitting || !form.checkValidity() || !hasSelection;
     }
 
     function localUrl(value, pathname) {
@@ -48,6 +97,7 @@
             throw new Error('The backup check has not produced a review yet. Check its progress before retrying.');
         }
         content.replaceChildren(report);
+        content.querySelectorAll('[data-restore-action]').forEach(updateRestoreSubmit);
         message('Choose what to copy to this server, then confirm the selected items.');
     }
 
@@ -58,6 +108,7 @@
         }
         if (dialog.open) dialog.close();
         window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
+            dialogMaxWidth: '60rem',
             completionActionLabel: review ? 'Choose what to copy' : (operation) =>
                 operation?.completed && !operation.failed && !operation.attention
                     ? (hasNextDomain ? 'Continue' : 'Finish / Close')
@@ -68,7 +119,7 @@
                     : null,
             onClose: async (operation) => {
                 if (operation?.completed && !operation.failed && !operation.attention && !review && !hasNextDomain) {
-                    message('All domain copies are complete.');
+                    showCompletedMigration();
                     return;
                 }
                 if (!dialog.open) dialog.showModal();
@@ -148,6 +199,18 @@
         }
     });
 
+    finalResultAction?.addEventListener('click', () => {
+        if (finalResultAction.dataset.resultAction === 'continue') {
+            const step = document.getElementById('migration-step-5');
+            if (step) {
+                step.open = true;
+                step.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            return;
+        }
+        if (clearResultDialog && !clearResultDialog.open) clearResultDialog.showModal();
+    });
+
     content.addEventListener('click', (event) => {
         const step = event.target.closest?.('[data-domain-step]');
         if (!step || step.disabled) return;
@@ -169,6 +232,8 @@
     content.addEventListener('change', (event) => {
         const target = event.target;
         if (!(target instanceof HTMLInputElement)) return;
+        const form = target.closest('[data-restore-action]');
+        if (form) updateRestoreSubmit(form);
         const selectAll = target.closest('[data-restore-select-all]');
         if (selectAll) {
             const type = selectAll.dataset.restoreSelectAll;
@@ -180,6 +245,7 @@
                     if (suffix) suffix.disabled = choice.checked;
                 }
             }
+            if (form) updateRestoreSubmit(form);
             return;
         }
         if (target.matches('[data-restore-database-as-is]')) {
@@ -198,14 +264,20 @@
         }
     });
 
+    content.addEventListener('input', (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        const form = target.closest('[data-restore-action]');
+        if (form) updateRestoreSubmit(form);
+    });
+
     content.addEventListener('submit', async (event) => {
         const form = event.target.closest?.('[data-restore-action]');
         if (!form) return;
         event.preventDefault();
         if (submitting || !form.reportValidity()) return;
         submitting = true;
-        const buttons = [...form.querySelectorAll('button')];
-        buttons.forEach((button) => { button.disabled = true; });
+        updateRestoreSubmit(form);
         message('Queuing the selected copy operation…');
         try {
             const url = localUrl(form.action, /^\/admin\/restore-backup\/[1-9][0-9]*\/(?:files|database|mailbox|components)$/);
@@ -226,17 +298,26 @@
             const currentIndex = Number(panel?.dataset.domainPanel);
             const stepper = panel?.closest('[data-domain-stepper]');
             const hasNextDomain = [...(stepper?.querySelectorAll('[data-domain-step]') || [])]
-                .some((step) => Number(step.dataset.domainStep) > currentIndex && step.dataset.domainStatus !== 'completed');
+                .some((step) => Number(step.dataset.domainStep) > currentIndex);
             trackOperation(result.operation_id, false, hasNextDomain);
         } catch (error) {
             message(error.message, true);
         } finally {
             submitting = false;
-            buttons.forEach((button) => { button.disabled = false; });
+            updateRestoreSubmit(form);
         }
     });
 
     close.addEventListener('click', () => {
         if (!submitting) dialog.close();
+    });
+
+    clearResultCancel?.addEventListener('click', () => clearResultDialog.close());
+    clearResultConfirm?.addEventListener('click', () => {
+        const url = new URL(location.href);
+        url.searchParams.delete('job');
+        url.searchParams.set('new_migration', '1');
+        url.hash = 'migration-step-1';
+        location.assign(url.href);
     });
 })();

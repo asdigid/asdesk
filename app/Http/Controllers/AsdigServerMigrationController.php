@@ -41,8 +41,10 @@ class AsdigServerMigrationController extends Controller
         $input = $request->validate([
             'job' => ['nullable', 'string', 'regex:'.self::JOB_PATTERN],
             'connection' => ['nullable', 'integer'],
+            'new_migration' => ['sometimes', 'boolean'],
         ]);
-        $job = $input['job'] ?? null;
+        $newMigration = $request->boolean('new_migration');
+        $job = $newMigration ? null : ($input['job'] ?? null);
         $status = $job ? $worker->manageServerMigration($request, ['operation' => 'status', 'job' => $job]) : null;
         $savedConnections = AsdigMigrationConnection::query()
             ->where('created_by', $request->user()->id)
@@ -59,7 +61,7 @@ class AsdigServerMigrationController extends Controller
                 ->limit(20)
                 ->get()
             : collect();
-        if (! $job && $selectedConnection && $historyRuns->isNotEmpty()) {
+        if (! $newMigration && ! $job && $selectedConnection && $historyRuns->isNotEmpty()) {
             $job = $historyRuns->first()->job_token;
             $status = $worker->manageServerMigration($request, ['operation' => 'status', 'job' => $job]);
         }
@@ -87,13 +89,6 @@ class AsdigServerMigrationController extends Controller
             ->values()
             ->all();
 
-        $imports = AccountOperation::query()
-            ->where('action', 'backup')
-            ->whereNotNull('payload->asdig_migration->source_operation_id')
-            ->latest('id')
-            ->simplePaginate(20)
-            ->appends(array_filter(['job' => $job]));
-
         $restoreImports = $job
             ? AccountOperation::query()
                 ->where('action', 'backup')
@@ -111,25 +106,10 @@ class AsdigServerMigrationController extends Controller
             ->orderBy('username')
             ->get(['id', 'username', 'primary_domain', 'php_version']);
 
-        $stagedBackup = null;
-        if (($status['state'] ?? null) === 'complete' && ($status['phase'] ?? null) === 'stage') {
-            $stagedBackup = AccountOperation::query()
-                ->where('action', 'backup')
-                ->where('status', 'succeeded')
-                ->where('hosting_account_id', $status['report']['destination_account_id'])
-                ->where('payload->asdig_migration->sha256', $status['sha256'])
-                ->where(fn ($query) => $query->whereNull('payload->backup_deletion->local_deleted')->orWhere('payload->backup_deletion->local_deleted', false))
-                ->where(fn ($query) => $query->whereNull('payload->backup_deletion->pending_operation_id')->orWhere('payload->backup_deletion->pending_operation_id', 0))
-                ->find($status['report']['destination_backup_id']);
-        }
-
         return response()->view('asdig-server-migration', [
             'accounts' => $accounts,
-            'imports' => $imports,
             'migrationPackages' => HostingPackage::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'job' => $job,
-            'status' => $status,
-            'stagedBackup' => $stagedBackup,
             'savedConnections' => $savedConnections,
             'selectedConnection' => $selectedConnection,
             'historyRuns' => $historyRuns,

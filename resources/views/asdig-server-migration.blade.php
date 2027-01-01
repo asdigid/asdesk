@@ -11,6 +11,16 @@
 
         <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">Step 1 of 4 · Connect source</p>
 
+        <section id="migration-final-result" hidden aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h2 id="migration-final-result-title" class="text-lg font-semibold">Migration complete</h2>
+                    <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800"></p>
+                </div>
+                <button id="migration-final-result-action" type="button" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"></button>
+            </div>
+        </section>
+
         <div class="space-y-3">
             <details data-migration-step data-step-number="1" data-step-label="Connect source" open class="rounded-xl border border-blue-300 bg-white p-5">
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -392,120 +402,22 @@
                         </div>
                     </div>
                 </dialog>
+                <dialog id="migration-clear-result-dialog" aria-labelledby="migration-clear-result-title" class="m-auto w-[min(94vw,36rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
+                    <div class="border-b border-slate-200 px-6 py-5">
+                        <h2 id="migration-clear-result-title" class="text-lg font-semibold">Run another migration?</h2>
+                    </div>
+                    <div class="px-6 py-5">
+                        <p class="text-sm leading-6 text-slate-600">This clears the completed result from the current view. Your migration history and staged backups will be kept.</p>
+                    </div>
+                    <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                        <button type="button" id="migration-clear-result-cancel" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
+                        <button type="button" id="migration-clear-result-confirm" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Clear result and run another migration</button>
+                    </div>
+                </dialog>
             </details>
         </div>
 
-        @php($control = 'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm')
-        @php($state = $status['state'] ?? null)
-        @php($phase = $status['phase'] ?? null)
 
-        @if ($errors->any())
-            <ul role="alert" class="space-y-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        <details data-manual-backup-import class="rounded-xl border border-slate-200 bg-white p-5" @if (is_array($status['report'] ?? null) || $errors->any()) open @endif>
-            <summary class="cursor-pointer text-lg font-semibold">Manual backup import <span class="ml-2 text-sm font-normal text-slate-500">Available now</span></summary>
-            <p class="mt-3 text-sm text-slate-600">Use the existing backup-based path when you already transferred an account archive to this server.</p>
-            <section class="mt-4 rounded-lg border border-slate-200 p-4">
-                <h2 class="mb-3 text-base font-semibold">Check a transferred backup</h2>
-                <p class="mb-4 text-sm text-slate-600">On the source server, run <code>asdig-server-migration source BACKUP_ID</code> for a completed account backup. Transfer the archive over SSH into <code>/var/lib/asdesk-migration-inbox/</code> on this server. Set its owner to root and its mode to <code>0600</code>.</p>
-                <form method="post" action="{{ route('admin.asdig-server-migration.preflight', absolute: false) }}" class="space-y-4">
-                    @csrf
-                    <div class="grid gap-3 lg:grid-cols-3">
-                        <label class="block text-sm">Destination account
-                            <select name="account" required class="{{ $control }}">
-                                <option value="">Select an account</option>
-                                @foreach ($accounts as $account)
-                                    <option value="{{ $account->id }}" @selected((string) old('account') === (string) $account->id)>{{ $account->username }} · {{ $account->primary_domain }} · PHP {{ $account->php_version }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                        <label class="block text-sm">Archive filename
-                            <input name="archive" required maxlength="255" value="{{ old('archive') }}" placeholder="123.tar.gz" class="{{ $control }}">
-                        </label>
-                        <label class="block text-sm">Source SHA-256
-                            <input name="sha256" required minlength="64" maxlength="64" pattern="[a-fA-F0-9]{64}" value="{{ old('sha256') }}" autocomplete="off" spellcheck="false" class="{{ $control }} font-mono">
-                        </label>
-                    </div>
-                    <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Run Preflight</button>
-                </form>
-            </section>
-
-            @if ($job)
-                <section class="mt-4 rounded-lg border border-slate-200 p-4">
-                    <h2 class="mb-3 text-base font-semibold">Backup import status</h2>
-                    @if (in_array($state, ['queued', 'running'], true))
-                        <p role="status" class="text-sm">{{ $phase === 'stage' ? 'Backup staging' : 'Preflight' }} {{ $state === 'queued' ? 'queued' : 'running' }}. Large archives can take time to verify.</p>
-                        <a class="mt-3 inline-block text-sm font-medium text-blue-700" href="{{ route('admin.asdig-server-migration.index', ['job' => $job], absolute: false) }}">Refresh Status</a>
-                    @elseif ($state === 'complete' && $phase === 'preflight')
-                        <p role="status" class="text-sm text-emerald-700">Checksum verified. The destination username, primary domain, and PHP version match.</p>
-                        <p class="mt-2 text-sm font-medium">{{ $status['report']['account'] }} · {{ $status['report']['domain'] }} · PHP {{ $status['report']['php_version'] }} · Source backup #{{ $status['report']['source_backup_id'] }}</p>
-                        <details class="mt-3 text-sm">
-                            <summary class="cursor-pointer font-medium">Archive components ({{ count($status['report']['components']) }})</summary>
-                            <ul class="mt-2 list-disc space-y-1 pl-5">
-                                @foreach ($status['report']['components'] as $component)
-                                    <li class="break-all">{{ $component }}</li>
-                                @endforeach
-                            </ul>
-                        </details>
-                        <form method="post" action="{{ route('admin.asdig-server-migration.stage', absolute: false) }}" class="mt-4 space-y-3">
-                            @csrf
-                            <input type="hidden" name="preflight" value="{{ $job }}">
-                            <label class="flex items-start gap-2 text-sm">
-                                <input type="checkbox" name="confirmation" value="1" required class="mt-1">
-                                Register this archive as a local backup for the destination account.
-                            </label>
-                            <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Stage Backup</button>
-                        </form>
-                    @elseif ($state === 'complete' && $phase === 'complete')
-                        <p role="status" class="text-sm text-emerald-700">Migration complete. {{ collect($status['accounts'] ?? [])->where('state', 'staged')->count() }} account backups are staged. Review them in Step 4 below.</p>
-                    @elseif ($state === 'complete' && $stagedBackup)
-                        <p role="status" class="text-sm text-emerald-700">Backup #{{ $stagedBackup->id }} is staged and ready to complete.</p>
-                        <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedBackup->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-account-name="{{ $stagedBackup->account_username }}" data-backup-id="{{ $stagedBackup->id }}" data-csrf="{{ csrf_token() }}" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Complete migration</button>
-                        <p class="mt-2 text-sm text-slate-600">Review what to copy to this server. DNS changes are handled separately.</p>
-                    @elseif ($state === 'complete')
-                        <p class="text-sm text-amber-800">The staged backup is no longer available to complete this migration.</p>
-                    @else
-                        <p role="alert" class="text-sm text-red-700">{{ $status['message'] ?? 'Migration status is unavailable. Refresh this page to retry.' }}</p>
-                    @endif
-                </section>
-            @endif
-
-            <section class="mt-4">
-                <h2 class="mb-3 text-base font-semibold">Imported backups</h2>
-                <div class="overflow-x-auto rounded-lg border border-slate-200">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-50"><tr class="border-b border-slate-200 text-slate-600">
-                            <th class="p-2">Account</th><th class="p-2">Source backup</th><th class="p-2">Destination backup</th><th class="p-2">Status</th><th class="p-2">Action</th>
-                        </tr></thead>
-                        <tbody>
-                            @forelse ($imports as $import)
-                                <tr class="border-b border-slate-100">
-                                    <td class="p-2">{{ $import->account_username }}</td>
-                                    <td class="p-2">#{{ data_get($import->payload, 'asdig_migration.source_operation_id') }}</td>
-                                    <td class="p-2">#{{ $import->id }}</td>
-                                    <td class="p-2">{{ ucfirst($import->status) }}</td>
-                                    <td class="p-2">
-                                        @if ($import->status === 'succeeded' && $import->hosting_account_id && ! data_get($import->payload, 'backup_deletion.local_deleted') && ! data_get($import->payload, 'backup_deletion.pending_operation_id'))
-                                            <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $import->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-account-name="{{ $import->account_username }}" data-backup-id="{{ $import->id }}" data-csrf="{{ csrf_token() }}" class="font-medium text-blue-700 underline underline-offset-2">Complete migration</button>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="5" class="p-3 text-slate-600">No migration backups have been staged.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-                @if ($imports->hasPages())
-                    <div class="mt-4">{{ $imports->links() }}</div>
-                @endif
-            </section>
-        </details>
     </div>
 @endsection
 
@@ -795,15 +707,33 @@
 
             for (const run of history.runs) {
                 const row = document.createElement('tr');
-                row.className = 'align-top';
+                const accountCount = Number(run.account_count || 0);
+                const stagedCount = Number(run.staged_count || 0);
+                const partial = stagedCount > 0 && stagedCount < accountCount;
+                const failed = String(run.state || '').toLowerCase() === 'failed';
+                const complete = String(run.state || '').toLowerCase() === 'complete' && accountCount > 0 && stagedCount >= accountCount;
+                const tone = partial
+                    ? 'border-l-4 border-amber-400 bg-amber-50'
+                    : failed
+                        ? 'border-l-4 border-red-400 bg-red-50'
+                        : complete
+                            ? 'border-l-4 border-emerald-400 bg-emerald-50'
+                            : '';
+                row.className = `align-top ${tone}`;
                 const started = document.createElement('td');
                 started.className = 'whitespace-nowrap px-3 py-3 text-slate-700';
                 started.textContent = run.started_at ? new Date(run.started_at).toLocaleString() : 'Time unavailable';
                 const status = document.createElement('td');
                 status.className = 'px-3 py-3';
                 const statusLabel = document.createElement('span');
-                statusLabel.className = 'font-semibold text-slate-900';
-                statusLabel.textContent = String(run.state || 'unknown').toUpperCase();
+                statusLabel.className = partial
+                    ? 'font-semibold text-amber-800'
+                    : failed
+                        ? 'font-semibold text-red-800'
+                        : complete
+                            ? 'font-semibold text-emerald-800'
+                            : 'font-semibold text-slate-900';
+                statusLabel.textContent = partial ? 'PARTIAL' : String(run.state || 'unknown').toUpperCase();
                 const phase = document.createElement('p');
                 phase.className = 'mt-1 text-xs text-slate-500';
                 phase.textContent = String(run.phase || 'queued').replaceAll('_', ' ');
@@ -1233,7 +1163,6 @@
                 connectionStatus.className = 'text-sm font-medium text-emerald-700';
                 inventoryStatus.textContent = `${accounts.length} source account${accounts.length === 1 ? '' : 's'} fetched. Select accounts to continue.`;
                 const fetchStep = document.querySelector('[data-step-number="2"]');
-                document.querySelector('[data-manual-backup-import]')?.removeAttribute('open');
                 setMigrationStepEnabled(fetchStep, true);
                 fetchStep.open = true;
                 fetchStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
