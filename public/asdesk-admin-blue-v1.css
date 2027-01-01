@@ -192,3 +192,8 @@ body.asdig-admin-panel #main-content [data-admin-tool-actions] a {
     white-space: normal;
 }
 /* END ASDIG database tools responsive cards v2 */
+
+body.asdig-admin-panel dialog#migration-select-all-dialog[open] {
+    width: min(28rem, calc(100vw - 2rem)) !important;
+    max-width: min(28rem, calc(100vw - 2rem)) !important;
+}
