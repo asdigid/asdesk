@@ -32,15 +32,12 @@
     function showCompletedMigration() {
         if (!finalResult || !resultsSection || !accountResultCards || !activeMigrationButton) return;
         const completedAccount = activeMigrationButton.dataset.accountName || 'Account';
-        const actionCell = activeMigrationButton.closest('td');
-        activeMigrationButton.remove();
+        activeMigrationButton.removeAttribute('data-migration-complete');
+        activeMigrationButton.disabled = true;
+        activeMigrationButton.className = 'inline-flex cursor-default rounded-lg bg-emerald-100 px-3 py-2 font-semibold text-emerald-800';
+        activeMigrationButton.textContent = 'Migration completed';
+        activeMigrationButton.setAttribute('aria-label', `${completedAccount}: migration completed`);
         activeMigrationButton = null;
-        if (actionCell) {
-            const completedLabel = document.createElement('span');
-            completedLabel.className = 'inline-flex rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800';
-            completedLabel.textContent = 'Complete';
-            actionCell.append(completedLabel);
-        }
 
         const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length;
         const accountCard = document.createElement('article');
