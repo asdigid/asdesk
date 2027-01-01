@@ -409,7 +409,7 @@
                         <h2 id="migration-select-all-title" class="text-lg font-semibold">Select all copy options?</h2>
                     </div>
                     <div class="px-6 py-5">
-                        <p class="text-sm leading-6 text-slate-600">This selects every available website, domain, database, mailbox, access, and DNS copy option for this account. Credential replacement stays off. You will still review and confirm each copy step before it runs.</p>
+                        <p class="text-sm leading-6 text-slate-600">This selects every available website, domain, database, mailbox, access, and DNS option, plus replacing differing passwords and mail routing for this account. You will still review and confirm each copy step before it runs.</p>
                     </div>
                     <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
                         <button type="button" id="migration-select-all-cancel" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>

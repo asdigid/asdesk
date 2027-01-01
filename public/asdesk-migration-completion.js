@@ -308,7 +308,7 @@
     selectAllConfirm?.addEventListener('click', () => {
         for (const form of content.querySelectorAll('[data-restore-action]')) {
             for (const input of form.querySelectorAll('input[type="checkbox"]')) {
-                if (input.disabled || input.name === 'acknowledge' || input.name === 'replace_credentials') continue;
+                if (input.disabled || input.name === 'acknowledge') continue;
                 input.checked = true;
                 if (input.matches('[data-restore-database-as-is]')) {
                     const suffix = input.closest('div')?.querySelector('[data-restore-database-suffix]');
