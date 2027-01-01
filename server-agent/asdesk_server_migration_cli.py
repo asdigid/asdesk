@@ -272,22 +272,22 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id, expor
         SELECT LAST_INSERT_ID();"""))
     operations = STATE / 'operations'
     trusted(operations)
-    directory = operations / str(operation)
+    operation_directory = operations / str(operation)
     folder = export / 'user' / manifest['username'] / 'manual'
     target = folder / f'{operation}.tar.gz'
-    require(not directory.exists() and not target.exists(), 'The destination backup ID is already occupied.')
+    require(not operation_directory.exists() and not target.exists(), 'The destination backup ID is already occupied.')
     temporary = None
     created_directory = False
     published = False
     try:
         group = grp.getgrnam('asdesk').gr_gid
-        for directory in (export / 'user', export / 'user' / manifest['username'], folder):
-            if not directory.exists() and not directory.is_symlink():
-                directory.mkdir(mode=0o750)
-            trusted(directory)
-            os.chown(directory, 0, group)
-            os.chmod(directory, 0o750)
-            trusted(directory)
+        for folder_part in (export / 'user', export / 'user' / manifest['username'], folder):
+            if not folder_part.exists() and not folder_part.is_symlink():
+                folder_part.mkdir(mode=0o750)
+            trusted(folder_part)
+            os.chown(folder_part, 0, group)
+            os.chmod(folder_part, 0o750)
+            trusted(folder_part)
         descriptor, temporary = tempfile.mkstemp(dir=folder, prefix='.asdig-migration-')
         os.close(descriptor)
         normalized = rewrite_archive(archive, manifest, members, operation, temporary)
@@ -295,13 +295,13 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id, expor
             digest = hash_file(data)
             size = os.fstat(data.fileno()).st_size
             os.fsync(data.fileno())
-        directory.mkdir(mode=0o700)
+        operation_directory.mkdir(mode=0o700)
         created_directory = True
         username_value = manifest['username']
         receipt = {'bytes': size, 'sha256': digest,
                    'filename': f'{operation}.tar.gz',
                    'archive_path': str(target), 'storage': 'user_manual', 'manifest': normalized}
-        with (directory / 'backup-result.json').open('x') as stream:
+        with (operation_directory / 'backup-result.json').open('x') as stream:
             json.dump(receipt, stream)
             stream.flush()
             os.fsync(stream.fileno())
@@ -315,8 +315,8 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id, expor
         if published:
             target.unlink()
         if created_directory:
-            (directory / 'backup-result.json').unlink(missing_ok=True)
-            directory.rmdir()
+            (operation_directory / 'backup-result.json').unlink(missing_ok=True)
+            operation_directory.rmdir()
         raise
     finally:
         if temporary:
