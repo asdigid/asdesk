@@ -22,6 +22,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class AccountOperationController extends Controller
@@ -650,6 +651,7 @@ class AccountOperationController extends Controller
                 throw ValidationException::withMessages(['account' => 'This action is unavailable while the account is pending, provisioning, failed, or in an incompatible state.']);
             }
             if (($action === 'delete' || ($action === 'edit' && $current->reseller_id !== $changes['reseller_id']))
+                && Schema::hasTable('dedicated_hosting_ips')
                 && DB::table('dedicated_hosting_ips')->where('hosting_account_id', $current->id)->exists()) {
                 throw ValidationException::withMessages(['account' => 'Return this account to the shared IP before deleting it or changing its owner.']);
             }
