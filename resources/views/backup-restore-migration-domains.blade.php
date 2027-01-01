@@ -30,7 +30,7 @@
     @endphp
 
     <section data-domain-stepper class="space-y-4" aria-label="Domain copy steps">
-        <div class="grid gap-2 sm:grid-cols-2">
+        <div class="grid grid-cols-2 gap-1.5">
             @foreach ($domainSteps as $stepIndex => $step)
                 @php
                     $stepDomain = $step['domain'];
@@ -44,12 +44,12 @@
                         default => 'bg-blue-50 text-blue-800',
                     };
                 @endphp
-                <button type="button" data-domain-step="{{ $stepIndex }}" aria-controls="domain-panel-{{ $stepIndex }}"
+                <button type="button" data-domain-step="{{ $stepIndex }}" data-domain-status="{{ $stepStatus }}" aria-controls="domain-panel-{{ $stepIndex }}"
                     @if ($stepIndex === $activeDomainIndex) aria-current="step" @endif
                     @disabled($stepStatus === 'locked' || ($pendingOperation && $stepIndex !== $activeDomainIndex))
-                    class="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3 text-left hover:border-blue-400 disabled:cursor-not-allowed disabled:opacity-60 {{ $stepIndex === $activeDomainIndex ? 'border-blue-600 bg-blue-50' : '' }}">
-                    <span class="min-w-0"><span class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Step {{ $stepIndex + 1 }} · {{ $stepLabel }}</span><span class="mt-1 block truncate text-sm font-semibold text-slate-800">{{ $stepDomain['name'] }}</span></span>
-                    <span class="shrink-0 rounded-full px-2 py-1 text-xs font-medium {{ $stepStatusStyle }}">{{ $domainStepLabels[$stepStatus] }}</span>
+                    class="flex min-w-0 items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2 py-2 text-left hover:border-blue-400 disabled:cursor-not-allowed disabled:opacity-60 {{ $stepIndex === $activeDomainIndex ? 'border-blue-600 bg-blue-50' : '' }}">
+                    <span class="min-w-0 flex-1"><span class="block truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">Step {{ $stepIndex + 1 }} · {{ $stepLabel }}</span><span class="block truncate text-sm font-semibold text-slate-800">{{ $stepDomain['name'] }}</span></span>
+                    <span class="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium {{ $stepStatusStyle }}">{{ $domainStepLabels[$stepStatus] }}</span>
                 </button>
             @endforeach
         </div>
@@ -78,11 +78,11 @@
                 ->flatMap(fn ($operation) => array_keys(data_get($operation->payload, 'changes.databases', [])))
                 ->unique();
         @endphp
-        <article id="domain-panel-{{ $index }}" data-domain-panel="{{ $index }}" aria-labelledby="domain-step-label-{{ $index }}" @if ($index !== $activeDomainIndex) hidden @endif class="rounded-xl border border-slate-200 bg-white p-4">
+        <article id="domain-panel-{{ $index }}" data-domain-panel="{{ $index }}" aria-labelledby="domain-step-label-{{ $index }}" @if ($index !== $activeDomainIndex) hidden @endif class="space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <p id="domain-step-label-{{ $index }}" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Process {{ $index + 1 }} · {{ $isPrimary ? 'Primary domain' : ucfirst($restoreDomain['kind']) }}</p>
-                    <h4 class="mt-1 text-lg font-semibold">{{ $domainName }}</h4>
+                    <h4 class="mt-0.5 text-base font-semibold">{{ $domainName }}</h4>
                 </div>
                 @if ($pendingOperation)
                     <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800">Wait for operation #{{ $pendingOperation->id }}</span>

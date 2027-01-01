@@ -51,16 +51,26 @@
         message('Choose what to copy to this server, then confirm the selected items.');
     }
 
-    function trackOperation(operationId, review) {
+    function trackOperation(operationId, review, hasNextDomain = false) {
         if (typeof window.asdigCreationProgress !== 'function') {
             message('The progress interface did not load. Refresh Migration before continuing.', true);
             return;
         }
         if (dialog.open) dialog.close();
         window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
-            completionActionLabel: review ? 'Choose what to copy' : 'Return to Migration',
-            completionActionNote: 'The operation finished. Migration choices will reopen when you return.',
+            completionActionLabel: review ? 'Choose what to copy' : (operation) =>
+                operation?.completed && !operation.failed && !operation.attention
+                    ? (hasNextDomain ? 'Continue' : 'Finish / Close')
+                    : null,
+            completionActionNote: review ? 'The backup check finished. Choose what to copy.' : (operation) =>
+                operation?.completed && !operation.failed && !operation.attention
+                    ? (hasNextDomain ? 'The domain copy finished. Continue to the next domain.' : 'All domain copies are complete.')
+                    : null,
             onClose: async (operation) => {
+                if (operation?.completed && !operation.failed && !operation.attention && !review && !hasNextDomain) {
+                    message('All domain copies are complete.');
+                    return;
+                }
                 if (!dialog.open) dialog.showModal();
                 if (operation?.completed) {
                     try {
@@ -194,7 +204,12 @@
             if (!response.ok || !Number.isSafeInteger(result.operation_id) || result.operation_id < 1) {
                 throw new Error(Object.values(result.errors || {}).flat().join(' ') || result.message || 'The copy operation could not be queued.');
             }
-            trackOperation(result.operation_id, false);
+            const panel = form.closest('[data-domain-panel]');
+            const currentIndex = Number(panel?.dataset.domainPanel);
+            const stepper = panel?.closest('[data-domain-stepper]');
+            const hasNextDomain = [...(stepper?.querySelectorAll('[data-domain-step]') || [])]
+                .some((step) => Number(step.dataset.domainStep) > currentIndex && step.dataset.domainStatus !== 'completed');
+            trackOperation(result.operation_id, false, hasNextDomain);
         } catch (error) {
             message(error.message, true);
         } finally {
