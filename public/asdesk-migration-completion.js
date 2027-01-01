@@ -93,6 +93,29 @@
         resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    function showAccountCompletionChoice(accountName, nextMigrationButton) {
+        const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length;
+        const summary = document.createElement('p');
+        summary.className = 'text-sm leading-6 text-slate-600';
+        summary.textContent = `${accountName} is complete. ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remain.`;
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap gap-3';
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700';
+        closeButton.textContent = 'Close';
+        closeButton.addEventListener('click', () => dialog.close());
+        const continueButton = document.createElement('button');
+        continueButton.type = 'button';
+        continueButton.className = 'rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800';
+        continueButton.textContent = 'Continue to next migration';
+        continueButton.addEventListener('click', () => prepareMigration(nextMigrationButton));
+        actions.append(closeButton, continueButton);
+        content.replaceChildren(summary, actions);
+        message('This account migration completed successfully.');
+        if (!dialog.open) dialog.showModal();
+    }
+
     function updateRestoreSubmit(form) {
         const button = form.querySelector('[data-restore-submit]');
         const hasSelection = [...form.querySelectorAll('input[type="checkbox"]')].some((input) =>
@@ -217,6 +240,9 @@
             completionActionLabel: review ? 'Choose what to copy' : (operation) => {
                 if (!operation?.completed || operation.failed || operation.attention) return null;
                 if (hasNextDomain) return 'Continue';
+                if (!bulkMigrationActive && document.querySelectorAll('[data-migration-complete]').length > 1) {
+                    return 'Finish account';
+                }
                 return document.querySelectorAll('[data-migration-complete]').length > 1
                     ? 'Continue to next migration'
                     : 'Finish migration';
@@ -232,11 +258,16 @@
             onClose: async (operation) => {
                 if (operation?.completed && !operation.failed && !operation.attention && !review && !hasNextDomain) {
                     try {
+                        const completedAccount = activeMigrationButton?.dataset.accountName || 'Account';
                         await persistCompletedMigration(activeMigrationButton);
                         showCompletedMigration();
                         const nextMigrationButton = document.querySelector('[data-migration-complete]');
                         if (nextMigrationButton) {
-                            prepareMigration(nextMigrationButton);
+                            if (bulkMigrationActive) {
+                                prepareMigration(nextMigrationButton);
+                            } else {
+                                showAccountCompletionChoice(completedAccount, nextMigrationButton);
+                            }
                         }
                     } catch (error) {
                         bulkMigrationActive = false;
@@ -246,7 +277,7 @@
                     return;
                 }
                 if (!dialog.open) dialog.showModal();
-                if (operation?.completed) {
+                if (operation?.completed && !operation.failed && !operation.attention) {
                     try {
                         await loadReport(review ? operation.id : activeReviewId);
                         if (bulkMigrationActive) {
