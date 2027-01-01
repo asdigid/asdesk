@@ -223,8 +223,8 @@
     </div>
     @stack('scripts')
 <link rel="stylesheet" href="{{ asset('asdesk-account-workspace.css') }}?v={{ hash_file('sha256', public_path('asdesk-account-workspace.css')) }}">
-<link rel="stylesheet" href="{{ asset('asdesk-creation-flow.css') }}?v={{ hash_file('sha256', public_path('asdesk-creation-flow.css')) }}">
-<script src="{{ asset('asdesk-creation-flow.js') }}?v={{ hash_file('sha256', public_path('asdesk-creation-flow.js')) }}" defer></script>
+<link rel="stylesheet" href="{{ asset('asdesk-creation-flow.css') }}?v={{ hash_file('sha256', public_path('asdesk-creation-flow.css')) }}-account-progress-1">
+<script src="{{ asset('asdesk-creation-flow.js') }}?v={{ hash_file('sha256', public_path('asdesk-creation-flow.js')) }}-account-progress-1" defer></script>
 <script src="{{ asset('asdesk-password-fields.js') }}?v={{ hash_file('sha256', public_path('asdesk-password-fields.js')) }}" defer></script>
 <script src="{{ asset('asdesk-discard-confirm.js') }}?v=stacked-discard-3" defer></script>
 <script src="{{ asset('asdesk-content-loader.js') }}?v={{ hash_file('sha256', public_path('asdesk-content-loader.js')) }}" data-centered-tabs="{{ config('app.centered_tab_loader') ? 'true' : 'false' }}" defer></script>
