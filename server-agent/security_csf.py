@@ -145,7 +145,7 @@ def run_control(operation):
 
 def config_settings(raw):
     settings = {}
-    for key in ('TESTING', 'TCP_IN', 'TCP6_IN'):
+    for key in ('TESTING', 'TCP_IN', 'TCP6_IN', 'TCP_OUT', 'TCP6_OUT'):
         pattern = rf'(?m)^[ \t]*{key}[ \t]*=[ \t]*"([^"\r\n]*)"[ \t]*(?:#[^\r\n]*)?\r?$'
         matches = list(re.finditer(pattern, raw))
         if len(matches) != 1:
@@ -172,7 +172,8 @@ def add_tcp_ports(value):
 
     path, raw, settings = read_config()
     updated = raw
-    for key in sorted(('TCP_IN', 'TCP6_IN'), key=lambda key: settings[key].start(1), reverse=True):
+    port_settings = ('TCP_IN', 'TCP6_IN', 'TCP_OUT', 'TCP6_OUT')
+    for key in sorted(port_settings, key=lambda key: settings[key].start(1), reverse=True):
         match = settings[key]
         existing = match[1]
         present = {item.strip() for item in existing.split(',')}
@@ -182,10 +183,10 @@ def add_tcp_ports(value):
             replacement = existing + separator + ','.join(added)
             updated = updated[:match.start(1)] + replacement + updated[match.end(1):]
     if updated == raw:
-        return {'message': 'Those TCP ports are already present in both lists.'}
+        return {'message': 'Those TCP ports are already present in the inbound and outbound lists.'}
 
     backup_name = replace_config_file(path, raw.encode('utf-8'), updated.encode('utf-8'))
-    return {'message': f'TCP ports saved to csf.conf. Backup: {backup_name}.'}
+    return {'message': f'TCP ports saved to the inbound and outbound lists in csf.conf. Backup: {backup_name}.'}
 
 
 def editor_contents(path, missing_ok=False):

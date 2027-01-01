@@ -231,7 +231,7 @@ class SecurityCenterController extends Controller
         ], true)) {
             $ok = ($result['ok'] ?? false) === true;
             if ($ok && $input['operation'] === 'add-tcp-ports') {
-                Log::notice('CSF inbound ports saved.', ['administrator' => $request->user()->getAuthIdentifier()]);
+                Log::notice('CSF inbound and outbound ports saved.', ['administrator' => $request->user()->getAuthIdentifier()]);
             }
             if ($ok && $input['operation'] === 'save-file') {
                 Log::notice('CSF file saved.', [

@@ -230,13 +230,15 @@ firewall-cmd --list-all-zones</pre>
                 <div><dt class="font-medium">Testing mode</dt><dd data-csf-setting="TESTING"></dd></div>
                 <div><dt class="font-medium">IPv4 inbound TCP</dt><dd data-csf-setting="TCP_IN" class="break-words font-mono"></dd></div>
                 <div><dt class="font-medium">IPv6 inbound TCP</dt><dd data-csf-setting="TCP6_IN" class="break-words font-mono"></dd></div>
+                <div><dt class="font-medium">IPv4 outbound TCP</dt><dd data-csf-setting="TCP_OUT" class="break-words font-mono"></dd></div>
+                <div><dt class="font-medium">IPv6 outbound TCP</dt><dd data-csf-setting="TCP6_OUT" class="break-words font-mono"></dd></div>
             </dl>
-            <label class="block text-sm">Add ports to both lists
+            <label class="block text-sm">Add ports to inbound and outbound lists
                 <input name="tcp_ports" required maxlength="256" value="2248,2087"
                     class="mt-1 block rounded border border-slate-300 px-3 py-2 text-sm">
             </label>
             <button class="{{ $button }}">Save ports</button>
-            <p class="text-xs text-slate-600">Saving updates csf.conf. Reload CSF separately to apply the saved rules.</p>
+            <p class="text-xs text-slate-600">Adds the ports to IPv4 and IPv6 inbound and outbound TCP lists. Reload CSF separately to apply the saved rules.</p>
         </form>
         <form data-csf-file-editor hidden method="POST" action="{{ $actionUrl }}" class="mt-3 space-y-2">
             @csrf
