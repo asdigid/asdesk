@@ -1392,7 +1392,10 @@
                     preflightMessage.className = 'mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800';
                     document.querySelector('#migration-preflight-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 } else {
-                    reviewStep.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    window.setTimeout(() => {
+                        reviewStep.querySelector('summary').focus({ preventScroll: true });
+                        reviewStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 0);
                 }
             } catch (error) {
                 preflightAllowsStart = false;
