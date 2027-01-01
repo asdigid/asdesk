@@ -18,7 +18,9 @@ import tarfile
 import tempfile
 
 
-EXPORT = Path('/var/lib/asdesk-backups')
+LEGACY_EXPORT = Path('/var/lib/asdesk-backups')
+BACKUP_CONFIG = Path('/etc/asdesk-agent/backups.json')
+BACKUP_ROOT = re.compile(r'/(?:backup|mnt|srv/backups|var/backups/asdesk|var/lib/asdesk-backups)(?:/[A-Za-z0-9_-]+)*\Z')
 STATE = Path('/var/lib/asdesk-agent')
 MARIADB = '/usr/bin/mariadb'
 DB_CONFIG = Path('/root/asdesk/database.cnf')
@@ -90,6 +92,45 @@ def hash_file(file):
     for block in iter(lambda: file.read(1024 * 1024), b''):
         result.update(block)
     return result.hexdigest()
+
+
+def export_directory():
+    if not BACKUP_CONFIG.exists() and not BACKUP_CONFIG.is_symlink():
+        root = Path('/backup')
+    else:
+        trusted(BACKUP_CONFIG, private=True, file=True)
+        settings = json.loads(BACKUP_CONFIG.read_text())
+        root_value = settings.get('local_directory') if isinstance(settings, dict) else None
+        require(isinstance(root_value, str) and BACKUP_ROOT.fullmatch(root_value),
+                'The configured backup directory requires administrator review.')
+        root = Path(root_value)
+    trusted(root)
+    return root
+
+
+def verified_source_archive(operation, username, root):
+    receipt_path = STATE / 'operations' / str(operation) / 'backup-result.json'
+    trusted(receipt_path, private=True, file=True)
+    require(sql(f"SELECT COUNT(*) FROM account_operations WHERE id={operation} AND action='backup' AND status='succeeded';") == '1',
+            'Choose a completed native account backup.')
+    data = json.loads(receipt_path.read_text())
+    saved_path = data.get('archive_path')
+    archive = Path(saved_path) if isinstance(saved_path, str) else LEGACY_EXPORT / f'{operation}.tar.gz'
+    require(archive.is_absolute() and '..' not in archive.parts, 'The source backup path requires administrator review.')
+    for directory in reversed(archive.parents):
+        info = directory.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
+                f'Unsafe source backup directory: {directory}')
+    info = archive.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and not info.st_mode & 0o027,
+            'The source backup archive ownership or permissions require administrator review.')
+    require(str(archive).startswith(str(root) + '/') or archive == LEGACY_EXPORT / f'{operation}.tar.gz',
+            'The source backup is outside the configured backup directory.')
+    with archive.open('rb') as source:
+        digest = hash_file(source)
+    require(archive.stat().st_size == data.get('bytes') and digest == data.get('sha256'),
+            'The source backup no longer matches its verification receipt.')
+    return archive, digest, data['bytes']
 
 
 def metadata(archive, member):
@@ -204,21 +245,11 @@ def rewrite_archive(archive, manifest, members, operation, output_path):
 
 
 def origin_receipt(operation):
-    archive = EXPORT / f'{operation}.tar.gz'
-    receipt = STATE / 'operations' / str(operation) / 'backup-result.json'
-    trusted(archive, file=True)
-    trusted(receipt, private=True, file=True)
-    require(sql(f"SELECT COUNT(*) FROM account_operations WHERE id={operation} AND action='backup' AND status='succeeded';") == '1',
-            'Choose a completed native account backup.')
-    data = json.loads(receipt.read_text())
-    with archive.open('rb') as source:
-        digest = hash_file(source)
-    require(archive.stat().st_size == data.get('bytes') and digest == data.get('sha256'),
-            'The source backup no longer matches its verification receipt.')
-    return {'archive': str(archive), 'sha256': digest, 'bytes': data['bytes']}
+    archive, digest, size = verified_source_archive(operation, '', export_directory())
+    return {'archive': str(archive), 'sha256': digest, 'bytes': size}
 
 
-def stage(archive, manifest, members, source_digest, account_id, actor_id):
+def stage(archive, manifest, members, source_digest, account_id, actor_id, export):
     require(sql(f'SELECT COUNT(*) FROM users WHERE id = {actor_id} AND is_admin = 1 AND is_active = 1;') == '1',
             'The requested administrator ID is invalid or inactive.')
     existing = sql(f"""SELECT id FROM account_operations WHERE hosting_account_id = {account_id}
@@ -227,7 +258,7 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id):
         AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.backup_deletion.local_deleted')), 'false') = 'false'
         AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(payload, '$.backup_deletion.pending_operation_id')), '0') = '0'
         ORDER BY id DESC LIMIT 1;""")
-    if existing and (EXPORT / f'{existing}.tar.gz').is_file():
+    if existing and (export / 'user' / manifest['username'] / 'manual' / f'{existing}.tar.gz').is_file():
         return int(existing)
 
     details = json.dumps({'asdig_migration': {'source_operation_id': manifest['operation_id'], 'sha256': source_digest}})
@@ -242,13 +273,20 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id):
     operations = STATE / 'operations'
     trusted(operations)
     directory = operations / str(operation)
-    target = EXPORT / f'{operation}.tar.gz'
+    folder = export / 'user' / manifest['username'] / 'manual'
+    target = folder / f'{operation}.tar.gz'
     require(not directory.exists() and not target.exists(), 'The destination backup ID is already occupied.')
     temporary = None
     created_directory = False
     published = False
     try:
-        descriptor, temporary = tempfile.mkstemp(dir=EXPORT, prefix='.asdig-migration-')
+        folder.mkdir(mode=0o750, parents=True, exist_ok=True)
+        group = grp.getgrnam('asdesk').gr_gid
+        for directory in (export / 'user', export / 'user' / manifest['username'], folder):
+            os.chown(directory, 0, group)
+            os.chmod(directory, 0o750)
+            trusted(directory)
+        descriptor, temporary = tempfile.mkstemp(dir=folder, prefix='.asdig-migration-')
         os.close(descriptor)
         normalized = rewrite_archive(archive, manifest, members, operation, temporary)
         with open(temporary, 'rb') as data:
@@ -257,14 +295,18 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id):
             os.fsync(data.fileno())
         directory.mkdir(mode=0o700)
         created_directory = True
+        username_value = manifest['username']
         receipt = {'bytes': size, 'sha256': digest,
-                   'filename': f'asdig-{manifest["username"]}-migration-{operation}.tar.gz', 'manifest': normalized}
+                   'filename': f'{operation}.tar.gz',
+                   'archive_path': str(target), 'storage': 'user_manual', 'manifest': normalized}
         with (directory / 'backup-result.json').open('x') as stream:
             json.dump(receipt, stream)
             stream.flush()
             os.fsync(stream.fileno())
-        os.chown(temporary, 0, grp.getgrnam('asdesk').gr_gid)
+        os.chown(temporary, pwd.getpwnam(username_value).pw_uid, group)
         os.chmod(temporary, 0o640)
+        subprocess.run(['/usr/bin/setfacl', '-m', 'u:asdesk:r--', temporary], check=True)
+        subprocess.run(['/usr/bin/setfacl', '-m', 'u:apache:r--', temporary], check=True)
         os.link(temporary, target)
         published = True
     except Exception:
@@ -298,7 +340,7 @@ def run(args):
     require(HASH.fullmatch(args.sha256), 'Enter the SHA-256 digest from the source server.')
     path = Path(args.archive)
     trusted(path, private=True, file=True)
-    trusted(EXPORT)
+    export = export_directory()
     with path.open('rb') as source:
         require(0 < os.fstat(source.fileno()).st_size <= MAX_BYTES, 'Invalid backup archive size.')
         require(hash_file(source) == args.sha256, 'The archive does not match the source SHA-256 digest.')
@@ -306,7 +348,7 @@ def run(args):
         with tarfile.open(fileobj=source, mode='r:gz') as archive:
             manifest, account, members, size = inventory(archive)
             target = destination(args.account_id, account)
-            require(shutil.disk_usage(EXPORT).free >= size + THRESHOLD, 'Insufficient free space to stage the backup.')
+            require(shutil.disk_usage(export).free >= size + THRESHOLD, 'Insufficient free space to stage the backup.')
             report = {'account': target['username'], 'domain': target['domain'],
                       'php_version': target['php_version'], 'destination_account_id': args.account_id,
                       'source_backup_id': manifest['operation_id'], 'components': list(manifest['files'])}
@@ -317,7 +359,7 @@ def run(args):
                     fcntl.flock(handle, fcntl.LOCK_EX)
                     destination(args.account_id, account)
                     report['destination_backup_id'] = stage(
-                        archive, manifest, members, args.sha256, args.account_id, args.admin_id,
+                        archive, manifest, members, args.sha256, args.account_id, args.admin_id, export,
                     )
             return report
 
