@@ -149,9 +149,9 @@ class Manager:
 
     def trusted_account(self, row, allow_missing_website=False, changing_document_root=False, *, backup_only=False, preserve_client_protection=False):
         spec = self.agent.validate_spec(row, self.configuration)
-        path = self.agent.STATE/(str(spec.account_id)+'.json')
-        self.agent.root_owned(path, True)
-        journal = json.loads(path.read_text())
+        journal_path = self.agent.STATE/(str(spec.account_id)+'.json')
+        self.agent.root_owned(journal_path, True)
+        journal = json.loads(journal_path.read_text())
         if not self.agent.spec_matches(journal.get('spec'), spec) or journal.get('stage') not in {'active', 'ssl_pending', 'suspended'} or row['status'] != journal.get('stage'):
             raise ValueError('Account request differs from its trusted provisioning journal.')
         user = pwd.getpwnam(spec.username)
@@ -161,13 +161,13 @@ class Manager:
         account_paths = {spec.home, spec.scope}
         if not changing_document_root:
             account_paths.add(Path(spec.document_root))
-        for path in account_paths:
+        for account_path in account_paths:
             missing_website = False
-            for component in (path, *path.parents):
+            for component in (account_path, *account_path.parents):
                 try:
                     info = component.lstat()
                 except FileNotFoundError:
-                    if allow_missing_website and component == path == Path(spec.document_root) and path != spec.home and spec.home in path.parents:
+                    if allow_missing_website and component == account_path == Path(spec.document_root) and account_path != spec.home and spec.home in account_path.parents:
                         missing_website = True
                         continue
                     raise
@@ -175,13 +175,13 @@ class Manager:
                     raise ValueError('Symlinked account directory refused.')
             if missing_website:
                 continue
-            if path.stat().st_uid != user.pw_uid or not path.is_dir():
-                raise ValueError('Account directory ownership changed: '+str(path)+' (expected uid '+str(user.pw_uid)+', actual uid '+str(path.stat().st_uid)+').')
+            if account_path.stat().st_uid != user.pw_uid or not account_path.is_dir():
+                raise ValueError('Account directory ownership changed: '+str(account_path)+' (expected uid '+str(user.pw_uid)+', actual uid '+str(account_path.stat().st_uid)+').')
         identity = {'uid': user.pw_uid, 'gid': user.pw_gid,
                     'home_device': spec.home.stat().st_dev, 'home_inode': spec.home.stat().st_ino}
-        if journal.get('linux_identity', identity) != identity:
+        pinned_identity = journal.get('linux_identity')
+        if pinned_identity is not None and pinned_identity != identity:
             raise ValueError('Pinned Linux identity changed.')
-        journal['linux_identity'] = identity
         tls = bool(journal.get('suspension', {}).get('tls')) if journal['stage'] == 'suspended' else journal['stage'] == 'active' and spec.ssl_requested
         if row['ssl_status'] == 'issued' and not tls:
             raise ValueError('Database SSL status differs from the trusted journal.')
@@ -196,6 +196,9 @@ class Manager:
                 raise ValueError('Website configuration was customized; automatic changes are refused.')
             if pool.read_text() != self.agent.render_pool(spec):
                 raise ValueError('PHP pool configuration was customized; automatic changes are refused.')
+        if pinned_identity is None:
+            journal['linux_identity'] = identity
+            self.write_private(journal_path, journal)
         return spec, journal, user, tls
 
     def shared_resources(self, spec, *, allow_managed_domains=False):
