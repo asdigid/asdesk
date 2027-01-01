@@ -1,9 +1,12 @@
 (() => {
     'use strict';
+    function initialize() {
+    if (window.asdigAccountBulkInitialized) return true;
     const reseller = document.body.dataset.customerRole === 'reseller';
     const toolbar = document.querySelector('[data-bulk-toolbar]');
     const dialog = document.getElementById('asdig-bulk-dialog');
-    if (!toolbar) return;
+    if (!toolbar) return false;
+    window.asdigAccountBulkInitialized = true;
     const count = toolbar.querySelector('[data-selected-count]');
     const review = toolbar.querySelector('[data-bulk-review]');
     const boxes = () => [...document.querySelectorAll('[data-select-account]')];
@@ -36,7 +39,7 @@
     document.addEventListener('asdig-account-list-updated', clearSelection);
     document.addEventListener('asdig-account-selection-clear', clearSelection);
     updateSelection();
-    if (!dialog || typeof dialog.showModal !== 'function') return;
+    if (!dialog || typeof dialog.showModal !== 'function') return true;
     const title = dialog.querySelector('[data-bulk-title]');
     const closeButton = dialog.querySelector('[data-bulk-close]');
     const action = toolbar.querySelector('[data-bulk-action]');
@@ -206,5 +209,13 @@
     dialog.addEventListener('close',()=>{generation++;clearTimeout(timer);timer=null;clearSelection();});
     dialog.addEventListener('cancel', event => {event.preventDefault();});
     document.addEventListener('visibilitychange', () => {if(!document.hidden && dialog.open && !document.querySelector('.asdig-creation-dialog[open]') && !timer && outcomes.some(r=>['queued','running'].includes(r.status)))poll();});
+    return true;
+    }
+    if (!initialize()) {
+        const observer = new MutationObserver(() => {
+            if (initialize()) observer.disconnect();
+        });
+        observer.observe(document.documentElement, {childList: true, subtree: true});
+    }
 })();
 // ASDIG stacked-progress lifecycle v1.

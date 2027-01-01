@@ -207,7 +207,7 @@
         }
         if (existing !== dialog) focus = link;
         open(url.href);
-    });
+    }, true);
     if (reseller) {
         const openRow = event => {
             const row = event.target.closest('[data-reseller-account-row]');
