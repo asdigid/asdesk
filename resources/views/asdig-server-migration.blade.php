@@ -404,6 +404,18 @@
                         <button type="button" id="migration-clear-result-confirm" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Clear result and run another migration</button>
                     </div>
                 </dialog>
+                <dialog id="migration-select-all-dialog" aria-labelledby="migration-select-all-title" class="m-auto w-[min(94vw,38rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
+                    <div class="border-b border-slate-200 px-6 py-5">
+                        <h2 id="migration-select-all-title" class="text-lg font-semibold">Select all copy options?</h2>
+                    </div>
+                    <div class="px-6 py-5">
+                        <p class="text-sm leading-6 text-slate-600">This selects every available website, domain, database, mailbox, access, and DNS copy option for this account. Credential replacement stays off. You will still review and confirm each copy step before it runs.</p>
+                    </div>
+                    <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+                        <button type="button" id="migration-select-all-cancel" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
+                        <button type="button" id="migration-select-all-confirm" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Select all copy options</button>
+                    </div>
+                </dialog>
             </details>
         </div>
 

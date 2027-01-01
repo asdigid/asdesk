@@ -9,6 +9,9 @@
     const clearResultDialog = document.getElementById('migration-clear-result-dialog');
     const clearResultCancel = document.getElementById('migration-clear-result-cancel');
     const clearResultConfirm = document.getElementById('migration-clear-result-confirm');
+    const selectAllDialog = document.getElementById('migration-select-all-dialog');
+    const selectAllCancel = document.getElementById('migration-select-all-cancel');
+    const selectAllConfirm = document.getElementById('migration-select-all-confirm');
     const finalResult = document.getElementById('migration-final-result');
     const resultsSection = document.getElementById('migration-results');
     const accountResultCards = document.getElementById('migration-account-result-cards');
@@ -109,6 +112,20 @@
         const report = page.querySelector('[data-restore-report]');
         if (!report) {
             throw new Error('The backup check has not produced a review yet. Check its progress before retrying.');
+        }
+        if (report.querySelector('input[name="migration"][value="1"]')) {
+            const selectAllPanel = document.createElement('div');
+            selectAllPanel.className = 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3';
+            const selectAllNote = document.createElement('p');
+            selectAllNote.className = 'text-sm text-blue-900';
+            selectAllNote.textContent = 'Choose each copy option yourself, or select all available options for this account.';
+            const selectAllButton = document.createElement('button');
+            selectAllButton.type = 'button';
+            selectAllButton.dataset.migrationSelectAll = 'true';
+            selectAllButton.className = 'rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100';
+            selectAllButton.textContent = 'Select all copy options';
+            selectAllPanel.append(selectAllNote, selectAllButton);
+            report.prepend(selectAllPanel);
         }
         content.replaceChildren(report);
         content.querySelectorAll('[data-restore-action]').forEach(updateRestoreSubmit);
@@ -252,11 +269,15 @@
         if (selectAll) {
             const type = selectAll.dataset.restoreSelectAll;
             const selector = type === 'databases' ? '[data-restore-database-as-is]' : '[data-restore-mailbox]';
-            for (const choice of content.querySelectorAll(selector)) {
+            const selectionScope = selectAll.closest('fieldset') || form || content;
+            for (const choice of selectionScope.querySelectorAll(selector)) {
                 choice.checked = selectAll.checked;
                 if (type === 'databases') {
                     const suffix = choice.closest('div')?.querySelector('[data-restore-database-suffix]');
-                    if (suffix) suffix.disabled = choice.checked;
+                    if (suffix) {
+                        suffix.disabled = choice.checked;
+                        if (choice.checked) suffix.value = '';
+                    }
                 }
             }
             if (form) updateRestoreSubmit(form);
@@ -276,6 +297,30 @@
                 : null;
             if (original) original.checked = false;
         }
+    });
+
+    content.addEventListener('click', (event) => {
+        if (!event.target.closest?.('[data-migration-select-all]')) return;
+        if (selectAllDialog && !selectAllDialog.open) selectAllDialog.showModal();
+    });
+
+    selectAllCancel?.addEventListener('click', () => selectAllDialog.close());
+    selectAllConfirm?.addEventListener('click', () => {
+        for (const form of content.querySelectorAll('[data-restore-action]')) {
+            for (const input of form.querySelectorAll('input[type="checkbox"]')) {
+                if (input.disabled || input.name === 'acknowledge' || input.name === 'replace_credentials') continue;
+                input.checked = true;
+                if (input.matches('[data-restore-database-as-is]')) {
+                    const suffix = input.closest('div')?.querySelector('[data-restore-database-suffix]');
+                    if (suffix) {
+                        suffix.value = '';
+                        suffix.disabled = true;
+                    }
+                }
+            }
+            updateRestoreSubmit(form);
+        }
+        selectAllDialog.close();
     });
 
     content.addEventListener('input', (event) => {
