@@ -42,6 +42,7 @@ class AsdigServerMigrationController extends Controller
             'job' => ['nullable', 'string', 'regex:'.self::JOB_PATTERN],
             'connection' => ['nullable', 'integer'],
             'new_migration' => ['sometimes', 'boolean'],
+            'view_run' => ['sometimes', 'boolean'],
         ]);
         $newMigration = $request->boolean('new_migration');
         $job = $newMigration ? null : ($input['job'] ?? null);
@@ -68,6 +69,16 @@ class AsdigServerMigrationController extends Controller
         $historyRun = $job
             ? AsdigMigrationRun::query()->where('created_by', $request->user()->id)->where('job_token', $job)->first()
             : null;
+        $showHistorySnapshot = $request->boolean('view_run') && $historyRun !== null;
+        $historySnapshotAccounts = collect($historyRun?->selected_accounts ?? [])
+            ->filter(fn ($username): bool => is_string($username) && $username !== '')
+            ->values();
+        if ($historySnapshotAccounts->isEmpty()) {
+            $historySnapshotAccounts = collect(data_get($historyRun?->latest_status, 'accounts', []))
+                ->pluck('username')
+                ->filter(fn ($username): bool => is_string($username) && $username !== '')
+                ->values();
+        }
         if ($historyRun && ! is_string($status['state'] ?? null) && is_array($historyRun->latest_status)) {
             $status = $historyRun->latest_status;
         }
@@ -110,6 +121,15 @@ class AsdigServerMigrationController extends Controller
         $completedMigrationImports = $completableMigrationImports->filter(
             fn (AccountOperation $operation): bool => filled(data_get($operation->payload, 'asdig_migration.completed_at'))
         )->values();
+        $historySnapshotMigratedAccounts = AccountOperation::query()
+            ->where('action', 'backup')
+            ->whereIn('id', $historyBackupIds)
+            ->whereNotNull('payload->asdig_migration->completed_at')
+            ->get(['account_username'])
+            ->pluck('account_username')
+            ->filter(fn ($username): bool => is_string($username) && $username !== '')
+            ->unique()
+            ->values();
         $migrationFullyCompleted = $completableMigrationImports->isNotEmpty()
             && $completedMigrationImports->count() === $completableMigrationImports->count();
 
@@ -120,6 +140,10 @@ class AsdigServerMigrationController extends Controller
             'savedConnections' => $savedConnections,
             'selectedConnection' => $selectedConnection,
             'historyRuns' => $historyRuns,
+            'historyRun' => $historyRun,
+            'historySnapshotAccounts' => $historySnapshotAccounts,
+            'historySnapshotMigratedAccounts' => $historySnapshotMigratedAccounts,
+            'showHistorySnapshot' => $showHistorySnapshot,
             'historyBackupIds' => $historyBackupIds,
             'restoreImports' => $restoreImports,
             'completableMigrationImports' => $completableMigrationImports,
@@ -198,8 +222,7 @@ class AsdigServerMigrationController extends Controller
             'host' => ['required', 'string', 'max:253', 'regex:/\A(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:]+\]|[0-9A-Fa-f:.]+)\z/'],
             'port' => ['required', 'integer', 'min:1', 'max:65535'],
             'username' => ['required', 'string', 'regex:/\A[a-z_][a-z0-9_-]{0,31}\z/'],
-            'auth_method' => ['required', 'in:key,password'],
-            'identity' => ['exclude_unless:auth_method,key', 'required', 'string', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\z/'],
+            'auth_method' => ['required', 'in:password'],
             'password' => ['sometimes', 'nullable', 'string', 'min:1', 'max:256', 'not_regex:/[\x00-\x1F\x7F]/'],
             'fingerprint' => ['required', 'string', 'regex:/\ASHA256:[A-Za-z0-9+\/]{43}\z/'],
         ]);
@@ -209,7 +232,7 @@ class AsdigServerMigrationController extends Controller
             'port' => (int) $input['port'],
             'username' => $input['username'],
             'auth_method' => $input['auth_method'],
-            'identity' => $input['identity'] ?? null,
+            'identity' => null,
             'password' => $input['password'] ?? null,
             'fingerprint' => $input['fingerprint'],
         ]);
@@ -228,8 +251,8 @@ class AsdigServerMigrationController extends Controller
             ],
             [
                 'display_name' => $input['username'].'@'.$host.':'.(int) $input['port'],
-                'auth_method' => $input['auth_method'],
-                'identity' => $input['auth_method'] === 'key' ? ($input['identity'] ?? null) : null,
+                'auth_method' => 'password',
+                'identity' => null,
                 'fingerprint' => $input['fingerprint'],
                 'last_connected_at' => now(),
             ],
@@ -243,8 +266,8 @@ class AsdigServerMigrationController extends Controller
             'host' => $host,
             'port' => (int) $input['port'],
             'username' => $input['username'],
-            'auth_method' => $input['auth_method'],
-            'identity' => $input['identity'] ?? null,
+            'auth_method' => 'password',
+            'identity' => null,
             'fingerprint' => $input['fingerprint'],
         ]);
         $request->session()->put(self::CONNECTION_ID_SESSION_KEY, $sourceConnection->id);
@@ -268,11 +291,26 @@ class AsdigServerMigrationController extends Controller
             ->latest('id')
             ->limit(20)
             ->get();
+        $backupIdsByRun = $runs->mapWithKeys(fn (AsdigMigrationRun $run): array => [
+            $run->id => collect(data_get($run->latest_status, 'accounts', []))
+                ->pluck('destination_backup_id')
+                ->filter(fn ($id): bool => is_numeric($id))
+                ->map(fn ($id): int => (int) $id)
+                ->values(),
+        ]);
+        $completedBackupIds = AccountOperation::query()
+            ->where('action', 'backup')
+            ->whereIn('id', $backupIdsByRun->flatten()->unique()->all())
+            ->whereNotNull('payload->asdig_migration->completed_at')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
 
         return response()->json([
             'connection' => ['id' => $connection->id, 'display_name' => $connection->display_name],
             'runs' => $runs->map(fn (AsdigMigrationRun $run): array => [
                 'id' => $run->id,
+                'is_latest' => $run->id === $runs->first()?->id,
                 'job' => $run->job_token,
                 'state' => $run->state,
                 'phase' => $run->phase,
@@ -280,15 +318,19 @@ class AsdigServerMigrationController extends Controller
                 'account_count' => count($run->selected_accounts ?? []),
                 'staged_count' => collect(data_get($run->latest_status, 'accounts', []))
                     ->where('state', 'staged')->count(),
+                'migrated_count' => $backupIdsByRun->get($run->id, collect())
+                    ->intersect($completedBackupIds)
+                    ->count(),
                 'started_at' => $run->created_at?->toIso8601String(),
                 'view_url' => route('admin.asdig-server-migration.index', [
                     'job' => $run->job_token,
                     'connection' => $connection->id,
-                ], absolute: false),
+                    'view_run' => 1,
+                ], absolute: false).'#migration-step-4',
                 'review_url' => route('admin.asdig-server-migration.index', [
                     'job' => $run->job_token,
                     'connection' => $connection->id,
-                ], absolute: false).'#migration-step-5',
+                ], absolute: false).'#migration-step-4',
             ])->values(),
         ])->header('Cache-Control', 'no-store, private');
     }
@@ -443,8 +485,8 @@ class AsdigServerMigrationController extends Controller
             'package_mappings' => ['required', 'array'],
             'package_mappings.*' => ['required', 'integer', Rule::exists('hosting_packages', 'id')->where('is_active', true)],
             'confirmation' => ['required', 'accepted'],
-            'auth_method' => ['required', 'in:key,password'],
-            'password' => ['exclude_unless:auth_method,password', 'required', 'string', 'min:1', 'max:256', 'not_regex:/[\x00-\x1F\x7F]/'],
+            'auth_method' => ['required', 'in:password'],
+            'password' => ['required', 'string', 'min:1', 'max:256', 'not_regex:/[\x00-\x1F\x7F]/'],
         ]);
         $inventory = $request->session()->get(self::INVENTORY_SESSION_KEY);
         $connection = $request->session()->get(self::CONNECTION_SESSION_KEY);

@@ -38,12 +38,12 @@
                                                 <tr data-saved-connection-row data-connection-id="{{ $savedConnection->id }}" class="border-t border-slate-100 {{ (int) $selectedConnection?->id === (int) $savedConnection->id ? 'bg-blue-50' : '' }}">
                                                     <td class="p-3">
                                                         <p class="font-medium">{{ $savedConnection->display_name }}</p>
-                                                        <p class="mt-1 text-xs text-slate-500">{{ $savedConnection->host }} · SSH {{ $savedConnection->port }} · {{ $savedConnection->auth_method === 'key' ? 'Public key' : 'Password' }}</p>
+                                                        <p class="mt-1 text-xs text-slate-500">{{ $savedConnection->host }} · SSH {{ $savedConnection->port }} · Password</p>
                                                     </td>
                                                     <td class="p-3 text-xs text-slate-600">{{ $savedConnection->last_connected_at?->format('Y-m-d H:i') ?? '—' }}</td>
                                                     <td class="p-3">
                                                         <div class="flex flex-wrap gap-3 text-xs font-semibold">
-                                                            <button type="button" data-use-connection data-host="{{ $savedConnection->host }}" data-port="{{ $savedConnection->port }}" data-username="{{ $savedConnection->username }}" data-auth-method="{{ $savedConnection->auth_method }}" data-identity="{{ $savedConnection->identity }}" data-fingerprint="{{ $savedConnection->fingerprint }}" class="text-blue-700 underline underline-offset-2">Use</button>
+                                                            <button type="button" data-use-connection data-host="{{ $savedConnection->host }}" data-port="{{ $savedConnection->port }}" data-username="{{ $savedConnection->username }}" data-fingerprint="{{ $savedConnection->fingerprint }}" class="text-blue-700 underline underline-offset-2">Use</button>
                                                             <button type="button" data-view-connection-history="{{ $savedConnection->id }}" class="text-blue-700 underline underline-offset-2">History</button>
                                                             <button type="button" data-delete-connection="{{ $savedConnection->id }}" class="text-red-700 underline underline-offset-2">Delete</button>
                                                         </div>
@@ -76,16 +76,10 @@
                     </section>
 
                     <section id="migration-ssh-panel" role="tabpanel" aria-labelledby="migration-ssh-tab" data-connection-panel="ssh" class="mt-4 rounded-lg border border-slate-200 p-4">
-                        <p class="mb-3 text-xs leading-5 text-slate-600">Use a dedicated key-based SSH identity. The private key stays on this server and must be root-owned with mode 0600 under <code>/etc/asdesk-migration/ssh-keys/</code>.</p>
+                        <p class="mb-3 text-xs leading-5 text-slate-600">Connect with the source server's SSH password. The password is requested again when backup transfer starts and is not saved.</p>
                         <form id="migration-ssh-connect-form" method="post" action="{{ route('admin.asdig-server-migration.connect', absolute: false) }}" class="space-y-3">
                             @csrf
-                        <fieldset class="mb-3">
-                            <legend class="mb-2 text-sm font-medium">SSH authentication</legend>
-                            <div class="flex flex-wrap gap-4 text-sm">
-                                <label class="flex items-center gap-2"><input type="radio" name="auth_method" value="key" @checked(($selectedConnection?->auth_method ?? 'key') === 'key') data-ssh-auth>Public key</label>
-                                <label class="flex items-center gap-2"><input type="radio" name="auth_method" value="password" @checked(($selectedConnection?->auth_method ?? null) === 'password') data-ssh-auth>Password</label>
-                            </div>
-                        </fieldset>
+                        <input type="hidden" name="auth_method" value="password">
                         <div class="grid gap-3 sm:grid-cols-2">
                             <label class="block text-sm">Source host
                                 <input name="host" type="text" required maxlength="253" value="{{ $selectedConnection?->host }}" placeholder="source.example.com" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
@@ -96,12 +90,9 @@
                             <label class="block text-sm">SSH user
                                 <input name="username" type="text" value="{{ $selectedConnection?->username ?? 'root' }}" required maxlength="32" pattern="[a-z_][a-z0-9_-]{0,31}" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                             </label>
-                            <label data-ssh-auth-panel="key" class="block text-sm">SSH private key filename
-                                <input name="identity" type="text" value="{{ $selectedConnection?->identity }}" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{0,63}" placeholder="source-migration" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                            </label>
-                            <label data-ssh-auth-panel="password" hidden class="block text-sm">SSH password
+                            <label class="block text-sm">SSH password
                                 <span class="relative mt-1 block">
-                                    <input id="migration-ssh-password" name="password" type="password" disabled autocomplete="current-password" maxlength="256" class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-11 text-sm">
+                                    <input id="migration-ssh-password" name="password" type="password" required autocomplete="current-password" maxlength="256" class="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-11 text-sm">
                                     <button id="migration-toggle-password" type="button" aria-label="Show password" aria-pressed="false" class="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-blue-600">
                                         <svg data-password-eye="show" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
                                         <svg data-password-eye="hide" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="hidden h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="m3 3 18 18M10.6 6.2A10 10 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.1 3.6M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.4 6 9.5 6c1.3 0 2.5-.3 3.5-.8"/><path stroke-linecap="round" stroke-linejoin="round" d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
@@ -110,7 +101,7 @@
                             </label>
                             <label class="block text-sm">Expected SSH host-key fingerprint
                                 <input name="fingerprint" type="text" value="{{ $selectedConnection?->fingerprint }}" required maxlength="50" pattern="SHA256:[A-Za-z0-9+/]{43}" placeholder="SHA256:..." class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono">
-                                <span class="mt-2 block text-xs leading-5 text-slate-500">Verify the fingerprint on the source server with <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>. Public keys must already be authorized for the selected user. A password is requested again when migration starts, held in a private temporary file while the job runs, then removed.</span>
+                                <span class="mt-2 block text-xs leading-5 text-slate-500">Verify the fingerprint on the source server with <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>. The password is requested again when migration starts, held in a private temporary file while the job runs, then removed.</span>
                             </label>
                         </div>
                             <div class="flex flex-wrap items-center gap-3">
@@ -175,11 +166,12 @@
                                                 <th scope="col" class="px-3 py-2">Status / phase</th>
                                                 <th scope="col" class="px-3 py-2">Accounts</th>
                                                 <th scope="col" class="px-3 py-2">Staged</th>
+                                                <th scope="col" class="px-3 py-2">Migration successful</th>
                                                 <th scope="col" class="px-3 py-2">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody id="migration-history-list" data-history-base="{{ route('admin.asdig-server-migration.index', absolute: false) }}" class="divide-y divide-slate-100 bg-white">
-                                            <tr><td colspan="5" class="px-3 py-4 text-sm text-slate-500">{{ $selectedConnection ? 'Loading migration history…' : 'Choose a saved source or connect to a new server.' }}</td></tr>
+                                            <tr><td colspan="6" class="px-3 py-4 text-sm text-slate-500">{{ $selectedConnection ? 'Loading migration history…' : 'Choose a saved source or connect to a new server.' }}</td></tr>
                                         </tbody>
                                     </table>
                                 </div>
@@ -196,12 +188,35 @@
                 </div>
             </details>
 
-            <details data-migration-step data-step-number="2" data-step-enabled="false" data-step-lock-hint="Connect and fetch source accounts first." data-step-label="Select and preflight accounts" class="rounded-xl border border-slate-200 bg-white p-5">
+            <details id="migration-step-2" data-migration-step data-step-number="2" data-step-keep-open="{{ $showHistorySnapshot ? 'true' : 'false' }}" data-step-enabled="{{ $showHistorySnapshot ? 'true' : 'false' }}" data-step-lock-hint="Connect and fetch source accounts first." data-step-label="{{ $showHistorySnapshot ? 'Run snapshot' : 'Select and preflight accounts' }}" class="rounded-xl border border-slate-200 bg-white p-5" @if ($showHistorySnapshot) open @endif>
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">2</span>Select and preflight accounts
-                    <span class="ml-2 text-xs font-normal text-slate-500">Load the source inventory, choose accounts, and check destination readiness.</span>
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">2</span>{{ $showHistorySnapshot ? 'Run snapshot' : 'Select and preflight accounts' }}
+                    <span class="ml-2 text-xs font-normal text-slate-500">{{ $showHistorySnapshot ? 'Saved account selection and backup results.' : 'Load the source inventory, choose accounts, and check destination readiness.' }}</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
+                    @if ($showHistorySnapshot)
+                        @php($runAccounts = collect(data_get($historyRun->latest_status, 'accounts', []))->keyBy('username'))
+                        <section class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4" aria-labelledby="migration-run-snapshot-title">
+                            <h3 id="migration-run-snapshot-title" class="text-sm font-semibold text-blue-950">Saved run snapshot</h3>
+                            <p class="mt-1 text-sm text-blue-900">Migration successful: {{ $historySnapshotMigratedAccounts->count() }} of {{ $historySnapshotAccounts->count() }} accounts. Reconnect to fetch a current source inventory.</p>
+                            @if ($historySnapshotAccounts->isEmpty())
+                                <p class="mt-3 text-sm text-blue-900">This run did not save an account list.</p>
+                            @else
+                            <ul class="mt-3 grid gap-2 text-sm text-blue-950 sm:grid-cols-2">
+                                @foreach ($historySnapshotAccounts as $username)
+                                    @php($runAccount = $runAccounts->get($username))
+                                    <li class="rounded-md bg-white/80 px-3 py-2">
+                                        <span class="font-medium">{{ $username }}</span>
+                                        <span class="ml-2 text-xs {{ $historySnapshotMigratedAccounts->contains($username) ? 'font-semibold text-emerald-800' : 'text-amber-800' }}">
+                                            {{ $historySnapshotMigratedAccounts->contains($username) ? 'Migration successful' : (($runAccount['state'] ?? null) === 'staged' ? 'Backup staged · migration not completed' : str($runAccount['state'] ?? 'not staged')->replace('_', ' ')) }}
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                            @endif
+                        </section>
+                    @endif
+                    @unless ($showHistorySnapshot)
                     <p class="text-sm text-slate-600">Load active, SSL-pending, and suspended accounts with their domains, status, and package. Data size will be measured during preflight.</p>
                     <p id="migration-inventory-status" role="status" class="mt-3 text-xs text-slate-500">Connect over SSH to fetch source accounts.</p>
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -245,6 +260,7 @@
                         <span id="migration-preflight-status" role="status" class="text-sm text-slate-600"></span>
                     </div>
                 </section>
+                    @endunless
             </details>
 
             <details data-migration-step data-step-number="3" data-step-enabled="false" data-step-lock-hint="Run preflight with no destination conflicts first." data-step-label="Create and transfer backups" class="rounded-xl border border-slate-200 bg-white p-5">
@@ -330,7 +346,7 @@
                 </div>
             </details>
 
-            <details id="migration-step-5" data-migration-step data-step-number="4" data-step-enabled="{{ $completableMigrationImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Complete migration" data-migration-account-total="{{ $completableMigrationImports->count() }}" class="rounded-xl border border-slate-200 bg-white p-5" @if ($completableMigrationImports->isNotEmpty() && ! $migrationFullyCompleted) open @endif>
+            <details id="migration-step-4" data-migration-step data-step-number="4" data-step-enabled="{{ $showHistorySnapshot || $completableMigrationImports->isNotEmpty() ? 'true' : 'false' }}" data-step-lock-hint="Stage at least one backup first." data-step-label="Complete migration" data-migration-account-total="{{ $completableMigrationImports->count() }}" class="rounded-xl border border-slate-200 bg-white p-5" @if ($showHistorySnapshot || ($completableMigrationImports->isNotEmpty() && ! $migrationFullyCompleted)) open @endif>
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
                     <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">4</span>Complete migration
                     <span class="ml-2 text-xs font-normal text-slate-500">Choose what to copy from each verified backup to this server.</span>
@@ -400,18 +416,6 @@
                         </div>
                     </div>
                 </dialog>
-                <dialog id="migration-clear-result-dialog" aria-labelledby="migration-clear-result-title" class="m-auto w-[min(94vw,36rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
-                    <div class="border-b border-slate-200 px-6 py-5">
-                        <h2 id="migration-clear-result-title" class="text-lg font-semibold">Run another migration?</h2>
-                    </div>
-                    <div class="px-6 py-5">
-                        <p class="text-sm leading-6 text-slate-600">This clears the completed result from the current view. Your migration history and staged backups will be kept.</p>
-                    </div>
-                    <div class="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
-                        <button type="button" id="migration-clear-result-cancel" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
-                        <button type="button" id="migration-clear-result-confirm" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Clear result and run another migration</button>
-                    </div>
-                </dialog>
                 <dialog id="migration-select-all-dialog" aria-labelledby="migration-select-all-title" style="width: min(28rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);" class="m-auto rounded-xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-900/50">
                     <div class="border-b border-slate-200 px-6 py-5">
                         <h2 id="migration-select-all-title" class="text-lg font-semibold">Select all copy options?</h2>
@@ -460,7 +464,6 @@
                         <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800">{{ $completedMigrationImports->count() }} of {{ $completableMigrationImports->count() }} accounts and their selected domains were copied successfully.</p>
                     </div>
                     <div class="flex flex-wrap gap-3">
-                        <button id="migration-final-result-review" type="button" class="shrink-0 rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Review migration</button>
                         <button id="migration-final-result-action" type="button" data-result-action="another" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Run another migration</button>
                     </div>
                 </div>
@@ -501,7 +504,7 @@
 
         const activateMigrationStep = (activeStep) => {
             migrationSteps.forEach((otherStep) => {
-                if (otherStep !== activeStep) {
+                if (otherStep !== activeStep && !(activeStep.dataset.stepNumber === '4' && otherStep.dataset.stepKeepOpen === 'true')) {
                     otherStep.open = false;
                     otherStep.classList.remove('border-blue-300');
                     otherStep.classList.add('border-slate-200');
@@ -721,25 +724,6 @@
         const migrationPackageOptions = @js($migrationPackages->map(fn ($package) => ['id' => $package->id, 'name' => $package->name])->values());
         let preflightAllowsStart = false;
 
-        document.querySelectorAll('[data-ssh-auth]').forEach((method) => {
-            method.addEventListener('change', () => {
-                document.querySelectorAll('[data-ssh-auth-panel]').forEach((panel) => {
-                    const active = panel.dataset.sshAuthPanel === method.value;
-                    panel.hidden = !active;
-                    const input = panel.querySelector('input');
-                    input.disabled = !active;
-                    input.required = active;
-                    if (!active && panel.dataset.sshAuthPanel === 'password') {
-                        input.type = 'password';
-                        togglePasswordButton.setAttribute('aria-label', 'Show password');
-                        togglePasswordButton.setAttribute('aria-pressed', 'false');
-                        document.querySelector('[data-password-eye="show"]').classList.remove('hidden');
-                        document.querySelector('[data-password-eye="hide"]').classList.add('hidden');
-                    }
-                });
-            });
-        });
-
         const sshPassword = document.querySelector('#migration-ssh-password');
         const togglePasswordButton = document.querySelector('#migration-toggle-password');
 
@@ -748,7 +732,7 @@
             if (!history.runs?.length) {
                 const empty = document.createElement('tr');
                 const cell = document.createElement('td');
-                cell.colSpan = 5;
+                cell.colSpan = 6;
                 cell.className = 'px-3 py-4 text-sm text-slate-500';
                 cell.textContent = 'No migration runs match these filters.';
                 empty.append(cell);
@@ -759,9 +743,11 @@
                 const row = document.createElement('tr');
                 const accountCount = Number(run.account_count || 0);
                 const stagedCount = Number(run.staged_count || 0);
-                const partial = stagedCount > 0 && stagedCount < accountCount;
+                const migratedCount = Number(run.migrated_count || 0);
+                const partial = migratedCount > 0 && migratedCount < accountCount;
                 const failed = String(run.state || '').toLowerCase() === 'failed';
-                const complete = String(run.state || '').toLowerCase() === 'complete' && accountCount > 0 && stagedCount >= accountCount;
+                const complete = accountCount > 0 && migratedCount >= accountCount;
+                const backupsStaged = migratedCount === 0 && stagedCount > 0;
                 row.className = 'align-top';
                 const started = document.createElement('td');
                 started.className = 'whitespace-nowrap px-3 py-3 text-slate-700';
@@ -769,19 +755,31 @@
                 const status = document.createElement('td');
                 status.className = 'px-3 py-3';
                 const statusLabel = document.createElement('span');
-                statusLabel.className = partial
+                statusLabel.className = partial || backupsStaged
                     ? 'font-semibold text-amber-800'
                     : failed
                         ? 'font-semibold text-red-800'
                         : complete
                             ? 'font-semibold text-emerald-800'
                             : 'font-semibold text-slate-900';
-                statusLabel.textContent = partial ? 'PARTIAL' : String(run.state || 'unknown').toUpperCase();
+                statusLabel.textContent = complete
+                    ? 'MIGRATION SUCCESSFUL'
+                    : partial
+                        ? 'PARTIAL SUCCESS'
+                        : backupsStaged
+                            ? 'BACKUPS STAGED'
+                            : String(run.state || 'unknown').toUpperCase();
                 const phase = document.createElement('p');
                 phase.className = 'mt-1 text-xs text-slate-500';
-                phase.textContent = String(run.phase || 'queued').replaceAll('_', ' ');
+                phase.textContent = complete
+                    ? 'All selected accounts migrated'
+                    : partial
+                        ? 'Some account restores failed or remain unfinished'
+                        : backupsStaged
+                            ? 'Destination restores have not all succeeded'
+                            : String(run.phase || 'queued').replaceAll('_', ' ');
                 status.append(statusLabel, phase);
-                if (run.message) {
+                if (run.message && migratedCount === 0) {
                     const message = document.createElement('p');
                     message.className = 'mt-1 max-w-sm text-xs text-slate-500';
                     message.textContent = run.message;
@@ -793,21 +791,26 @@
                 const staged = document.createElement('td');
                 staged.className = 'px-3 py-3 text-slate-700';
                 staged.textContent = String(run.staged_count || 0);
+                const migrated = document.createElement('td');
+                migrated.className = 'px-3 py-3 font-semibold text-slate-700';
+                migrated.textContent = `${migratedCount} / ${accountCount}`;
                 const actions = document.createElement('td');
                 actions.className = 'whitespace-nowrap px-3 py-3 text-sm font-semibold';
-                const view = document.createElement('a');
-                view.href = run.view_url;
-                view.className = 'text-blue-700 underline underline-offset-2';
-                view.textContent = 'View run';
-                actions.append(view);
-                if (Number(run.staged_count) > 0) {
-                    const review = document.createElement('a');
-                    review.href = run.review_url;
-                    review.className = 'ml-3 text-blue-700 underline underline-offset-2';
-                    review.textContent = 'Complete';
-                    actions.append(review);
+                if (run.is_latest) {
+                    const view = document.createElement('a');
+                    view.href = run.view_url;
+                    view.className = 'text-blue-700 underline underline-offset-2';
+                    view.textContent = 'View run';
+                    actions.append(view);
+                    if (Number(run.staged_count) > 0 && !complete) {
+                        const review = document.createElement('a');
+                        review.href = run.review_url;
+                        review.className = 'ml-3 text-blue-700 underline underline-offset-2';
+                        review.textContent = 'Review staged';
+                        actions.append(review);
+                    }
                 }
-                row.append(started, status, accounts, staged, actions);
+                row.append(started, status, accounts, staged, migrated, actions);
                 historyList.append(row);
             }
 
@@ -829,7 +832,7 @@
                 historyList.replaceChildren();
                 const empty = document.createElement('tr');
                 const cell = document.createElement('td');
-                cell.colSpan = 5;
+                cell.colSpan = 6;
                 cell.className = 'px-3 py-4 text-sm text-slate-500';
                 empty.textContent = 'Choose a saved source or connect to a new server.';
                 empty.replaceChildren(cell);
@@ -902,12 +905,9 @@
             connectForm.elements.host.value = source.dataset.host;
             connectForm.elements.port.value = source.dataset.port;
             connectForm.elements.username.value = source.dataset.username;
-            connectForm.elements.identity.value = source.dataset.identity || '';
             connectForm.elements.fingerprint.value = source.dataset.fingerprint;
             connectForm.elements.password.value = '';
-            const authMethod = connectForm.querySelector(`[data-ssh-auth][value="${source.dataset.authMethod}"]`);
-            authMethod.checked = true;
-            authMethod.dispatchEvent(new Event('change'));
+            updateStartPasswordVisibility();
             inventoryRows.replaceChildren();
             const reconnectRow = document.createElement('tr');
             const reconnectCell = document.createElement('td');
@@ -968,12 +968,10 @@
             row.querySelector('[data-use-connection]').dataset.host = connection.host;
             row.querySelector('[data-use-connection]').dataset.port = String(connection.port);
             row.querySelector('[data-use-connection]').dataset.username = connection.username;
-            row.querySelector('[data-use-connection]').dataset.authMethod = connection.authMethod;
-            row.querySelector('[data-use-connection]').dataset.identity = connection.identity || '';
             row.querySelector('[data-use-connection]').dataset.fingerprint = connection.fingerprint;
             const sourceMeta = row.querySelector('td:first-child p + p');
             if (sourceMeta) {
-                sourceMeta.textContent = `${connection.host} · SSH ${connection.port} · ${connection.authMethod === 'key' ? 'Public key' : 'Password'}`;
+                sourceMeta.textContent = `${connection.host} · SSH ${connection.port} · Password`;
             }
             row.classList.add('bg-blue-50');
             savedConnectionTable.querySelectorAll('[data-saved-connection-row]').forEach((item) => {
@@ -1070,23 +1068,12 @@
         });
 
         const updateStartPasswordVisibility = () => {
-            const requiresPassword = connectForm.querySelector('[data-ssh-auth]:checked')?.value === 'password';
-            startPasswordPanel.hidden = !requiresPassword;
-            startPassword.disabled = !requiresPassword;
-            startPassword.required = requiresPassword;
-            if (!requiresPassword) {
-                startPassword.type = 'password';
-                startTogglePasswordButton.setAttribute('aria-label', 'Show password');
-                startTogglePasswordButton.setAttribute('aria-pressed', 'false');
-                document.querySelector('[data-start-password-eye="show"]').classList.remove('hidden');
-                document.querySelector('[data-start-password-eye="hide"]').classList.add('hidden');
-            }
+            startPasswordPanel.hidden = false;
+            startPassword.disabled = false;
+            startPassword.required = true;
             updatePackageMappingCount();
         };
 
-        document.querySelectorAll('[data-ssh-auth]').forEach((method) => {
-            method.addEventListener('change', updateStartPasswordVisibility);
-        });
         updateStartPasswordVisibility();
 
         startTogglePasswordButton.addEventListener('click', () => {
@@ -1160,8 +1147,6 @@
                     host: connectForm.elements.host.value,
                     port: connectForm.elements.port.value,
                     username: connectForm.elements.username.value,
-                    authMethod: connectForm.querySelector('[data-ssh-auth]:checked').value,
-                    identity: connectForm.elements.identity.value,
                     fingerprint: connectForm.elements.fingerprint.value,
                 });
                 await loadSourceHistory(result.connection_id);
@@ -1419,11 +1404,10 @@
             const packageSelects = Array.from(packageMappingRows.querySelectorAll('[data-package-mapping-username]'));
             const mappedCount = packageSelects.filter((select) => select.value !== '').length;
             reviewMappedCount.textContent = String(mappedCount);
-            const needsPassword = connectForm?.querySelector('[data-ssh-auth]:checked')?.value === 'password';
             const blocker = !preflightAllowsStart ? 'Run preflight in Step 2 before starting.'
                 : packageSelects.length === 0 || mappedCount !== packageSelects.length ? 'Choose a destination package for each selected account.'
                     : !startConfirmation.checked ? 'Confirm the staged backup and Step 4 copy flow to continue.'
-                        : needsPassword && startPassword.value.trim() === '' ? 'Enter the source SSH password again.'
+                        : startPassword.value.trim() === '' ? 'Enter the source SSH password again.'
                             : '';
             startMigrationButton.disabled = blocker !== '';
             startHint.textContent = blocker;
@@ -1448,7 +1432,7 @@
             if (currentHistoryConnectionId) {
                 migrationUrl.searchParams.set('connection', currentHistoryConnectionId);
             }
-            migrationUrl.hash = 'migration-step-5';
+            migrationUrl.hash = 'migration-step-4';
             window.location.assign(migrationUrl.toString());
         });
         detailsToggle.addEventListener('click', () => {
@@ -1462,7 +1446,7 @@
             const packageSelects = Array.from(packageMappingRows.querySelectorAll('[data-package-mapping-username]'));
             const usernames = packageSelects.map((select) => select.dataset.packageMappingUsername);
             const packageMappings = Object.fromEntries(packageSelects.map((select) => [select.dataset.packageMappingUsername, Number(select.value)]));
-            const authMethod = connectForm.querySelector('[data-ssh-auth]:checked')?.value;
+            const authMethod = 'password';
             const payload = { accounts: usernames, package_mappings: packageMappings, confirmation: true, auth_method: authMethod };
             if (authMethod === 'password') {
                 payload.password = startPassword.value;
@@ -1477,7 +1461,7 @@
             jobProgress.replaceChildren();
             jobProgress.className = 'mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700';
             jobProgress.setAttribute('role', 'status');
-            progressTitle.textContent = 'Starting migration';
+            progressTitle.textContent = 'Starting backup transfer';
             progressTitle.className = 'text-lg font-semibold';
             progressDescription.textContent = 'You can close this window while the migration continues.';
             progressBar.className = 'h-full w-0 rounded-full bg-blue-600 transition-[width] duration-500';
