@@ -2,7 +2,7 @@
     <div>
         <h3 class="font-semibold">Copy by domain</h3>
         <p class="mt-2 text-sm text-slate-600">Complete one domain at a time. Start with the primary domain, then copy each additional domain or subdomain in its own operation. Each operation can include that domain’s website files, mail, and DNS, plus any database dumps you assign to it.</p>
-        <p class="mt-2 text-sm text-slate-600">Database dumps are stored at account level in this backup, so ASDesk cannot tell which domain uses each one. Assign a dump to the domain that owns the application.</p>
+        <p class="mt-2 text-sm text-slate-600">Database dumps are stored at account level in this backup, so ASDesk cannot tell which domain uses each one. Assign a dump to the domain that owns the application. A dump copied in an earlier domain process is marked below; leave it out if both domains use the same database.</p>
         @unless (array_key_exists('custom_dns_by_domain', $report))
             <p class="mt-2 text-sm text-amber-800">Run a fresh backup review to show custom TXT records under each domain.</p>
         @endunless
@@ -26,6 +26,12 @@
             $previousDomainOperation = $previousDomain === null ? null : $componentOperations->first(fn ($operation) =>
                 data_get($operation->payload, 'changes.restore_domain') === $previousDomain);
             $previousDomainComplete = $previousDomain === null || $previousDomainOperation?->status === 'succeeded';
+            $previousDomainNames = $restoreDomains->take($index)->pluck('name')->all();
+            $previouslyCopiedDatabases = $componentOperations
+                ->filter(fn ($operation) => $operation->status === 'succeeded'
+                    && in_array(data_get($operation->payload, 'changes.restore_domain'), $previousDomainNames, true))
+                ->flatMap(fn ($operation) => array_keys(data_get($operation->payload, 'changes.databases', [])))
+                ->unique();
         @endphp
         <article class="rounded-xl border border-slate-200 bg-white p-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -68,6 +74,7 @@
 
                     @if (! empty($report['resources']['sql_users']))
                         <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="restore_access" value="1" class="mt-1"> Copy archived SQL users and map their grants to database dumps selected for this domain.</label>
+                        <p class="text-xs text-slate-600">Skip this if this domain shares a database and its grants were restored in an earlier process.</p>
                     @endif
 
                     @if ($mailDomainPresent)
@@ -100,9 +107,21 @@
                             @foreach ($domainDatabases as $component)
                                 @php
                                     preg_match('/\A([a-z][a-z0-9_]{2,63})\.sql\z/', $component['name'], $match);
+                                    $databaseWasCopied = $previouslyCopiedDatabases->contains($match[1]);
+                                    $previousCopy = $databaseWasCopied ? $componentOperations->first(fn ($operation) =>
+                                        $operation->status === 'succeeded'
+                                        && in_array(data_get($operation->payload, 'changes.restore_domain'), $previousDomainNames, true)
+                                        && array_key_exists($match[1], data_get($operation->payload, 'changes.databases', []))) : null;
+                                    $previousSuffix = $previousCopy ? data_get($previousCopy->payload, 'changes.databases.'.$match[1]) : null;
+                                    $previousDestination = $review->account->username.'_'.($previousSuffix ?? '');
                                 @endphp
                                 <div class="rounded-lg bg-slate-50 p-3">
-                                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="databases_as_is[]" value="{{ $match[1] }}" data-restore-database-as-is> Copy {{ $match[1] }} using its original name</label>
+                                    @if ($databaseWasCopied)
+                                        <p class="text-sm font-medium">{{ $match[1] }} was already copied as {{ $previousDestination }} in an earlier domain process.</p>
+                                        <p class="mt-1 text-xs text-slate-600">Leave it out if this domain uses the same database. To make a separate copy, enter a new suffix below.</p>
+                                    @else
+                                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="databases_as_is[]" value="{{ $match[1] }}" data-restore-database-as-is> Copy {{ $match[1] }} using its original name</label>
+                                    @endif
                                     <label class="mt-2 block text-xs text-slate-600">Or copy it under a new destination name {{ $review->account->username }}_SUFFIX
                                         <input name="databases[{{ $match[1] }}]" pattern="[a-z][a-z0-9_]{0,31}" maxlength="32" placeholder="New suffix (leave blank to skip)" data-restore-database-suffix class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
                                     </label>
