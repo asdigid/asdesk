@@ -340,8 +340,10 @@
                 if (response.redirected || response.status !== 202 || typeof data.url !== 'string') throw Error('Unexpected provisioning response. Check the account list.');
                 progress = local(data.url, resellerDetails).pathname;
             } else if (creating) {
-                const created = local(response.url, accountPattern);
-                account = Number(created.pathname.split('/').pop()); progress = created.pathname;
+                const data = await response.json();
+                account = data?.data?.account_id;
+                if (response.redirected || response.status !== 202 || !Number.isSafeInteger(account) || account < 1) throw Error('Unexpected account creation response. Check the account list.');
+                progress = local('/admin/accounts/' + account, accountPattern).pathname;
             } else {
                 const data = await response.json();
                 account = Number(target.pathname.split('/')[3]);
