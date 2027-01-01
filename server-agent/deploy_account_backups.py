@@ -16,6 +16,7 @@ public_files = (
     'resources/views/account-backups.blade.php',
     'resources/views/account-backup-rows.blade.php',
     'resources/views/backup-restore.blade.php',
+    'resources/views/backup-restore-migration-domains.blade.php',
     'resources/views/client-backup-workspace.blade.php',
     'public/asdesk-backup-create.js',
     'public/asdesk-backup-history.js',
