@@ -258,7 +258,7 @@
                     <div id="migration-package-mapping-panel" hidden>
                         <div id="migration-package-apply-all" hidden class="mb-3 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
                             <label class="min-w-56 flex-1 text-sm font-medium text-slate-700" for="migration-package-apply-all-select">
-                                Apply one package to all selected accounts
+                                Select a package to apply it to all selected accounts
                                 <select id="migration-package-apply-all-select" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal">
                                     <option value="">Choose a package</option>
                                     @foreach ($migrationPackages as $package)
@@ -266,7 +266,6 @@
                                     @endforeach
                                 </select>
                             </label>
-                            <button id="migration-package-apply-all-button" type="button" disabled class="rounded-lg border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50">Apply to all accounts</button>
                         </div>
                         <div class="overflow-x-auto rounded-lg border border-slate-200">
                             <table class="w-full min-w-[620px] text-left text-sm">
@@ -734,7 +733,6 @@
         const packageMappingRows = document.querySelector('#migration-package-mapping-rows');
         const packageApplyAllPanel = document.querySelector('#migration-package-apply-all');
         const packageApplyAllSelect = document.querySelector('#migration-package-apply-all-select');
-        const packageApplyAllButton = document.querySelector('#migration-package-apply-all-button');
         const reviewSelectedCount = document.querySelector('#migration-review-selected-count');
         const reviewMappedCount = document.querySelector('#migration-review-mapped-count');
         const startMigrationButton = document.querySelector('#migration-start');
@@ -1389,8 +1387,6 @@
                 packageMappingEmpty.hidden = true;
                 packageApplyAllPanel.hidden = result.accounts.length < 2;
                 packageApplyAllSelect.value = '';
-                packageApplyAllButton.disabled = true;
-                packageApplyAllButton.textContent = `Apply to all ${result.accounts.length} accounts`;
                 reviewSelectedCount.textContent = String(result.accounts.length);
                 updatePackageMappingCount();
 
@@ -1458,9 +1454,6 @@
         startConfirmation.addEventListener('change', updatePackageMappingCount);
         startPassword.addEventListener('input', updatePackageMappingCount);
         packageApplyAllSelect.addEventListener('change', () => {
-            packageApplyAllButton.disabled = packageApplyAllSelect.value === '';
-        });
-        packageApplyAllButton.addEventListener('click', () => {
             if (packageApplyAllSelect.value === '') {
                 return;
             }
