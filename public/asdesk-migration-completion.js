@@ -10,6 +10,8 @@
     const clearResultCancel = document.getElementById('migration-clear-result-cancel');
     const clearResultConfirm = document.getElementById('migration-clear-result-confirm');
     const finalResult = document.getElementById('migration-final-result');
+    const resultsSection = document.getElementById('migration-results');
+    const accountResultCards = document.getElementById('migration-account-result-cards');
     const finalResultTitle = document.getElementById('migration-final-result-title');
     const finalResultMessage = document.getElementById('migration-final-result-message');
     const finalResultAction = document.getElementById('migration-final-result-action');
@@ -28,7 +30,7 @@
     }
 
     function showCompletedMigration() {
-        if (!finalResult || !activeMigrationButton) return;
+        if (!finalResult || !resultsSection || !accountResultCards || !activeMigrationButton) return;
         const completedAccount = activeMigrationButton.dataset.accountName || 'Account';
         const actionCell = activeMigrationButton.closest('td');
         activeMigrationButton.remove();
@@ -41,6 +43,17 @@
         }
 
         const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length;
+        const accountCard = document.createElement('article');
+        accountCard.className = 'rounded-xl border border-emerald-200 bg-white p-4';
+        const accountTitle = document.createElement('h3');
+        accountTitle.className = 'font-semibold text-emerald-800';
+        accountTitle.textContent = `${completedAccount} · Complete`;
+        const accountMessage = document.createElement('p');
+        accountMessage.className = 'mt-1 text-sm text-slate-600';
+        accountMessage.textContent = 'The selected account content was copied successfully.';
+        accountCard.append(accountTitle, accountMessage);
+        accountResultCards.prepend(accountCard);
+        resultsSection.hidden = false;
         finalResultTitle.textContent = remainingAccounts > 0 ? 'Account migration complete' : 'Migration complete';
         finalResultMessage.textContent = remainingAccounts > 0
             ? `${completedAccount} and its selected domains were copied successfully. ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remain to complete.`
@@ -57,7 +70,11 @@
         document.querySelector('[data-migration-current-step]').textContent = remainingAccounts > 0
             ? 'Migration result · Continue with remaining accounts'
             : 'Migration complete';
-        finalResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (remainingAccounts === 0) {
+            const stepOne = document.querySelector('[data-migration-step][data-step-number="1"]');
+            if (stepOne) stepOne.open = false;
+        }
+        resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function updateRestoreSubmit(form) {

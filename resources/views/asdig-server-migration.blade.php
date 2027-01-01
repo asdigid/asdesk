@@ -11,16 +11,6 @@
 
         <p data-migration-current-step role="status" class="text-sm font-medium text-slate-600">Step 1 of 4 · Connect source</p>
 
-        <section id="migration-final-result" hidden aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <h2 id="migration-final-result-title" class="text-lg font-semibold">Migration complete</h2>
-                    <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800"></p>
-                </div>
-                <button id="migration-final-result-action" type="button" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"></button>
-            </div>
-        </section>
-
         <div class="space-y-3">
             <details data-migration-step data-step-number="1" data-step-label="Connect source" open class="rounded-xl border border-blue-300 bg-white p-5">
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -417,6 +407,20 @@
             </details>
         </div>
 
+        <section id="migration-results" hidden aria-labelledby="migration-results-title" class="space-y-3">
+            <h2 id="migration-results-title" class="text-lg font-semibold">Completed migration accounts</h2>
+            <div id="migration-account-result-cards" class="space-y-3"></div>
+            <section id="migration-final-result" hidden aria-live="polite" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 id="migration-final-result-title" class="text-lg font-semibold">Migration complete</h2>
+                        <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800"></p>
+                    </div>
+                    <button id="migration-final-result-action" type="button" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"></button>
+                </div>
+            </section>
+        </section>
+
 
     </div>
 @endsection
@@ -712,14 +716,7 @@
                 const partial = stagedCount > 0 && stagedCount < accountCount;
                 const failed = String(run.state || '').toLowerCase() === 'failed';
                 const complete = String(run.state || '').toLowerCase() === 'complete' && accountCount > 0 && stagedCount >= accountCount;
-                const tone = partial
-                    ? 'border-l-4 border-amber-400 bg-amber-50'
-                    : failed
-                        ? 'border-l-4 border-red-400 bg-red-50'
-                        : complete
-                            ? 'border-l-4 border-emerald-400 bg-emerald-50'
-                            : '';
-                row.className = `align-top ${tone}`;
+                row.className = 'align-top';
                 const started = document.createElement('td');
                 started.className = 'whitespace-nowrap px-3 py-3 text-slate-700';
                 started.textContent = run.started_at ? new Date(run.started_at).toLocaleString() : 'Time unavailable';
@@ -1518,11 +1515,39 @@
 
         async function pollMigrationJob(job, accountNames) {
             const endpoint = `{{ route('admin.asdig-server-migration.jobs.status', ['job' => '__JOB__'], false) }}`.replace('__JOB__', encodeURIComponent(job));
+            let consecutiveStatusFailures = 0;
             while (true) {
-                const response = await fetch(endpoint, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                const result = await response.json();
-                if (!response.ok) {
-                    throw new Error(result.message || 'Migration status is unavailable.');
+                let result;
+                try {
+                    const response = await fetch(endpoint, {
+                        headers: { Accept: 'application/json' },
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                    });
+                    const contentType = response.headers.get('content-type') || '';
+                    if (!contentType.includes('application/json')) {
+                        throw new Error(response.redirected
+                            ? 'Your session may have expired. Sign in again to check migration progress.'
+                            : `The status endpoint returned a non-JSON response (HTTP ${response.status}).`);
+                    }
+                    result = await response.json();
+                    if (!response.ok) {
+                        throw new Error(result.message || `Migration status request failed (HTTP ${response.status}).`);
+                    }
+                    consecutiveStatusFailures = 0;
+                } catch (error) {
+                    consecutiveStatusFailures += 1;
+                    if (consecutiveStatusFailures >= 3) {
+                        throw new Error(`${error.message} Status could not be checked after three attempts; the migration job may still be running.`);
+                    }
+                    progressTitle.textContent = 'Reconnecting to migration status';
+                    progressTitle.className = 'text-lg font-semibold text-amber-800';
+                    progressDescription.textContent = 'The migration is still running. Retrying its status check automatically.';
+                    jobProgress.className = 'mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800';
+                    jobProgress.setAttribute('role', 'status');
+                    jobProgress.textContent = `${error.message} Retrying (${consecutiveStatusFailures}/3)…`;
+                    await new Promise((resolve) => window.setTimeout(resolve, 5000));
+                    continue;
                 }
                 const data = result.data;
                 const completed = Array.isArray(data.accounts) ? data.accounts.filter((account) => account.state === 'staged') : [];
