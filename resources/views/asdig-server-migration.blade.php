@@ -132,7 +132,7 @@
                             </div>
                         </dialog>
                         <details id="migration-history-panel" class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 min-[1728px]:flex min-[1728px]:h-full min-[1728px]:min-h-0 min-[1728px]:flex-col min-[1728px]:overflow-hidden">
-                            <summary tabindex="-1" class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600 min-[1728px]:shrink-0">
+                            <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600 min-[1728px]:shrink-0">
                                 <span>Migration history</span>
                                 <span class="flex items-center gap-3 text-xs font-normal text-slate-500">
                                     <span id="migration-history-source">{{ $selectedConnection?->display_name ?? 'Select or connect to a source to see its history.' }}</span>
@@ -678,19 +678,6 @@
         historyLayoutObserver.observe(historyControls);
         historyLayoutObserver.observe(historyPagination);
         syncHistoryPanelHeight();
-        const focusMigrationHistory = () => {
-            historyPanel.open = true;
-            historyPanel.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-            const latestRun = historyList.querySelector('tr[data-history-run]');
-            if (latestRun) {
-                latestRun.classList.add('bg-emerald-50', 'ring-1', 'ring-inset', 'ring-emerald-200');
-                latestRun.focus({ preventScroll: true });
-                latestRun.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-                return;
-            }
-
-            historyPanelSummary.focus({ preventScroll: true });
-        };
         const inventoryStatus = document.querySelector('#migration-inventory-status');
         const inventoryRows = document.querySelector('#migration-inventory-rows');
         const selectionCount = document.querySelector('#migration-selection-count');
@@ -770,8 +757,6 @@
 
             for (const run of history.runs) {
                 const row = document.createElement('tr');
-                row.dataset.historyRun = String(run.id || '');
-                row.tabIndex = -1;
                 const accountCount = Number(run.account_count || 0);
                 const stagedCount = Number(run.staged_count || 0);
                 const partial = stagedCount > 0 && stagedCount < accountCount;
@@ -1220,9 +1205,13 @@
                 connectionStatus.textContent = result.message;
                 connectionStatus.className = 'text-sm font-medium text-emerald-700';
                 inventoryStatus.textContent = `${accounts.length} source account${accounts.length === 1 ? '' : 's'} fetched. Select accounts to continue.`;
+                const connectStep = document.querySelector('[data-step-number="1"]');
                 const fetchStep = document.querySelector('[data-step-number="2"]');
                 setMigrationStepEnabled(fetchStep, true);
-                focusMigrationHistory();
+                connectStep.open = false;
+                fetchStep.open = true;
+                fetchStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                fetchStep.querySelector('summary').focus({ preventScroll: true });
             } catch (error) {
                 connectionStatus.textContent = error.message;
                 connectionStatus.className = 'text-sm font-medium text-red-700';
