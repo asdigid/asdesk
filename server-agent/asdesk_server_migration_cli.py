@@ -280,9 +280,11 @@ def stage(archive, manifest, members, source_digest, account_id, actor_id, expor
     created_directory = False
     published = False
     try:
-        folder.mkdir(mode=0o750, parents=True, exist_ok=True)
         group = grp.getgrnam('asdesk').gr_gid
         for directory in (export / 'user', export / 'user' / manifest['username'], folder):
+            if not directory.exists() and not directory.is_symlink():
+                directory.mkdir(mode=0o750)
+            trusted(directory)
             os.chown(directory, 0, group)
             os.chmod(directory, 0o750)
             trusted(directory)
