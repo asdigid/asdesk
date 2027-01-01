@@ -247,10 +247,10 @@
                 </section>
             </details>
 
-            <details data-migration-step data-step-number="3" data-step-enabled="false" data-step-lock-hint="Run preflight with no destination conflicts first." data-step-label="Review and migrate" class="rounded-xl border border-slate-200 bg-white p-5">
+            <details data-migration-step data-step-number="3" data-step-enabled="false" data-step-lock-hint="Run preflight with no destination conflicts first." data-step-label="Create and transfer backups" class="rounded-xl border border-slate-200 bg-white p-5">
                 <summary class="cursor-pointer list-none text-base font-semibold focus-visible:rounded-lg focus-visible:outline-2 focus-visible:outline-blue-600">
-                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">3</span>Review and migrate
-                    <span class="ml-2 text-xs font-normal text-slate-500">Confirm the plan and track migration jobs.</span>
+                    <span class="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-sm text-slate-600">3</span>Create and transfer backups
+                    <span class="ml-2 text-xs font-normal text-slate-500">Create source account backups, transfer them here, and verify they are ready.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
                     <p class="mb-3 text-sm text-slate-600">Choose the destination package for each source account. Exact package-name matches are preselected; `Unassigned` accounts need an explicit choice.</p>
@@ -280,7 +280,7 @@
                     </dl>
                     <label class="mt-4 flex items-start gap-2 text-sm text-slate-700">
                         <input id="migration-start-confirmation" type="checkbox" class="mt-1">
-                        <span>Create a fresh full backup for each selected source account and stage it on this server. Then choose what to copy to this server for each account.</span>
+                        <span>Create a fresh full backup for each selected source account, transfer it here, and verify it is staged. Step 4 lets you choose what to copy to the destination.</span>
                     </label>
                     <label id="migration-start-password-panel" hidden class="mt-3 block max-w-xl text-sm text-slate-700">Source SSH password
                         <span class="relative mt-1 block">
@@ -293,7 +293,7 @@
                         <span class="mt-1 block text-xs text-slate-500">Enter it again to authorize the fresh backups. It is removed when the migration job finishes.</span>
                     </label>
                     <div class="mt-3 flex flex-wrap items-center gap-3">
-                        <button id="migration-start" type="button" disabled data-endpoint="{{ route('admin.asdig-server-migration.start', absolute: false) }}" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Start migration</button>
+                        <button id="migration-start" type="button" disabled data-endpoint="{{ route('admin.asdig-server-migration.start', absolute: false) }}" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Create and transfer backups</button>
                         <span id="migration-start-status" role="status" class="text-sm text-slate-600"></span>
                     </div>
                     <p id="migration-start-hint" class="mt-2 text-sm text-slate-600" aria-live="polite"></p>
@@ -336,7 +336,7 @@
                     <span class="ml-2 text-xs font-normal text-slate-500">Choose what to copy from each verified backup to this server.</span>
                 </summary>
                 <div class="mt-4 border-t border-slate-200 pt-4">
-                    <p class="mb-3 text-sm leading-6 text-slate-600">Each verified account backup is listed here. Choose <strong>Complete migration</strong> to inspect its contents and copy selected website files, databases, mail, and account resources to this server.</p>
+                    <p class="mb-3 text-sm leading-6 text-slate-600">Each verified account backup is listed here. Apply selected website files, databases, mail, and account resources from the backup to this server.</p>
                     <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-800">Copying website files can replace current live files. Database and mailbox selections can replace or add destination data. Review each account before applying; public DNS changes are handled separately.</p>
                     @if ($completableMigrationImports->isNotEmpty() && ! $migrationFullyCompleted)
                         <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
@@ -371,7 +371,7 @@
                                                 @if ($destinationAccount && filled(data_get($stagedImport->payload, 'asdig_migration.completed_at')))
                                                     <span data-migration-account-completed data-account-name="{{ $stagedImport->account_username }}" class="inline-flex cursor-default rounded-lg bg-emerald-100 px-3 py-2 font-semibold text-emerald-800">Migration completed</span>
                                                 @elseif ($destinationAccount)
-                                                    <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedImport->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-complete-url="{{ route('admin.asdig-server-migration.backups.complete-account', ['backup' => $stagedImport->id], absolute: false) }}" data-job="{{ $job }}" data-account-name="{{ $stagedImport->account_username }}" data-backup-id="{{ $stagedImport->id }}" data-csrf="{{ csrf_token() }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Complete migration</button>
+                                                    <button type="button" data-migration-complete data-review-url="{{ route('admin.backup-restore.review', ['backup' => $stagedImport->id], absolute: false) }}" data-report-url="{{ route('admin.backup-restore.index', ['migration' => 1], absolute: false) }}" data-complete-url="{{ route('admin.asdig-server-migration.backups.complete-account', ['backup' => $stagedImport->id], absolute: false) }}" data-job="{{ $job }}" data-account-name="{{ $stagedImport->account_username }}" data-backup-id="{{ $stagedImport->id }}" data-csrf="{{ csrf_token() }}" class="inline-flex rounded-lg bg-blue-600 px-3 py-2 font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Apply selected data</button>
                                                 @else
                                                     <span class="text-amber-800">Destination account unavailable</span>
                                                 @endif
