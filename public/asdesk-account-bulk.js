@@ -11,6 +11,7 @@
     const action = toolbar.querySelector('[data-bulk-action]');
     const message = dialog.querySelector('[data-bulk-message]');
     const results = dialog.querySelector('[data-bulk-results]');
+    const progress = dialog.querySelector('[data-bulk-progress]');
     const apply = dialog.querySelector('[data-bulk-apply]');
     const acknowledgement = dialog.querySelector('[data-bulk-ack]');
     const confirmation = dialog.querySelector('[data-bulk-confirm]');
@@ -53,6 +54,20 @@
             item.textContent = `${result.username}: ${result.status}${result.message ? ' — '+result.message : ''}`;
             results.append(item);
         }
+        updateProgress();
+    }
+    function updateProgress() {
+        if (!progress) return;
+        const processing = title.textContent === 'Processing accounts';
+        progress.hidden = !processing;
+        if (!processing || outcomes.length === 0) return;
+        const settled = outcomes.filter(result => !['queued','running'].includes(result.status)).length;
+        progress.setAttribute('aria-valuetext', `${settled} of ${outcomes.length} accounts finished`);
+        if (settled === 0) {
+            progress.removeAttribute('value');
+            return;
+        }
+        progress.value = Math.min(99, Math.floor(settled / outcomes.length * 100));
     }
     function enabled() {
         apply.textContent = completed ? 'Done' : submitting ? 'Processing…' : targetPhp ? `Apply PHP ${targetPhp}` : 'Confirm and queue action';
@@ -71,6 +86,11 @@
             message.textContent = `Processing finished: ${succeeded} completed, ${outcomes.length-succeeded} skipped, failed or unconfirmed. Review each result below.`;
         }
         dialog.querySelector('[data-bulk-delete]').hidden = true;
+        if (progress) {
+            progress.hidden = false;
+            progress.value = 100;
+            progress.setAttribute('aria-valuetext', 'Account action finished');
+        }
         clear(); enabled();
     }
     async function poll() {
@@ -158,6 +178,7 @@
         try {
             const response = await request(toolbar.dataset.applyUrl, { ids:outcomes.map(r=>r.id), action:selectedAction, confirmation_token:token, ...(targetPhp ? {php_version: targetPhp} : {}), delete_confirmation:confirmation.value, acknowledge:acknowledgement.checked ? '1' : '0' });
             phpField.hidden = true; outcomes = response.results; token = ''; render(); title.textContent = 'Processing accounts'; message.textContent = 'Requests queued. Root-worker checks and backups run per account.';
+            updateProgress();
             if (window.asdigAccountBulkProgress) {
                 window.asdigAccountBulkProgress(outcomes, {reseller});
                 return;
