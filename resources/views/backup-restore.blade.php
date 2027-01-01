@@ -67,16 +67,20 @@
     </div>
 </section>
 @if ($report)
-<section data-restore-report class="mt-6 rounded-xl border border-slate-200 bg-white p-6"><h2 class="font-semibold">{{ $migrationMode ? 'Migration check' : 'Restore review' }} #{{ $review->id }}</h2><p class="mt-2 text-sm font-medium text-blue-700">{{ $migrationMode ? 'Backup verified. Choose what to copy to this server below.' : 'Review complete. No files have been restored yet. Confirm Restore Website Files below to perform restoration.' }}</p><p class="mt-2 text-sm font-medium">Source: Backup #{{ $report['source_backup_id'] }} · Created {{ $sourceBackup?->created_at?->format('Y-m-d H:i:s') ?? 'Unknown' }} UTC</p><p class="mt-2 text-sm text-slate-600">Target: {{ $report['target_username'] }} · {{ $report['target_domain'] }}</p><p class="mt-2 text-sm text-slate-600">Website directory: {{ $report['target_document_root'] ?? 'Run a new review' }}</p><p class="mt-2 text-xs text-slate-500">{{ $report['consistency'] }}</p>
+<section data-restore-report class="mt-6 rounded-xl border border-slate-200 bg-white p-6">
+@if ($migrationMode)
+@if ($restoreDomains->isNotEmpty())
+@include('backup-restore-migration-domains')
+@else
+<p class="text-sm text-slate-600">No domains are available to copy from this backup.</p>
+@endif
+@else
+<h2 class="font-semibold">Restore review #{{ $review->id }}</h2><p class="mt-2 text-sm font-medium text-blue-700">Review complete. No files have been restored yet. Confirm Restore Website Files below to perform restoration.</p><p class="mt-2 text-sm font-medium">Source: Backup #{{ $report['source_backup_id'] }} · Created {{ $sourceBackup?->created_at?->format('Y-m-d H:i:s') ?? 'Unknown' }} UTC</p><p class="mt-2 text-sm text-slate-600">Target: {{ $report['target_username'] }} · {{ $report['target_domain'] }}</p><p class="mt-2 text-sm text-slate-600">Website directory: {{ $report['target_document_root'] ?? 'Run a new review' }}</p><p class="mt-2 text-xs text-slate-500">{{ $report['consistency'] }}</p>
 <div class="mt-4 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="border-b border-slate-200 text-slate-500"><tr><th class="p-3">Component</th><th class="p-3">Archive bytes</th><th class="p-3">Files</th><th class="p-3">Links to review</th><th class="p-3">Checksum</th></tr></thead><tbody>
 @foreach ($report['components'] as $component)<tr class="border-b border-slate-100"><td class="p-3">{{ $component['name'] }}</td><td class="p-3">{{ number_format($component['bytes']) }}</td><td class="p-3">{{ $component['files'] ?? '—' }}</td><td class="p-3">{{ $component['links'] ?? '—' }}</td><td class="p-3">{{ $component['checksum'] }}</td></tr>@endforeach
 </tbody></table></div>
 <div class="mt-6 border-t border-slate-200 pt-5">
-@if ($migrationMode && $restoreDomains->isNotEmpty())
-@include('backup-restore-migration-domains')
-@else
 @include('backup-restore-components')
-@endif
 @unless ($migrationMode)
 <h3 class="font-semibold">{{ $migrationMode ? 'Copy primary website files' : 'Restore website files only' }}</h3>
 <p class="mt-2 text-sm leading-6 text-slate-600">{{ $migrationMode ? 'Copies the primary website directory from the backup. Current files absent from the backup are removed from the live directory. The previous directory and a private recovery archive are retained. Links, special files, external document roots, and accounts with additional domains require manual recovery. Stop account jobs and close its SSH sessions before copying website files. The worker pauses website writes automatically and refuses the copy while account processes remain active.' : 'Replaces the primary website directory with its backed-up contents. Extra current files are removed from the live directory. The previous directory and a private recovery archive are retained. Links, special files, external document roots, and accounts with additional domains require manual recovery. Stop account jobs and close its SSH sessions before restoring. The worker pauses website writes automatically and refuses restoration while account processes remain active.' }}</p>
@@ -101,7 +105,9 @@
 @endif
 @endunless
 </div>
-<h3 class="mt-5 text-sm font-semibold">{{ $migrationMode ? 'Migration notes' : 'Recovery limitations' }}</h3><ul class="mt-2 list-disc space-y-2 pl-5 text-sm text-slate-600">@foreach ($report['limitations'] as $limitation)<li>{{ $limitation }}</li>@endforeach</ul><p class="mt-4 text-sm text-amber-800">{{ $report['next'] }}</p></section>
+<h3 class="mt-5 text-sm font-semibold">Recovery limitations</h3><ul class="mt-2 list-disc space-y-2 pl-5 text-sm text-slate-600">@foreach ($report['limitations'] as $limitation)<li>{{ $limitation }}</li>@endforeach</ul><p class="mt-4 text-sm text-amber-800">{{ $report['next'] }}</p>
+@endif
+</section>
 @endif
 <section class="mt-6 rounded-xl border border-slate-200 bg-white p-6"><h2 class="font-semibold">Recent restore operations</h2><div class="overflow-auto" style="max-height:360px" role="region" aria-label="Recent restore operations" tabindex="0">
 @forelse ($reviews as $item)<div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-sm"><div><p>#{{ $item->id }} · {{ $item->account_username }} @if (data_get($item->payload, 'changes.restore_domain')) · {{ data_get($item->payload, 'changes.restore_domain') }} @endif · {{ $item->actionLabel() }} · {{ $item->status === 'succeeded' ? ($item->action === 'restore_review' ? 'Backup checked — files not restored by this check' : ($item->action === 'restore_files' ? 'Files restored' : 'Selected components restored')) : ($item->status === 'failed' ? ($item->action === 'restore_review' ? 'Backup check stopped' : (str_starts_with((string) $item->message, 'Restore cancelled before file replacement.') ? 'Restore cancelled — account reactivated' : 'Restoration stopped')) : ucfirst($item->status)) }}</p>@if ($item->message)<p class="mt-1 text-xs text-slate-600">{{ $item->message }}</p>@endif<p class="mt-1 text-xs text-slate-500">Created: {{ $item->created_at?->format('Y-m-d H:i:s') }} UTC @if($item->finished_at) · Finished: {{ $item->finished_at->format('Y-m-d H:i:s') }} UTC @endif</p></div><div><a data-restore-progress data-restore-review="{{ $item->action === 'restore_review' ? 'true' : 'false' }}" class="text-blue-700 underline" href="{{ route('admin.account-operations.show', $item, absolute: false) }}">View Progress</a>@if ($item->action === 'restore_review' && $item->status === 'succeeded')<a data-restore-open class="ml-4 text-blue-700 underline" href="{{ route('admin.backup-restore.index', ['review' => $item->id], absolute: false) }}">View Report</a>@endif</div></div>@empty<p class="mt-3 text-sm text-slate-500">No restore operations yet.</p>@endforelse

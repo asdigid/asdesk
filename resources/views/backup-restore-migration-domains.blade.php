@@ -1,8 +1,7 @@
 <section class="space-y-5">
     <div>
         <h3 class="font-semibold">Copy by domain</h3>
-        <p class="mt-2 text-sm text-slate-600">Complete one domain at a time. Start with the primary domain, then copy each additional domain or subdomain in its own operation. Each operation can include that domain’s website files, mail, and DNS, plus any database dumps you assign to it.</p>
-        <p class="mt-2 text-sm text-slate-600">Database dumps are stored at account level in this backup, so ASDesk cannot tell which domain uses each one. Assign a dump to the domain that owns the application. A dump copied in an earlier domain process is marked below; leave it out if both domains use the same database.</p>
+        <p class="mt-2 text-sm text-slate-600">Copy one domain at a time, starting with the primary domain. Each step lets you choose its files, databases, mail, and DNS.</p>
         @unless (array_key_exists('custom_dns_by_domain', $report))
             <p class="mt-2 text-sm text-amber-800">Run a fresh backup review to show custom TXT records under each domain.</p>
         @endunless
