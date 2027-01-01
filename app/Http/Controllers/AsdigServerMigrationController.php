@@ -32,7 +32,7 @@ class AsdigServerMigrationController extends Controller
     private const CONNECTION_ID_SESSION_KEY = 'asdesk_server_migration.connection_id';
 
     /** @var list<string> */
-    private const EXCLUDED_MIGRATION_USERNAMES = ['asdig', 'asdesk'];
+    private const EXCLUDED_MIGRATION_USERNAMES = ['asdesk'];
 
     public function redirectLegacy(Request $request): RedirectResponse
     {

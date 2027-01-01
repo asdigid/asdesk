@@ -32,7 +32,7 @@ REMOTE_INVENTORY = (
     "q=\"SELECT a.username,a.primary_domain,a.status,COALESCE(p.name,\\\"Unassigned\\\"),a.contact_name,a.contact_email,a.php_version "
     "FROM hosting_accounts a LEFT JOIN hosting_packages p ON p.id=a.hosting_package_id "
     "WHERE a.status IN (\\\"active\\\",\\\"ssl_pending\\\",\\\"suspended\\\") "
-    "AND LOWER(a.username) NOT IN (\\\"asdig\\\",\\\"asdesk\\\") "
+    "AND LOWER(a.username) <> \\\"asdesk\\\" "
     "ORDER BY a.username LIMIT 501\"; "
     "args=[\"/usr/bin/mariadb\",\"--defaults-extra-file=/root/asdesk/database.cnf\","
     "\"--batch\",\"--raw\",\"--skip-column-names\",\"asdesk_panel\",\"-e\",q]; "
