@@ -8,8 +8,56 @@
         @endunless
     </div>
 
-    @foreach ($restoreDomains as $index => $restoreDomain)
+    @php
+        $domainSteps = $restoreDomains->values()->map(function (array $domainStep, int $stepIndex) use ($componentOperations, $pendingOperation, $restoreDomains): array {
+            $domainOperation = $componentOperations->first(fn ($operation) => data_get($operation->payload, 'changes.restore_domain') === $domainStep['name']);
+            $previousDomain = $stepIndex > 0 ? $restoreDomains->values()->get($stepIndex - 1)['name'] : null;
+            $previousOperation = $previousDomain === null ? null : $componentOperations->first(fn ($operation) =>
+                data_get($operation->payload, 'changes.restore_domain') === $previousDomain);
+            $previousComplete = $previousDomain === null || $previousOperation?->status === 'succeeded';
+            $pendingDomain = $pendingOperation && $pendingOperation->action === 'restore_components'
+                ? data_get($pendingOperation->payload, 'changes.restore_domain') : null;
+            $status = $pendingOperation
+                ? ($pendingDomain === $domainStep['name'] ? 'copying' : 'locked')
+                : ($domainOperation?->status === 'succeeded' ? 'completed'
+                    : ($domainOperation?->status === 'failed' ? 'failed' : ($previousComplete ? 'ready' : 'locked')));
+
+            return ['domain' => $domainStep, 'operation' => $domainOperation, 'previous' => $previousDomain,
+                'previous_complete' => $previousComplete, 'status' => $status];
+        });
+        $activeDomainIndex = $domainSteps->search(fn (array $step): bool => $step['status'] !== 'completed');
+        $activeDomainIndex = $activeDomainIndex === false ? max(0, $domainSteps->count() - 1) : $activeDomainIndex;
+        $domainStepLabels = ['locked' => 'Locked', 'ready' => 'Ready', 'copying' => 'Copying', 'completed' => 'Completed', 'failed' => 'Failed'];
+    @endphp
+
+    <section data-domain-stepper class="space-y-4" aria-label="Domain copy steps">
+        <div class="grid gap-2 sm:grid-cols-2">
+            @foreach ($domainSteps as $stepIndex => $step)
+                @php
+                    $stepDomain = $step['domain'];
+                    $stepStatus = $step['status'];
+                    $stepLabel = $stepDomain['kind'] === 'primary' ? 'Primary domain' : ucfirst($stepDomain['kind']);
+                    $stepStatusStyle = match ($stepStatus) {
+                        'completed' => 'bg-emerald-50 text-emerald-800',
+                        'failed' => 'bg-rose-50 text-rose-800',
+                        'copying' => 'bg-amber-50 text-amber-800',
+                        'locked' => 'bg-slate-100 text-slate-500',
+                        default => 'bg-blue-50 text-blue-800',
+                    };
+                @endphp
+                <button type="button" data-domain-step="{{ $stepIndex }}" aria-controls="domain-panel-{{ $stepIndex }}"
+                    @if ($stepIndex === $activeDomainIndex) aria-current="step" @endif
+                    @disabled($stepStatus === 'locked' || ($pendingOperation && $stepIndex !== $activeDomainIndex))
+                    class="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3 text-left hover:border-blue-400 disabled:cursor-not-allowed disabled:opacity-60 {{ $stepIndex === $activeDomainIndex ? 'border-blue-600 bg-blue-50' : '' }}">
+                    <span class="min-w-0"><span class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Step {{ $stepIndex + 1 }} · {{ $stepLabel }}</span><span class="mt-1 block truncate text-sm font-semibold text-slate-800">{{ $stepDomain['name'] }}</span></span>
+                    <span class="shrink-0 rounded-full px-2 py-1 text-xs font-medium {{ $stepStatusStyle }}">{{ $domainStepLabels[$stepStatus] }}</span>
+                </button>
+            @endforeach
+        </div>
+
+    @foreach ($domainSteps as $index => $step)
         @php
+            $restoreDomain = $step['domain'];
             $domainName = $restoreDomain['name'];
             $isPrimary = $restoreDomain['kind'] === 'primary';
             $missingFiles = $report['file_restore_websites'][$domainName] ?? [];
@@ -21,11 +69,9 @@
                 ->filter(fn ($address) => str_ends_with(strtolower($address), '@'.strtolower($domainName)));
             $dnsRecordCount = $report['custom_dns_by_domain'][$domainName] ?? 0;
             $dnsZone = $dnsZones->firstWhere('name', $domainName);
-            $domainOperation = $componentOperations->first(fn ($operation) => data_get($operation->payload, 'changes.restore_domain') === $domainName);
-            $previousDomain = $index > 0 ? $restoreDomains[$index - 1]['name'] : null;
-            $previousDomainOperation = $previousDomain === null ? null : $componentOperations->first(fn ($operation) =>
-                data_get($operation->payload, 'changes.restore_domain') === $previousDomain);
-            $previousDomainComplete = $previousDomain === null || $previousDomainOperation?->status === 'succeeded';
+            $domainOperation = $step['operation'];
+            $previousDomain = $step['previous'];
+            $previousDomainComplete = $step['previous_complete'];
             $previousDomainNames = $restoreDomains->take($index)->pluck('name')->all();
             $previouslyCopiedDatabases = $componentOperations
                 ->filter(fn ($operation) => $operation->status === 'succeeded'
@@ -33,10 +79,10 @@
                 ->flatMap(fn ($operation) => array_keys(data_get($operation->payload, 'changes.databases', [])))
                 ->unique();
         @endphp
-        <article class="rounded-xl border border-slate-200 bg-white p-4">
+        <article id="domain-panel-{{ $index }}" data-domain-panel="{{ $index }}" aria-labelledby="domain-step-label-{{ $index }}" @if ($index !== $activeDomainIndex) hidden @endif class="rounded-xl border border-slate-200 bg-white p-4">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Process {{ $index + 1 }} · {{ $isPrimary ? 'Primary domain' : ucfirst($restoreDomain['kind']) }}</p>
+                    <p id="domain-step-label-{{ $index }}" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Process {{ $index + 1 }} · {{ $isPrimary ? 'Primary domain' : ucfirst($restoreDomain['kind']) }}</p>
                     <h4 class="mt-1 text-lg font-semibold">{{ $domainName }}</h4>
                 </div>
                 @if ($pendingOperation)
@@ -149,4 +195,5 @@
             @endif
         </article>
     @endforeach
+    </section>
 </section>

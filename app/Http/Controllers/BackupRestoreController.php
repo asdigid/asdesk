@@ -132,7 +132,7 @@ class BackupRestoreController extends Controller
             'restoreDomains' => $restoreDomains,
             'sourceBackup' => $sourceBackup,
             'pendingOperation' => $review?->hosting_account_id ? AccountOperation::query()->where('hosting_account_id', $review->hosting_account_id)->whereIn('status', ['queued', 'running'])->latest('id')->first() : null,
-            'migrationMode' => (bool) ($input['migration'] ?? false),
+            'migrationMode' => (bool) ($input['migration'] ?? false) || (bool) ($report['staged_migration'] ?? false),
         ]);
     }
 

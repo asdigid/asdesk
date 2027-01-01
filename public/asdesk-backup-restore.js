@@ -107,6 +107,23 @@
         selectAll.indeterminate = choices.some(choice => choice.checked) && !selectAll.checked;
     }
 
+    function selectDomainStep(button) {
+        if (button.disabled) return;
+        const stepper = button.closest('[data-domain-stepper]');
+        if (!stepper) return;
+        const selected = button.dataset.domainStep;
+        for (const step of stepper.querySelectorAll('[data-domain-step]')) {
+            const active = step === button;
+            step.toggleAttribute('aria-current', active);
+            if (active) step.setAttribute('aria-current', 'step');
+            step.classList.toggle('border-blue-600', active);
+            step.classList.toggle('bg-blue-50', active);
+        }
+        for (const panel of stepper.querySelectorAll('[data-domain-panel]')) {
+            panel.hidden = panel.dataset.domainPanel !== selected;
+        }
+    }
+
     function updateDatabaseSuffix(choice) {
         const field = choice.closest('div')?.querySelector('[data-restore-database-suffix]');
         if (!field) return;
@@ -187,13 +204,21 @@
         if (typeof window.asdigCreationProgress !== 'function') throw new Error('Reload this page to load the progress interface.');
         window.asdigCreationProgress(url, {onClose: async body => {
             await refresh();
-            if (review && body?.completed) await report('/admin/restore-backup?review=' + body.id);
+            const completedReviewId = review && body?.completed ? body.id : null;
+            const componentReviewId = body?.action === 'restore_components' && !body.busy ? body.restore_review_id : null;
+            const reviewId = completedReviewId || componentReviewId;
+            if (Number.isSafeInteger(reviewId) && reviewId > 0) await report('/admin/restore-backup?review=' + reviewId);
         }});
     }
     close.addEventListener('click', () => {if (!submitting) {dialog.close(); focus?.focus?.();}});
     dialog.addEventListener('cancel', event => event.preventDefault());
     onWorkspace(document, 'click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return;
+        const domainStep = event.target.closest?.('[data-domain-step]');
+        if (domainStep) {
+            selectDomainStep(domainStep);
+            return;
+        }
         const pagination = event.target.closest?.('[data-restore-pagination] a');
         if (pagination && !submitting) {
             event.preventDefault();
