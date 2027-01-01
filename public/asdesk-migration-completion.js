@@ -17,6 +17,7 @@
     const accountResultCards = document.getElementById('migration-account-result-cards');
     const finalResultTitle = document.getElementById('migration-final-result-title');
     const finalResultMessage = document.getElementById('migration-final-result-message');
+    const finalResultReview = document.getElementById('migration-final-result-review');
     const finalResultAction = document.getElementById('migration-final-result-action');
     if (!dialog || !content || !status || !close || !window.HTMLDialogElement) return;
 
@@ -277,15 +278,15 @@
     });
 
     finalResultAction?.addEventListener('click', () => {
-        if (finalResultAction.dataset.resultAction === 'continue') {
-            const step = document.getElementById('migration-step-5');
-            if (step) {
-                step.open = true;
-                step.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-            return;
-        }
         if (clearResultDialog && !clearResultDialog.open) clearResultDialog.showModal();
+    });
+
+    finalResultReview?.addEventListener('click', () => {
+        const step = document.getElementById('migration-step-5');
+        if (step) {
+            step.open = true;
+            step.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     });
 
     content.addEventListener('click', (event) => {

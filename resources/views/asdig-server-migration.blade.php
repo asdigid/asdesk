@@ -439,7 +439,10 @@
                         <h2 id="migration-final-result-title" class="text-lg font-semibold">Migration complete</h2>
                         <p id="migration-final-result-message" class="mt-1 text-sm leading-6 text-emerald-800">{{ $completedMigrationImports->count() }} of {{ $completableMigrationImports->count() }} accounts and their selected domains were copied successfully.</p>
                     </div>
-                    <button id="migration-final-result-action" type="button" data-result-action="another" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Run another migration</button>
+                    <div class="flex flex-wrap gap-3">
+                        <button id="migration-final-result-review" type="button" class="shrink-0 rounded-lg border border-emerald-300 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Review migration</button>
+                        <button id="migration-final-result-action" type="button" data-result-action="another" class="shrink-0 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Run another migration</button>
+                    </div>
                 </div>
             </section>
         </section>
