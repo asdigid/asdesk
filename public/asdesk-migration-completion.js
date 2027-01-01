@@ -24,6 +24,8 @@
     let activeReviewId = null;
     let activeMigrationButton = null;
     let submitting = false;
+    const totalMigrationAccounts = document.querySelectorAll('[data-migration-complete]').length;
+    const completedMigrationAccounts = [];
 
     function message(text, error = false) {
         status.textContent = text;
@@ -43,37 +45,45 @@
         activeMigrationButton = null;
 
         const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length;
-        const accountCard = document.createElement('article');
-        accountCard.className = 'rounded-xl border border-emerald-200 bg-white p-4';
-        const accountTitle = document.createElement('h3');
-        accountTitle.className = 'font-semibold text-emerald-800';
-        accountTitle.textContent = `${completedAccount} · Complete`;
-        const accountMessage = document.createElement('p');
-        accountMessage.className = 'mt-1 text-sm text-slate-600';
-        accountMessage.textContent = 'The selected account content was copied successfully.';
-        accountCard.append(accountTitle, accountMessage);
-        accountResultCards.prepend(accountCard);
-        resultsSection.hidden = false;
-        finalResultTitle.textContent = remainingAccounts > 0 ? 'Account migration complete' : 'Migration complete';
-        finalResultMessage.textContent = remainingAccounts > 0
-            ? `${completedAccount} and its selected domains were copied successfully. ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remain to complete.`
-            : `${completedAccount} and all selected domains were copied successfully.`;
-        finalResultAction.textContent = remainingAccounts > 0 ? 'Continue with next account' : 'Run another migration';
-        finalResultAction.dataset.resultAction = remainingAccounts > 0 ? 'continue' : 'another';
-        finalResult.hidden = false;
+        completedMigrationAccounts.push(completedAccount);
         const completionStep = document.getElementById('migration-step-5');
+        if (remainingAccounts > 0) {
+            resultsSection.hidden = true;
+            if (completionStep) {
+                completionStep.open = true;
+                completionStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            document.querySelector('[data-migration-current-step]').textContent =
+                `Step 4 of 4 · Complete migration · ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remaining`;
+            return;
+        }
+        accountResultCards.replaceChildren();
+        for (const accountName of completedMigrationAccounts) {
+            const accountCard = document.createElement('article');
+            accountCard.className = 'rounded-xl border border-emerald-200 bg-white p-4';
+            const accountTitle = document.createElement('h3');
+            accountTitle.className = 'font-semibold text-emerald-800';
+            accountTitle.textContent = `${accountName} · Complete`;
+            const accountMessage = document.createElement('p');
+            accountMessage.className = 'mt-1 text-sm text-slate-600';
+            accountMessage.textContent = 'The selected account content was copied successfully.';
+            accountCard.append(accountTitle, accountMessage);
+            accountResultCards.prepend(accountCard);
+        }
+        resultsSection.hidden = false;
+        finalResultTitle.textContent = 'Migration complete';
+        finalResultMessage.textContent = `${completedMigrationAccounts.length} of ${totalMigrationAccounts} accounts and their selected domains were copied successfully.`;
+        finalResultAction.textContent = 'Run another migration';
+        finalResultAction.dataset.resultAction = 'another';
+        finalResult.hidden = false;
         if (completionStep) {
             completionStep.open = false;
             completionStep.classList.remove('border-blue-300');
             completionStep.classList.add('border-slate-200');
         }
-        document.querySelector('[data-migration-current-step]').textContent = remainingAccounts > 0
-            ? 'Migration result · Continue with remaining accounts'
-            : 'Migration complete';
-        if (remainingAccounts === 0) {
-            const stepOne = document.querySelector('[data-migration-step][data-step-number="1"]');
-            if (stepOne) stepOne.open = false;
-        }
+        document.querySelector('[data-migration-current-step]').textContent = 'Migration complete';
+        const stepOne = document.querySelector('[data-migration-step][data-step-number="1"]');
+        if (stepOne) stepOne.open = false;
         resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -140,14 +150,21 @@
         if (dialog.open) dialog.close();
         window.asdigCreationProgress(`/admin/account-operations/${operationId}`, {
             dialogMaxWidth: '60rem',
-            completionActionLabel: review ? 'Choose what to copy' : (operation) =>
-                operation?.completed && !operation.failed && !operation.attention
-                    ? (hasNextDomain ? 'Continue' : 'Finish / Close')
-                    : null,
-            completionActionNote: review ? 'The backup check finished. Choose what to copy.' : (operation) =>
-                operation?.completed && !operation.failed && !operation.attention
-                    ? (hasNextDomain ? 'The domain copy finished. Continue to the next domain.' : 'All domain copies are complete.')
-                    : null,
+            completionActionLabel: review ? 'Choose what to copy' : (operation) => {
+                if (!operation?.completed || operation.failed || operation.attention) return null;
+                if (hasNextDomain) return 'Continue';
+                return document.querySelectorAll('[data-migration-complete]').length > 1
+                    ? 'Return to Step 4'
+                    : 'Finish migration';
+            },
+            completionActionNote: review ? 'The backup check finished. Choose what to copy.' : (operation) => {
+                if (!operation?.completed || operation.failed || operation.attention) return null;
+                if (hasNextDomain) return 'The domain copy finished. Continue to the next domain.';
+                const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length - 1;
+                return remainingAccounts > 0
+                    ? `This account is complete. ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remain in Step 4.`
+                    : 'This was the last account. Finish to see the completed migration summary.';
+            },
             onClose: async (operation) => {
                 if (operation?.completed && !operation.failed && !operation.attention && !review && !hasNextDomain) {
                     showCompletedMigration();
