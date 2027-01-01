@@ -49,17 +49,13 @@
 
         const remainingAccounts = document.querySelectorAll('[data-migration-complete]').length;
         completedMigrationAccounts.push(completedAccount);
-        const completionStep = document.getElementById('migration-step-5');
         if (remainingAccounts > 0) {
             resultsSection.hidden = true;
-            if (completionStep) {
-                completionStep.open = true;
-                completionStep.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
             document.querySelector('[data-migration-current-step]').textContent =
                 `Step 4 of 4 · Complete migration · ${remainingAccounts} account${remainingAccounts === 1 ? '' : 's'} remaining`;
             return;
         }
+
         accountResultCards.replaceChildren();
         for (const accountName of completedMigrationAccounts) {
             const accountCard = document.createElement('article');
@@ -79,6 +75,7 @@
         finalResultAction.textContent = 'Run another migration';
         finalResultAction.dataset.resultAction = 'another';
         finalResult.hidden = false;
+        const completionStep = document.getElementById('migration-step-5');
         if (completionStep) {
             completionStep.open = false;
             completionStep.classList.remove('border-blue-300');
@@ -176,7 +173,7 @@
                 if (!operation?.completed || operation.failed || operation.attention) return null;
                 if (hasNextDomain) return 'Continue';
                 return document.querySelectorAll('[data-migration-complete]').length > 1
-                    ? 'Return to Step 4'
+                    ? 'Continue to next migration'
                     : 'Finish migration';
             },
             completionActionNote: review ? 'The backup check finished. Choose what to copy.' : (operation) => {
@@ -192,6 +189,10 @@
                     try {
                         await persistCompletedMigration(activeMigrationButton);
                         showCompletedMigration();
+                        const nextMigrationButton = document.querySelector('[data-migration-complete]');
+                        if (nextMigrationButton) {
+                            prepareMigration(nextMigrationButton);
+                        }
                     } catch (error) {
                         if (!dialog.open) dialog.showModal();
                         message(`The account copy completed, but its completion state could not be saved. ${error.message}`, true);
