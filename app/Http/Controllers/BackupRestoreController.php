@@ -86,6 +86,19 @@ class BackupRestoreController extends Controller
         $dnsZones = $dnsNames->isEmpty() ? collect() : DnsZone::query()
             ->where('editable', true)->whereIn('name', $dnsNames)->orderBy('name')->get(['id', 'name']);
 
+        $restoreDomains = collect();
+        if ($report && $review?->account) {
+            $primaryDomain = $report['target_domain'] ?? $review->account->primary_domain;
+            if (is_string($primaryDomain) && $primaryDomain !== '') {
+                $restoreDomains->push(['name' => $primaryDomain, 'kind' => 'primary']);
+            }
+            foreach (($report['archived_websites'] ?? []) as $domain => $website) {
+                if (is_string($domain) && $domain !== $primaryDomain && is_array($website)) {
+                    $restoreDomains->push(['name' => $domain, 'kind' => $website['kind'] ?? 'additional']);
+                }
+            }
+        }
+
         return view('backup-restore', [
             'dnsZones' => $dnsZones,
             'activeMailboxes' => $review?->hosting_account_id ? MailResource::query()->where('kind', 'mailbox')
@@ -107,6 +120,7 @@ class BackupRestoreController extends Controller
             'reviews' => AccountOperation::query()->whereIn('action', ['restore_review', 'restore_files', 'restore_database', 'restore_mailbox', 'restore_components'])->latest('id')->limit(10)->get(),
             'review' => $review,
             'report' => $report,
+            'restoreDomains' => $restoreDomains,
             'sourceBackup' => $sourceBackup,
             'pendingOperation' => $review?->hosting_account_id ? AccountOperation::query()->where('hosting_account_id', $review->hosting_account_id)->whereIn('status', ['queued', 'running'])->latest('id')->first() : null,
             'migrationMode' => (bool) ($input['migration'] ?? false),

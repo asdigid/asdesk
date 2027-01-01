@@ -199,6 +199,9 @@ class AccountOperationController extends Controller
             'restore_missing_files' => ['sometimes', 'boolean'],
             'restore_website_domains' => ['sometimes', 'boolean'],
             'restore_custom_dns' => ['sometimes', 'boolean'],
+            'restore_domain' => ['sometimes', 'string', 'max:253'],
+            'mail_domain_scope' => ['sometimes', 'string', 'max:253'],
+            'restore_dns_domain' => ['sometimes', 'string', 'max:253'],
             'website_domains' => ['sometimes', 'array', 'list', 'min:1', 'max:100'],
             'website_domains.*' => ['required', 'string', 'distinct', 'max:253'],
             'website_file_domain' => ['sometimes', 'string', 'max:253'],
@@ -221,9 +224,15 @@ class AccountOperationController extends Controller
             throw ValidationException::withMessages(['review' => 'Run a verified restore review first.']);
         }
         $restoreWebsiteDomains = $request->boolean('restore_website_domains');
+        $restoreDomain = $input['restore_domain'] ?? null;
+        if ($restoreDomain !== null && $restoreDomain !== ($report['target_domain'] ?? null)
+            && ! array_key_exists($restoreDomain, $report['archived_websites'] ?? [])) {
+            throw ValidationException::withMessages(['restore_domain' => 'Choose a domain from the verified backup.']);
+        }
         if ($restoreWebsiteDomains) {
             abort_unless($request->user()->is_admin, 403);
-            if (empty($report['archived_websites'])) {
+            if (empty($report['archived_websites']) || ($restoreDomain !== null
+                && ! array_key_exists($restoreDomain, $report['archived_websites']))) {
                 throw ValidationException::withMessages(['restore_website_domains' => 'Review a backup with recoverable website domains first.']);
             }
         }
@@ -235,22 +244,31 @@ class AccountOperationController extends Controller
             }
         }
         $websiteDomains = $input['website_domains'] ?? [];
-        if ($websiteDomains && (! $request->boolean('website')
-            || array_diff($websiteDomains, array_keys($report['restorable_websites'] ?? [])))) {
+        if ($restoreWebsiteDomains && $restoreDomain !== null) {
+            $websiteDomains = [$restoreDomain];
+        }
+        $website = $request->boolean('website') || $request->boolean('restore_missing_files') || $restoreWebsiteDomains;
+        $allowedWebsiteDomains = $restoreWebsiteDomains
+            ? array_keys($report['archived_websites'] ?? [])
+            : array_keys($report['restorable_websites'] ?? []);
+        if ($websiteDomains && (! $website || array_diff($websiteDomains, $allowedWebsiteDomains))) {
             throw ValidationException::withMessages(['website_domains' => 'Choose eligible websites from the verified backup.']);
         }
         $websiteFiles = $input['website_files'] ?? [];
-        $websiteFileDomain = $input['website_file_domain'] ?? null;
         $restoreMissingFiles = $request->boolean('restore_missing_files');
+        $websiteFileDomain = $input['website_file_domain'] ?? ($restoreMissingFiles ? $restoreDomain : null);
         $hasWebsiteRestore = ! empty($report['restorable_websites']) || ! empty($report['file_restore_websites']);
-        if ($restoreMissingFiles && (! $request->boolean('website') || ! $hasWebsiteRestore)) {
+        if ($restoreMissingFiles && (! $website || ! $hasWebsiteRestore)) {
             throw ValidationException::withMessages(['website' => 'This backup has no recoverable missing website files or folders.']);
         }
         if ((! $restoreMissingFiles && ($websiteFiles || $websiteFileDomain !== null))
-            || ($restoreMissingFiles && (($websiteFiles || $websiteFileDomain !== null)
+            || ($restoreMissingFiles && ($websiteFileDomain !== null
                 && (! is_string($websiteFileDomain) || ! isset($report['file_restore_websites'][$websiteFileDomain])
-                    || ! $websiteFiles || array_diff($websiteFiles, $report['file_restore_websites'][$websiteFileDomain]))))) {
+                    || array_diff($websiteFiles, $report['file_restore_websites'][$websiteFileDomain]))))) {
             throw ValidationException::withMessages(['website_files' => 'Choose missing website files from the verified backup.']);
+        }
+        if ($restoreDomain !== null && $restoreMissingFiles && $websiteFileDomain !== $restoreDomain) {
+            throw ValidationException::withMessages(['website_file_domain' => 'Choose files for the domain being copied.']);
         }
         $databases = array_filter($input['databases'] ?? [], fn ($value): bool => $value !== null && $value !== '');
         foreach ($input['databases_as_is'] ?? [] as $databaseName) {
@@ -261,6 +279,17 @@ class AccountOperationController extends Controller
             $databases[$databaseName] = substr($databaseName, strlen($review->account->username) + 1);
         }
         $mailboxes = $input['mailboxes'] ?? [];
+        if ($restoreDomain !== null && collect($mailboxes)->contains(fn ($address) => ! str_ends_with(strtolower($address), '@'.strtolower($restoreDomain)))) {
+            throw ValidationException::withMessages(['mailboxes' => 'Choose mailbox messages belonging to the domain being copied.']);
+        }
+        $mailDomainScope = $input['mail_domain_scope'] ?? null;
+        if ($request->boolean('restore_mail_resources') && $restoreDomain !== null && $mailDomainScope !== $restoreDomain) {
+            throw ValidationException::withMessages(['mail_domain_scope' => 'Choose mail resources belonging to the domain being copied.']);
+        }
+        $restoreDnsDomain = $input['restore_dns_domain'] ?? null;
+        if ($restoreCustomDns && $restoreDomain !== null && $restoreDnsDomain !== $restoreDomain) {
+            throw ValidationException::withMessages(['restore_dns_domain' => 'Choose DNS records belonging to the domain being copied.']);
+        }
         $components = collect($report['components'] ?? [])->keyBy('name');
         foreach ($databases as $name => $suffix) {
             if (! is_string($name) || ! str_starts_with($name, $review->account->username.'_')
@@ -276,26 +305,30 @@ class AccountOperationController extends Controller
                 throw ValidationException::withMessages(['mailboxes' => 'Choose a verified mailbox that is active under the destination account.']);
             }
         }
-        if (! $databases && ! $mailboxes && ! $restoreWebsiteDomains && ! $restoreCustomDns && ! $websiteFiles && ! $request->boolean('website')
+        if (! $databases && ! $mailboxes && ! $restoreWebsiteDomains && ! $restoreCustomDns && ! $websiteFiles && ! $website
             && ! $request->boolean('restore_access') && ! $request->boolean('restore_mail_resources')) {
             throw ValidationException::withMessages(['components' => 'Select at least one component to restore.']);
         }
         $this->rejectPendingRestore($review->account);
 
-        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns): RedirectResponse|JsonResponse {
+        return DB::transaction(function () use ($review, $report, $databases, $mailboxes, $request, $recreateMissingMailboxes, $websiteDomains, $websiteFiles, $websiteFileDomain, $restoreMissingFiles, $restoreWebsiteDomains, $restoreCustomDns, $restoreDomain, $mailDomainScope, $restoreDnsDomain, $website): RedirectResponse|JsonResponse {
             $source = AccountOperation::query()->whereKey($report['source_backup_id'])->lockForUpdate()->firstOrFail();
             $this->requireAvailableBackup($source);
 
             return $this->queue($review->account, 'restore_components', [
                 'backup_id' => $source->id, 'review_id' => $review->id, 'revision' => $report['source_sha256'],
-                'databases' => (object) $databases, 'mailboxes' => $mailboxes, 'website' => $request->boolean('website'),
+                'databases' => (object) $databases, 'mailboxes' => $mailboxes, 'website' => $website,
+                ...($restoreDomain !== null ? ['restore_domain' => $restoreDomain] : []),
                 ...($restoreMissingFiles ? ['restore_missing_files' => true] : []),
+                ...($restoreMissingFiles && is_string($websiteFileDomain) ? ['website_file_domain' => $websiteFileDomain] : []),
                 ...($restoreCustomDns ? ['restore_custom_dns' => true] : []),
+                ...($restoreCustomDns && is_string($restoreDnsDomain) ? ['restore_dns_domain' => $restoreDnsDomain] : []),
                 ...($restoreWebsiteDomains ? ['restore_website_domains' => true] : []),
                 ...($websiteDomains ? ['website_domains' => $websiteDomains] : []),
-                ...($websiteFiles ? ['website_file_domain' => $websiteFileDomain, 'website_files' => $websiteFiles] : []),
+                ...($websiteFiles ? ['website_files' => $websiteFiles] : []),
                 'restore_access' => $request->boolean('restore_access'),
                 'restore_mail_resources' => $request->boolean('restore_mail_resources'),
+                ...($request->boolean('restore_mail_resources') && is_string($mailDomainScope) ? ['mail_domain_scope' => $mailDomainScope] : []),
                 'replace_credentials' => $request->boolean('replace_credentials'),
                 ...($recreateMissingMailboxes ? ['recreate_missing_mailboxes' => true] : []),
             ], 'RESTORE', $request->user()->id);

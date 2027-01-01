@@ -305,6 +305,19 @@ def restore_custom_dns(manager, spec, records):
     return f'Restored {count} custom TXT records.' if count else 'The archived custom TXT records are already present.'
 
 
+def custom_dns_for_domain(records, domain, domains):
+    if not isinstance(domain, str):
+        raise ValueError('Choose a reviewed DNS domain.')
+    child_zones = [name for name in domains if name != domain and name.endswith('.' + domain)]
+    scoped = []
+    for record in records:
+        name = record.get('name', '').rstrip('.').lower() if isinstance(record, dict) else ''
+        if (name == domain or name.endswith('.' + domain)) and not any(
+                name == child or name.endswith('.' + child) for child in child_zones):
+            scoped.append(record)
+    return scoped
+
+
 def review(manager, spec, changes):
     if not isinstance(changes, dict) or set(changes) != {'backup_id'} or type(changes['backup_id']) is not int or changes['backup_id'] < 1:
         raise ValueError('Invalid source backup identity.')
@@ -391,6 +404,10 @@ def review(manager, spec, changes):
         report['archived_websites'] = archived_website_inventory(spec, archived_sites, website_directories)
         custom_dns = archived_custom_dns(manager, spec, outer, entries, report['archived_websites'])
         report['custom_dns_record_count'] = len(custom_dns)
+        report['custom_dns_by_domain'] = {
+            domain: len(custom_dns_for_domain(custom_dns, domain, {spec.domain, *report['archived_websites'].keys()}))
+            for domain in {spec.domain, *report['archived_websites'].keys()}
+        }
         manager.write_private(manager.directory/'restore-custom-dns.json', custom_dns)
         roots = website_roots(agent, spec)
         report['backed_up_websites'] = []
@@ -421,6 +438,9 @@ def review(manager, spec, changes):
         manager.agent.trusted_chain(Path(__file__).with_name('native_restore_resources.py'))
         import native_restore_resources
         report['resources'] = native_restore_resources.summary(archive_path, spec.username)
+    if report['staged_migration']:
+        report['next'] = ('Copy the primary domain first, then process each additional domain separately. Assign database dumps to the domain that uses them. '
+                          'Review public DNS records and HTTPS for every domain before moving traffic.')
     if additional_sites(agent, spec):
         try:
             check_missing_primary(agent, spec)
@@ -1206,7 +1226,7 @@ def plan_missing_mailboxes(agent, row, spec, backup_id, addresses, settings_comp
 def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     """Restore explicitly selected verified components with a persistent checkpoint receipt."""
     keys = {'backup_id', 'review_id', 'revision', 'databases', 'mailboxes', 'website'}
-    optional = {'restore_access', 'restore_mail_resources', 'replace_credentials', 'recreate_missing_mailboxes', 'website_domains', 'restore_website_domains', 'restore_custom_dns', 'website_file_domain', 'website_files', 'restore_missing_files'}
+    optional = {'restore_access', 'restore_mail_resources', 'replace_credentials', 'recreate_missing_mailboxes', 'website_domains', 'restore_website_domains', 'restore_custom_dns', 'website_file_domain', 'website_files', 'restore_missing_files', 'restore_domain', 'mail_domain_scope', 'restore_dns_domain'}
     if not isinstance(changes, dict) or not keys <= changes.keys() or set(changes) - keys - optional:
         raise ValueError('Invalid component restore plan.')
     base = {key: changes[key] for key in ('backup_id', 'review_id', 'revision')}
@@ -1219,6 +1239,9 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     restore_website_domains = changes.get('restore_website_domains', False)
     restore_dns = changes.get('restore_custom_dns', False)
     restore_missing_files = changes.get('restore_missing_files', False)
+    domain_scope = changes.get('restore_domain')
+    mail_domain_scope = changes.get('mail_domain_scope')
+    dns_domain_scope = changes.get('restore_dns_domain')
     if any(type(value) is not bool for value in (restore_access, restore_mail_resources, replace_credentials, recreate_missing, restore_website_domains, restore_dns, restore_missing_files)):
         raise ValueError('Invalid resource recovery options.')
     if (not isinstance(databases, dict) or len(databases) > 100 or not isinstance(mailboxes, list)
@@ -1235,11 +1258,22 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
         raise ValueError('Choose verified websites from the backup review.')
     website_files = changes.get('website_files', [])
     website_file_domain = changes.get('website_file_domain')
+    available_domains = {spec.domain, *(previous_report.get('archived_websites', {}).keys())}
+    if domain_scope is not None and (not isinstance(domain_scope, str) or domain_scope not in available_domains):
+        raise ValueError('Choose a domain from the verified backup.')
+    if domain_scope is not None and (any(domain != domain_scope for domain in website_domains)
+                                     or (website_file_domain is not None and website_file_domain != domain_scope)
+                                     or any(not address.lower().endswith('@' + domain_scope.lower()) for address in mailboxes)):
+        raise ValueError('Selected components must belong to the domain being copied.')
+    if restore_mail_resources and domain_scope is not None and mail_domain_scope != domain_scope:
+        raise ValueError('Choose mail resources belonging to the domain being copied.')
+    if restore_dns and domain_scope is not None and dns_domain_scope != domain_scope:
+        raise ValueError('Choose DNS records belonging to the domain being copied.')
     if restore_missing_files:
         if not website or not isinstance(website_files, list):
             raise ValueError('Choose missing website files from the verified backup.')
         if website_file_domain is not None and (
-                not isinstance(website_file_domain, str) or not 1 <= len(website_files) <= 1000
+                not isinstance(website_file_domain, str) or len(website_files) > 1000
                 or any(not isinstance(path, str) for path in website_files) or len(set(website_files)) != len(website_files)):
             raise ValueError('Choose missing website files from the verified backup.')
         if website_file_domain is None and website_files:
@@ -1280,14 +1314,24 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
         if not count or count != previous_report.get('custom_dns_record_count'):
             raise ValueError('Custom DNS coverage changed. Review the backup again.')
         records = json.loads((manager.directory/'restore-custom-dns.json').read_text())
+        if dns_domain_scope is not None:
+            records = custom_dns_for_domain(records, dns_domain_scope, available_domains)
+            if not records:
+                raise ValueError('The reviewed backup has no custom TXT records for this domain.')
     domain_plans = []
     if restore_website_domains:
         inventory = report['archived_websites']
         if inventory != previous_report.get('archived_websites'):
             raise ValueError('Website inventory changed. Review the backup again.')
+        if domain_scope is not None:
+            inventory = {domain: inventory[domain] for domain in website_domains if domain in inventory}
+            if not inventory:
+                raise ValueError('The selected domain is not available for website recreation.')
         domain_worker, domain_plans = preflight_website_recreation(manager, spec, inventory)
     website_paths = {}
     for domain in website_domains:
+        if restore_website_domains:
+            continue
         root = report['restorable_websites'].get(domain)
         if not root or previous_report.get('restorable_websites', {}).get(domain) != root:
             raise ValueError('A selected website changed or is no longer eligible. Review the backup again.')
@@ -1328,7 +1372,7 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
         import native_restore_resources
         resources = native_restore_resources.ResourceRestore(
             manager, row, spec, backup_archive(manager.agent, base['backup_id']), databases,
-            restore_access, restore_mail_resources, replace_credentials)
+            restore_access, restore_mail_resources, replace_credentials, mail_domain_scope)
     for address in mailboxes:
         if not restore_mail_resources and not recreate_missing:
             mailbox_destination(manager.agent, spec.account_id, spec.username, address)
@@ -1409,7 +1453,7 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
     if restore_missing_files and website_file_domain is not None:
         checkpoint_step('website_files:'+website_file_domain, lambda:
                         restore_selected_website_files(manager, spec, base, confirmation,
-                                                       website_file_domain, website_files))
+                                                       website_file_domain, website_files or None))
     elif restore_missing_files:
         for domain in report.get('file_restore_websites', {}):
             checkpoint_step('website_files:'+domain, lambda domain=domain:
@@ -1424,7 +1468,8 @@ def restore_components(manager, row, spec, journal, tls, changes, confirmation):
                         automatic_restore(manager, row, spec, journal, tls, base, confirmation)
                         .partition(' Databases, email, DNS and account settings were not restored.')[0])
     if restore_dns:
-        checkpoint_step('custom_dns', lambda: restore_custom_dns(manager, spec, records))
+        dns_step = 'custom_dns:' + dns_domain_scope if dns_domain_scope else 'custom_dns'
+        checkpoint_step(dns_step, lambda: restore_custom_dns(manager, spec, records))
     checks = resources.verify() if resources else {}
     if restore_missing_files or website_domains:
         checks['website_files'] = 'verified'

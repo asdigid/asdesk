@@ -82,7 +82,8 @@ def summary(archive, username):
 
 
 class ResourceRestore:
-    def __init__(self, manager, row, spec, archive, database_map, restore_access, restore_mail, replace):
+    def __init__(self, manager, row, spec, archive, database_map, restore_access, restore_mail, replace,
+                 mail_domain_scope=None):
         self.manager = manager
         self.agent = manager.agent
         self.spec = spec
@@ -93,6 +94,7 @@ class ResourceRestore:
             raise ValueError('The backup primary domain does not match the destination account.')
         self.old_owner = {'id': self.source['id'], 'username': spec.username}
         self.replace = replace
+        self.mail_domain_scope = mail_domain_scope
         self.database_map = {name: sql_rules.resource(spec.username, suffix) for name, suffix in database_map.items()}
         self.sql = sql_manager.Manager(self.agent, sql_rules)
         self.users = sql_entries(metadata(archive, 'sql-users.json'), spec.username) if restore_access else {}
@@ -200,6 +202,8 @@ class ResourceRestore:
                 if not isinstance(archived, dict) or archived.get('username') != self.owner['username'] or archived.get('owner') != self.source['id']:
                     raise ValueError('Archived mail ownership does not match the backup account.')
                 domain = name if kind == 'domain' else name.split('@')[1]
+                if self.mail_domain_scope is not None and domain != self.mail_domain_scope:
+                    continue
                 self.mail.owned_domain(domain, self.owner)
                 previous = self.mail.registry[plural].get(name)
                 actual = self.mail.actual(kind, name)
