@@ -78,6 +78,7 @@ require_file() {
     fi
 }
 for file in "${python_files[@]}" "${production_workers[@]}" "${webmail_assets[@]}"; do require_file "$file" "$agent_dir/$file"; done
+require_file asdesk_server_migration_cli.py /usr/local/sbin/asdesk-server-migration
 for file in "${unit_files[@]}"; do require_file "$file" "/etc/systemd/system/$file"; done
 [[ -f "$source_dir/asdesk-queue.conf" && ! -L "$source_dir/asdesk-queue.conf" ]] || { echo 'Missing staged queue configuration.' >&2; exit 1; }
 [[ ! -L "$state_dir/agent.lock" ]] || { echo "Untrusted shared lock path." >&2; exit 1; }
@@ -142,6 +143,7 @@ remove_optional_file() {
 }
 # Publish the shared API first so old and new worker entry points stay compatible.
 for file in "${python_files[@]}" "${production_workers[@]}"; do if [[ -f "$source_dir/$file" ]]; then stage_file "$source_dir/$file" "$agent_dir/$file" 644; fi; done
+stage_file "$source_dir/asdesk_server_migration_cli.py" /usr/local/sbin/asdesk-server-migration 755
 remove_optional_file "$agent_dir/dedicated_hosting_ip.py"
 database_tools_package="$source_dir/../vendor/asdeskid/database-tools/server-agent"
 if [[ -d "$database_tools_package" && ! -L "$database_tools_package" ]]; then
