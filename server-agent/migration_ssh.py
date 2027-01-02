@@ -60,6 +60,7 @@ def resolved_address(host):
             address.is_loopback or address.is_link_local or address.is_multicast or address.is_unspecified
             for address in candidates):
         raise ValueError('The source hostname resolves to an address that cannot be used.')
+    candidates.sort(key=lambda address: address.version != 4)
     return str(candidates[0])
 
 
